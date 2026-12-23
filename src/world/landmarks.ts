@@ -20,13 +20,21 @@ export async function icons(scene:T.Scene,world:TileWorld){
  const loaded=new Map<string,Promise<T.Group>>()
  const displayed=new Map<string,T.Group>()
  const rows=Object.entries(landmarks).filter(([id])=>id!=='eye')
+ rows.push(['arch',['Wellington Arch',-2054.95,-148.59]])
  function stream(p:T.Vector3,initial=false){
   const pending:Promise<unknown>[]=[]
   for(const [id,[,x,z]] of rows){
    const d=Math.hypot(x-p.x,z-p.z)
    const wanted=initial?d<520:d<(id==='shard'?3300:1750)
    if(wanted&&!loaded.has(id))loaded.set(id,model(id).then(m=>{
-    if(!['hyde','james'].includes(id))patina(m)
+    if(id==='shard')m.traverse(o=>{
+     if(o instanceof T.Mesh&&!o.material.emissive.getHex()){
+      o.material.roughness=.17
+      o.material.metalness=.54
+      o.material.envMapIntensity=1.13
+     }
+    })
+    else if(!['hyde','james'].includes(id))patina(m,id==='millennium'?'steel':id==='tate'?'bankside':id==='fortress'?'tudor':'stone')
     m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
     if(id==='towerbridge'&&world.road)m.traverse(o=>{
      if(!(o instanceof T.Mesh))return

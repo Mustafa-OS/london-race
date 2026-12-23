@@ -8,7 +8,7 @@ chalk='ecddc2'
 grit='907f6b'
 granite='74695d'
 timber='47352b'
-lead='4a5257'
+lead='4e4b47'
 brick='95563b'
 lawn='758349'
 outer=[(2989,-864),(3037,-991),(3138,-1008),(3211,-977),(3212,-802),(3192,-803),(3151,-803),(3057,-826)]
@@ -46,6 +46,7 @@ def drum(x,z,b,r):
     pin(0,7,0,r+.24,.62,dressed,n)
     pin(0,b-1,0,r+.49,.54,dressed,n)
     pin(0,b-.46,0,r+.25,.46,granite,n)
+    if b>19:pin(0,10.63,0,r+.12,.249,dressed,n)
     for i in range(n):
         a=tau*(i+.5)/n
         at(x,0,z,a)
@@ -56,6 +57,10 @@ def drum(x,z,b,r):
                 box(0,y,r-.09,.74,1.97,.4,grit)
                 box(0,y+.13,r+.09,.38,1.68,.12,window)
                 box(0,y-.12,r,.96,.2,.54,dressed)
+                taper(0,y+1.85,r,.93,.26,.45,1.13,.53,dressed)
+                for s in (-1,1):
+                    box(s*.297,y+.08,r+.071,.153,1.78,.2,dressed)
+                box(0,y+1.164,r+.144,.642,.133,.07,window)
 
 def norman(x,y,z,w,h,litup=False):
     box(x,y,z,w+.46,h+.13,.5,grit)
@@ -123,36 +128,111 @@ def keep():
     for j in (-1,1):
         rod((4,15.5,19+j*1.43),(-4.4,10.57,19+j*1.43),.09,timber,4)
 
+def sash(u,b,z,w,h,n,c,lit=False):
+    box(u,b,z,w+.19,h+.16,.154,'51483e')
+    box(u,b+.061,z+.082,w,h,.154,'!e1bc83' if lit else '24363f')
+    box(u,b-.088,z+.081,w+.27,.164,.321,c)
+    box(u,b+h+.04,z+.052,w+.3,.115,.187,c)
+    for i in range(n+1):
+        box(u+(i/n-.5)*w,b+.03,z+.197,.071 if i%2==0 else .032,h,.098,c)
+    for i in range(1,4):
+        box(u,b+.04+h*i/4,z+.191,w,.063 if i==2 else .031,.078,c)
+
+def entrance(u,y,z,wide):
+    w=1.24 if not wide else 1.97
+    box(u,y-.82,z,w+.27,3.62,.21,granite)
+    box(u,y-.84,z+.127,w,3.52,.12,'283933')
+    for side in [-1,1]:
+        box(u+side*(w*.5+.102),y-.23,z+.132,.196,3.14,.31,chalk)
+        for j in range(3):
+            box(u+side*.239*w,y+.17+j*.733,z+.19,.4*w,.641,.08,'40534b')
+            box(u+side*.239*w,y+.23+j*.733,z+.24,.32*w,.537,.04,'28362e')
+    box(u,y+2.21,z+.256,w,.406,.12,window)
+    for j in range(5):box(u+.206*w*(j-2),y+2.21,z+.32,.034,.41,.06,chalk)
+    box(u,y+2.701,z+.071,w+.52,.185,.49,dressed)
+    box(u,y+2.87,z+.205,w+.57,.157,.73,chalk)
+    for j in [-1,1]:
+        box(u+j*(w*.5+.08),y+2.55,z+.179,.31,.179,.41,chalk)
+    rod((u+.32*w,y+1.24,z+.189),(u+.32*w,y+1.24,z+.36),.058,gold)
+    box(u,y-.155,z+.21,w+.68,.211,.71,granite)
+    box(u,y-.366,z+.45,w+.85,.211,1.24,dressed)
+
 def house(x,z,w,d,b,a=0,tudor=False):
     at(x,0,z,a)
-    box(0,4,0,w,b-4,d,chalk if tudor else ragstone)
-    taper(0,b,0,w+.84,4.9,d+.84,w*.78,.21,lead)
+    residence=w>10 and w<53 and b<22
+    c=chalk if tudor else '76503b' if residence else ragstone
+    cornice=timber if tudor else dressed
+    roof='46413c' if residence else lead
+    box(0,4,0,w,b-4,d,c)
+    box(0,4,0,w+.12,5.22,d+.12,'756451' if tudor else grit)
+    box(0,9.16,0,w+.24,.29,d+.24,granite)
+    taper(0,b,0,w+.76,4.63,d+.76,w*.78,.21,roof)
+    box(0,b+4.61,0,w*.78+.33,.16,.31,grit)
     for j in (-1,1):
-        box(j*w*.34,b+1,0,1.41,5.3,1.26,brick)
-        box(j*w*.34,b+6.3,0,1.68,.43,1.51,grit)
+        u=j*w*.34
+        box(u,b+1,0,1.41,5.38,1.26,brick)
+        for h in [5.23,5.96,6.24]:box(u,b+h,0,1.67,.166,1.48,'694633')
+        for dx in [-.36,0,.36]:
+            pin(u+dx,b+6.38,0,.157,.73,'673c2d',7)
+            pin(u+dx,b+7.04,0,.19,.12,grit,7)
     for i in range(4):
         at(x,0,z,a+i*pi/2)
         span,front=(w,d/2) if i%2==0 else (d,w/2)
-        n=round(span/3.8)
-        for y in range(b-4,7,-4):
-            box(0,y+3.61,front,span,.34,.46,timber if tudor else dressed)
-            for k in range(n):
-                u=span*((k+.5)/n-.5)
-                box(u,y+.47,front,1.5,2.32,.34,window)
-                box(u,y+.25,front,1.86,.26,.72,chalk)
-                box(u,y+.47,front+.18,.14,2.32,.14,chalk)
+        n=max(2,round(span/(4.12 if tudor else 3.62)))
+        levels=max(1,round((b-9.2)/3.39))
+        pitch=(b-9.16)/levels
+        bay=span/n
+        box(0,b-.31,front,span+.22,.32,.53,cornice)
+        box(0,b+.01,front+.22,span+.45,.097,.32,roof)
+        door=n//2 if n<7 else n//3
+        for k in range(levels):
+            y=9.16+k*pitch
+            box(0,y,front+.026,span+.14,.197,.31,cornice if k else granite)
+            if tudor and k>0:
+                box(0,y+.16,front+.035,span,.217,.52,timber)
+                box(0,y+.4,front,span,pitch-.56,.24,chalk)
+            for j in range(n):
+                u=(j+.5)*bay-span/2
+                if k==0 and (j==door or n>=10 and j==n-door-1):
+                    entrance(u,9.2,front+.075,n>=5 and not i%2)
+                else:
+                    hh=min(1.85,pitch*.55)
+                    ww=min(2.53 if tudor else 1.49,bay*.6)
+                    f=front+(.164 if k and tudor else .059)
+                    sash(u,y+.64,f,ww,hh,6 if tudor else 4,chalk,(i+j*7+k*3)%19==2)
+                    if not tudor:
+                        taper(u,y+hh+.82,f+.047,ww+.31,.24,.23,ww+.51,.21,'ab8566' if residence else grit)
                 if tudor:
-                    box(u-span/n/2,y,front,.32,4,.58,timber)
-                    for s in (-1,1):rod((u,y,front+.17),(u+s*span/n/2,y+1.37,front+.17),.1,timber,4)
-        if not tudor:merlons(span,b,front,.65)
+                    for side in [-1,1]:
+                        if side==1 and j<n-1:continue
+                        t=u+side*bay*.5
+                        box(t,y,front+.155,.197,pitch,.29,timber)
+                    if k:
+                        for side in [-1,1]:
+                            v=u+side*bay*.5
+                            rod((v,y+pitch-.13,front+.232),(v-side*.72,y+pitch-1.08,front+.232),.102,timber,4)
+                            box(u+side*bay*.33,y+.24,front+.146,.134,pitch-.24,.233,timber)
+                    if k or j!=door:
+                        box(u,y+.493,front+.212,bay,.121,.131,timber)
+                    box(u,y+pitch-.22,front+.153,bay,.175,.27,timber)
+        if not tudor and not residence:merlons(span,b,front,.65)
         elif i%2==0:
             for k in range(0,n,2):
-                u=span*((k+.5)/n-.5)
-                taper(u,b,front-1.36,4.13,3.5,3.34,.09,3.34,chalk)
-                for j in (-1,1):
-                    rod((u+2.1*j,b,front+.36),(u,b+3.5,front+.36),.21,timber,4)
-                box(u,b+.36,front+.36,1.38,1.33,.13,window)
-                box(u,b+.36,front+.45,.12,1.33,.1,chalk)
+                u=bay*(k+.5)-span*.5
+                r=min(2.13,bay*.49) if tudor else 1.42
+                h=3.38 if tudor else 2.61
+                taper(u,b,front-1.36,2*r,h,3.34,.09,3.34,roof)
+                if tudor:taper(u,b,front+.314,2*r,h,.027,.09,.027,chalk)
+                for s in (-1,1):
+                    rod((u+r*s,b,front+.36),(u,b+h,front+.36),.143,timber if tudor else grit,4)
+                    if tudor:rod((u+r*s,b,front+.36),(u+s*.53,b+1.551,front+.36),.081,timber,4)
+                if tudor:
+                    box(u,b+1.7,front+.34,2*r*.524,.129,.155,timber)
+                    box(u,b+1.7,front+.34,.133,h-1.72,.155,timber)
+                sash(u,b+.24,front+.354,r*.66,1.25,4,chalk)
+        for dx in [-.493,.493]:
+            pin(dx*span,8.98,front+.34,.069,b-8.87,'443934',6)
+            for h in range(10,b,2):pin(dx*span,h,front+.34,.088,.122,grit)
 
 def build():
     # Clip the gravel court to the inner curtain footprint. The local datum

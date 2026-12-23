@@ -1,56 +1,132 @@
 """Bankside, north curtain, lantern, fluted chimney and faceted south extension."""
 from common import *
-brick='865949'
-edge='ac775d'
-dark='54382f'
-frame='a5a39a'
-glass='526271'
+brick='635042'
+edge='766352'
+dark='43372f'
+frame='837f73'
+glass='43565d'
+concrete='817767'
+joint='343132'
+cap='a19783'
+opal='839999'
+steel='54646a'
 
-def build():
-    at(1502,5.25,-811,.055)
-    box(0,-1,0,164,26,56,brick)
-    # Splayed parapet and horizontal masonry courses above the stone footing.
-    box(0,-1,0,164.4,1.69,56.46,dark)
-    for k in range(1,25):
-        box(0,k,0,164.06,.052,56.06,'714738')
-    box(0,25,0,164.4,.42,56.4,dark)
+def north_wall():
+    # A succession of recessed brick panels between slender vertical slots.
+    # Deepest plane at -28. Vertical mullions are brick slips on concrete.
+    box(0,-3,0,164,28.12,56,brick)
+    box(0,-2.7,0,164.4,3.27,57.36,dark)
+    box(0,20.38,0,164.22,4.73,57.35,brick)
+    box(0,20.16,0,164.28,.27,57.56,dark)
+    box(0,25.11,0,164.41,.32,57.82,joint)
+    box(0,25.43,0,164.59,.15,57.92,concrete)
     box(-6,0,37,106,22,18,brick)
     for s in (-1,1):
         for j in range(5):
-            x=s*(15+j*14)
-            box(x,2,0,9,21,56.2,dark)
-            box(x,2.3,0,8,20,56.4,glass if j%3 else 'aca08a')
-            for m in range(-5,6):
-                box(x+.75*m,2,0,.11,20.6,56.6,frame)
-            for m in range(12):
-                box(x,2+m*1.8,0,8.4,.087,56.64,dark)
-            for m in (-1,1):
-                box(x+4.52*m,0,0,.77,25,57,edge)
-                box(x+5.55*m,0,0,.74,25,56.6,brick)
-            box(x,.25,-28.5,7,.48,.9,dark)
-            if j in (0,4):
-                box(x,.65,-28.24,6,3.42,.5,'263442')
-                box(x,4.12,-29.6,7,.29,3,'423939')
-                for m in range(-2,3):
-                    box(x+1.22*m,.68,-28.58,.12,3.43,.21,frame)
-        box(s*82,2,-12,.15,20,15,glass)
-        for j in range(21):
-            box(s*82.18,2,-19+j*.71,.31,20,.16,edge)
-        for j in range(4):
-            box(s*82.2,0,1+j*7,.84,25,1.57,edge)
-    # Rooftop light beam
-    box(-3,25,-10,154,9,19,'a1b6be')
-    for j in range(79):box(-80+j*1.97,25,-10,.14,9,19.22,'e1e1d8')
-    for j in range(7):box(-3,25+j*1.48,-10,154.3,.17,19.4,frame)
-    box(-3,29.72,-10,154.4,.28,19.6,'!fbd191')
+            x=s*(14.24+j*14.5)
+            # Bankside elevation, facing the river.
+            box(x,1.08,0,6.64,19.22,56.46,'302e2d')
+            for k in range(-2,3):
+                a=x+1.219*k
+                box(a,1.44,0,.94,18.92,56.56,glass if k%3 else '495759')
+                for n in range(1,12):
+                    box(a,1.55+1.56*n,0,.976,.077,56.63,frame)
+                    if n in (3,7,11) and j in (1,3) and k==2*s:
+                        box(a,.16+1.56*n,0,.78,1.27,56.65,'8a8066')
+            for k in range(6):
+                a=x+(k-2.5)*1.219
+                box(a,.56,0,.295,19.45,57.42,edge)
+                box(a,.77,0,.17,19.15,57.54,brick)
+                taper(a,19.99,0,.29,.52,57.41,.29,56.56,brick)
+            for d in (-1,1):
+                box(x+d*3.36,.57,0,.44,19.62,57.51,dark)
+                box(x+d*3.66,.57,0,.26,19.81,57.68,edge)
+            # Projected stone sill and lintel.
+            box(x,1.13,0,6.81,.23,57.9,concrete)
+            box(x,20.19,0,6.62,.3,57.62,joint)
+            if j in (0,3):
+                box(x,-.65,-28.96,7.13,4.61,.62,joint)
+                box(x,3.95,-30.83,7.56,.29,4.05,joint)
+                box(x,4.24,-30.83,7.55,.087,4.05,frame)
+                box(x,3.91,-32.69,7.21,.06,.11,'!ffe5bf')
+                for k in range(-2,3):
+                    t=x+k*1.293
+                    box(t,-.33,-29.34,1.19,3.08,.11,glass)
+                    box(t,2.83,-29.34,1.19,1.02,.11,'!cea371')
+                    box(t+.49,1,-29.47,.061,.56,.18,frame)
+                for d in (-1,1):rod((x+d*2.67,4.29,-32.54),(x+d*2.67,6.3,-28.65),.034,frame)
+            a=x+s*7.27
+            w=7.01 if j<4 else 6.35
+            if j==4:a=x+s*6.57
+            box(a,.53,0,w,19.47,57.14,brick)
+            box(a,19.95,0,w+.31,.22,57.67,concrete)
+            for dy in [5.2,10.1,15.12]:
+                box(a,dy,0,w,.066,57.19,'564739')
+            # Rainwater downpipe, elbows and brackets to the back court.
+            pin(a+w*.4,.51,28.74,.131,19.68,steel,8)
+            for n in range(5):
+                box(a+w*.4,n*4.1+1,28.67,.31,.102,.45,frame)
+        for k in (-1,1):
+            box(s*82,2,k*13,.15,17,17,glass)
+            for j in range(18):
+                box(s*82.18,2,k*13-8+j*.941,.49,17,.16,edge)
+            for j in range(10):
+                box(s*82.18,2+j*1.663,k*13,.28,.09,17,frame)
+        for z in [-25,0,25]:
+            box(s*82,.52,z,.83,24.49,6.51,brick)
+            box(s*82,19,z,.88,.16,6.57,dark)
+
+def lightbeam():
+    box(-3,25.54,-11,154,8.63,22,opal)
+    for j in range(88):
+        x=-79.12+j*1.759
+        box(x,25.58,-11,.066,8.56,22.29,steel)
+        if j%7==1:box(x-.83,25.8,-11,1.48,8.02,22.07,'91a19f')
+    for s in [-1,1]:
+        for j in range(14):
+            box(-3+s*77,25.62,-21.1+j*1.56,.32,8.55,.077,frame)
+    for y,h,c in [(25.49,.19,frame),(29.52,.31,'39464b'),(29.84,.129,frame),(34.05,.15,joint)]:
+        box(-3,y,-11,154.44,h,22.4,c)
+    box(-3,29.31,-11,154.36,.062,22.42,'!d6a365')
+    # Service plant and projecting gable at the east end.
+    for n in range(3):
+        box(55+n*1.37,34.2+n*3.06,-.41,34.24-n*2.74,2.73,15.34,brick)
+        box(55+n*1.37,36.93+n*3.06,-.41,34.24-n*2.74,.33,15.34,joint)
+        for j in range(16-n):
+            box(39.42+n*2.74+j*2.05,37+n*3.06,-8.13,.107,.19,.25,frame)
+    box(78,25,-5,6.48,18.17,13.48,glass)
+    for i in range(10):box(78,25+1.94*i,-5,6.63,.114,13.72,steel)
+    for i in range(5):box(75+i*1.5,25,-5,.147,18.32,13.92,frame)
+
+def stack():
+    # The rough, nearly plain stack narrows very slowly. Deep rebates near
+    # the corners, capped by a flush recessed band and a dark lip.
     at(1503,5.25,-837,.055)
-    taper(0,0,0,14,95,14,8,8,brick)
+    taper(0,-1,0,14.33,96,14.33,9.36,9.36,brick)
     for side in range(4):
         at(1503,5.25,-837,.055+side*pi/2)
-        for j in range(-4,5):
-            rod((j*1.5,0,-7),(j*.88,95,-4),.66,edge if j%2 else dark,4,.36)
-        for j in range(10):box(0,95+j*.4,-4,8,.16,.5,frame)
-    box(0,95,0,7.8,4,7.8,'!e1bb84')
+        def pos(h,x,d):
+            w=7.165-(h+1)*2.485/96
+            return (w*x,h,-w-d)
+        for s in (-1,1):
+            for x,r,d,c in [(.78,.286,.063,dark),(.87,.18,.104,edge),(.977,.14,.016,'736351')]:
+                rod(pos(.33,x*s,d),pos(91.4,x*s,d),r,c,4,r*.79)
+            rod(pos(91.4,.78*s,.1),pos(92,.78*s,.1),.208,dark,4,.018)
+        for k in range(1,10):
+            h=k*9.49
+            rod(pos(h,-1,0),pos(h,1,0),.032,'524638',4)
+        box(0,93.41,-4.69,9.47,.17,.207,dark)
+        box(0,94.82,-4.7,9.58,.24,.25,concrete)
+        box(0,95,-4.44,8.85,.36,.23,steel)
+        box(0,95.37,-4.44,8.97,.096,.32,joint)
+    box(0,95,0,8.72,.03,8.72,joint)
+    pin(0,95.2,0,.135,.46,'!ee4421')
+
+def build():
+    at(1502,5.25,-811,.055)
+    north_wall()
+    lightbeam()
+    stack()
     # Former oil tanks and folded brick veil
     at(0,5.25,0)
     corners=[(1415,-742),(1453,-722),(1476,-767),(1425,-785)]
@@ -59,7 +135,7 @@ def build():
         return [(x+(xt-x)*t**1.65,h,z+(zt-z)*t) for (x,z),(xt,zt) in
                 zip(corners,[(1435,-750),(1458,-743),(1465,-761),(1441,-769)])]
     for k in range(13):
-        for off,dy,col in [(0,1,glass if k%3 else '!d4aa76'),(1,3.96,brick if k%2 else '7b5041')]:
+        for off,dy,col in [(0,1,glass if k%3 else '!d4aa76'),(1,3.96,brick if k%2 else '615044')]:
             y=k*4.96+off
             pts=level(y)+level(y+dy)
             submit(pts,[(i,(i+1)%4,(i+1)%4+4,i+4) for i in range(4)],col)
