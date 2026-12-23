@@ -1,5 +1,7 @@
 import * as T from 'three/webgpu'
 import {approach} from './ramps'
+import {atRoads} from './proximity'
+import {readTile,tileBytes,decode,type Packet} from './readTile'
 import {key} from './origin'
 export type Point=[number,number]
 export type Spot=[number,number,string]
@@ -37,6 +39,34 @@ function distance(x:number,z:number,r:number[]){
  const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
  return [Math.hypot(x-a-t*dx,z-b-t*dz),t]
 }
+export function tileReader(){
+ if(typeof Worker==='undefined')return readTile
+ const worker=new Worker(new URL('./tile.worker.ts',import.meta.url),{type:'module'})
+ let seq=0
+ const requests=new Map<number,{accept:(p:any)=>void,fail:(error:Error)=>void}>()
+ let dead=false
+ worker.onerror=()=>{
+  dead=true
+  for(const req of requests.values())req.fail(Error('Tile worker stopped'))
+  requests.clear()
+ }
+ worker.onmessage=({data:{seq,packet,error}})=>{
+  const req=requests.get(seq)
+  requests.delete(seq)
+  if(error)req?.fail(new Error(error))
+  else req?.accept(packet)
+ }
+ // Issue requests on the page so its resource timing and opening budget include every byte.
+ return async(path:string,level:string):Promise<any>=>{
+  const data=await tileBytes(path)
+  if(dead)return decode(data,level)
+  return new Promise((accept,fail)=>{
+   requests.set(++seq,{accept,fail})
+   worker.postMessage({data,level,seq},[data])
+  })
+ }
+}
+
 export class TileWorld{
  loaded=new Map<string,Data>()
  private pending=new Map<string,Promise<void>>()
@@ -45,6 +75,25 @@ export class TileWorld{
  private drawn=new Map<string,{level:string,mesh:T.Mesh}>()
  private queue:string[]=[]
  private active=0
+ private inflight=new Set<string>()
+ private getTile=readTile
+ private installs: (()=>void)[]=[]
+ private uploading=false
+ // Limit bulk buffer uploads during movement, while allowing quick initial start.
+ private nextUpload(){
+  if(typeof requestAnimationFrame==='undefined'||!this.expanded)return
+  return new Promise<void>(done=>{
+   this.installs.push(done)
+   if(this.uploading)return
+   this.uploading=true
+   const drain=()=>{
+    this.installs.shift()?.()
+    if(this.installs.length)requestAnimationFrame(drain)
+    else this.uploading=false
+   }
+   requestAnimationFrame(drain)
+  })
+ }
  private last=new T.Vector3(Infinity,0,Infinity)
  material:T.Material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
  private failure?:unknown
@@ -52,6 +101,10 @@ export class TileWorld{
  expanded=false
  expand(){if(!this.expanded){this.expanded=true;this.last.x=Infinity}}
  constructor(public index:Index,public places:Places,private read:(path:string)=>Promise<Data>=request,private visual=false){
+  if(visual){
+   this.getTile=tileReader()
+   if(this.read===request)this.read=path=>this.getTile(path,'hits')
+  }
   this.entries=index.tiles.map(id=>{const [x,z]=id.split('_').map(Number);return {id,x:x*250,z:z*250}})
  }
  static async create(){
@@ -82,7 +135,7 @@ export class TileWorld{
    const level=d<500?'near':d<1500?'mid':d<5000&&this.expanded?'far':''
    this.desired.set(id,level)
    if(!level)this.release(id)
-   else if(this.drawn.get(id)?.level!==level)this.queue.push(id)
+   else if(this.drawn.get(id)?.level!==level&&!this.inflight.has(id))this.queue.push(id)
   }
   this.pump()
  }
@@ -100,34 +153,19 @@ export class TileWorld{
  private pump(){
   while(this.queue.length&&this.active<8){
    const id=this.queue.shift()!,level=this.desired.get(id)!
+   if(!level||this.inflight.has(id)||this.drawn.get(id)?.level===level)continue
+   this.inflight.add(id)
    this.active++
-   retry(async()=>{
-    const res=await fetch('/tiles/'+id+'/'+level+'.glb')
-    if(!res.ok)throw Error('Missing tile '+id)
-    return res.arrayBuffer()
-   }).then(data=>{
+   retry(()=>this.getTile('/tiles/'+id+'/'+level+'.glb',level)).then(async({positions,colors,index,uv,bounds}:Packet)=>{
+    if(level==='near')await this.nextUpload()
     if(this.desired.get(id)!==level||this.drawn.get(id)?.level===level)return
-    // The pipeline writes one indexed primitive, without external buffers.
-    const n=new DataView(data).getUint32(12,true)
-    const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(data,20,n)))
-    const offset=(i:number)=>28+n+doc.bufferViews[i].byteOffset
-    const geo=new T.BufferGeometry(),count=doc.accessors[0].count
-    geo.setAttribute('position',new T.BufferAttribute(new Float32Array(data,offset(0),3*count),3))
-    const colors=new Uint8Array(data,offset(1),4*count)
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.BufferAttribute(positions,3))
     geo.setAttribute('color',new T.BufferAttribute(colors,4,true))
-    // The two pane colours identify four consecutive vertices, from sill to lintel.
-    // Reconstruct UVs here to avoid adding another attribute to the download.
-    const uv=new Uint8Array(count*2)
-    if(level==='near')for(let i=0;i+3<count;i++){
-     const p=i*4
-     if(colors[p]!==23&&colors[p]!==229)continue
-     const code=colors[p]*65536+colors[p+1]*256+colors[p+2]
-     if(code!==0x171d29&&code!==0xe59c49)continue
-     uv[i*2+3]=uv[i*2+4]=uv[i*2+5]=uv[i*2+6]=255
-     i+=3
-    }
     geo.setAttribute('uv',new T.BufferAttribute(uv,2,true))
-    geo.setIndex(new T.BufferAttribute(new Uint32Array(data,offset(2),doc.accessors[2].count),1))
+    geo.setIndex(new T.BufferAttribute(index,1))
+    geo.boundingBox=new T.Box3(new T.Vector3().fromArray(bounds.min),new T.Vector3().fromArray(bounds.max))
+    geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
     const mesh=new T.Mesh(geo,this.material)
     const [i,j]=id.split('_').map(Number)
     mesh.castShadow=mesh.receiveShadow=level==='near'
@@ -139,7 +177,12 @@ export class TileWorld{
     this.release(id)
     this.group.add(mesh)
     this.drawn.set(id,{level,mesh})
-   }).catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{this.active--;this.pump()})
+   }).catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{
+    this.inflight.delete(id)
+    this.active--
+    if(this.desired.get(id)&&this.desired.get(id)!==level)this.queue.push(id)
+    this.pump()
+   })
   }
  }
  surface(x:number,z:number,previousY=Infinity){
@@ -156,7 +199,9 @@ export class TileWorld{
    return {kind:3,y:q+(h-q)*(-z-p)/(s-p||1)}
   }
   let best=Infinity,y=0,kind=9
-  for(const r of data.roads){
+  for(const r of atRoads(x,z,data.roads)){
+   if(x<Math.min(r[0],r[2])-r[4]||x>Math.max(r[0],r[2])+r[4]||
+    z<Math.min(r[1],r[3])-r[4]||z>Math.max(r[1],r[3])+r[4])continue
    const [d,t]=distance(x,z,r)
    if(d<r[4]&&d/r[4]<best){
     const level=r[6]+t*(r[7]-r[6])
@@ -184,6 +229,25 @@ export class TileWorld{
   }))
  }
  safeSpotNear(x:number,z:number){
+  // Project onto nearby road centre lines first. Some landmarks are large open
+  // parks. A radial search would test thousands of points before reaching a road.
+  if(this.surface(x,z).kind===0&&!this.wet(x,z)&&!this.solid(x,z,2.2))return new T.Vector3(x,this.heightAt(x,z),z)
+  let best=400,spot:T.Vector3|undefined
+  for(const [id,tile] of this.loaded){
+   const [i,j]=id.split('_').map(Number)
+   if(Math.abs(i*250+125-x)>125+best||Math.abs(j*250+125-z)>125+best)continue
+   for(const r of tile.roads){
+    if(r[5]!==0)continue
+    const [d,t]=distance(x,z,r)
+    if(d>=best)continue
+    const a=r[0]+t*(r[2]-r[0]),b=r[1]+t*(r[3]-r[1])
+    const s=this.surface(a,b)
+    if(s.kind!==0||this.wet(a,b)||this.solid(a,b,2.2))continue
+    spot=new T.Vector3(a,s.y,b)
+    best=d
+   }
+  }
+  if(spot)return spot
   for(let radius=0;radius<400;radius+=3){
    const n=Math.max(1,Math.ceil(radius*1.6))
    for(let i=0;i<n;i++){
