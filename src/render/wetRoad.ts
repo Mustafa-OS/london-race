@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {positionWorld as p,texture,screenUV,vec2,vec3,vec4,output,mix,cameraPosition,cameraViewMatrix,smoothstep,sin,
  attribute,normalWorldGeometry as normal,uv as meshUV,max,min,float} from 'three/tsl'
+import {parkGround} from './meadow'
 import {depthField} from './puddles'
 import {deck,bridge,type TileWorld} from '../world/tiles'
 import {mirror,tex} from './materials'
@@ -135,11 +136,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const meadow=smoothstep(.058,.185,lawn.g.add(coarse.x.mul(.75)))
  const meadowTone=mix(vec3(.056,.081,.022),vec3(.158,.191,.064),meadow)
  const sunbreak=texture(weather,p.xz.mul(vec2(.0061,.0075))).r
- const mild=vec3(1.246,1.125,.917)
- const deep=vec3(.646,.824,.943)
- const patch=mix(deep,mild,smoothstep(.168,.788,sunbreak.mul(.84).add(waterfilm.mul(.16))))
- const treeShade=field.a.mul(smoothstep(97,160,cameraPosition.sub(p).length()).oneMinus()).mul(.861).oneMinus()
- const turf=mix(rgb.rgb,mix(detail,vec3(1),.434).mul(meadowTone).mul(patch),ready).mul(treeShade)
+ const turf=parkGround(rgb.rgb,detail,meadowTone,ready,sunbreak,waterfilm,ao.bed,field.a)
  // Brick scans already contain a strong fired red. Vary oxidation by
  // their mortar value without turning every wall into saturated orange.
  const masonry=rgb.rgb.mul(detail).mul(scale)
@@ -157,7 +154,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const hazeStain=texture(rough,wallUV.mul(vec2(.113,.021))).r
  const shadowBand=hazeStain.sub(.62).mul(.84).add(.897).clamp(.58,1.05)
  const stain=ground.select(contactShadow,id.lessThan(9).select(shadowBand,1))
- tile.colorNode=glass.select(windowColor,finish.mul(variation).mul(boost).mul(stain))
+ tile.colorNode=glass.select(windowColor,mix(finish.mul(variation).mul(boost).mul(stain),ironwell,smoothstep(.207,.234,soil)))
  tile.normalNode=normal.add(mapped.mul(painted.select(0,.83))).transformDirection(cameraViewMatrix)
  tile.metalnessNode=metal.select(.55,film.select(.31,0))
  tile.roughnessNode=film.select(frame.mul(.5).add(.18),painted.select(.58,roughness))

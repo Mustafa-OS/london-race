@@ -1,10 +1,35 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraPosition,positionGeometry as p,uniform,vec2,vec3,sin,smoothstep,mix} from 'three/tsl'
+import {attribute,cameraPosition,positionWorld,positionGeometry as p,uniform,vec2,vec3,sin,smoothstep,mix} from 'three/tsl'
 import {underfoot,type Pavement} from '../world/pavement'
 
 type Ground={pavement(i:number,j:number):Pavement|undefined,terrainVersion:number}
 const radius=23
 const capacity=(2*radius+1)**2
+
+type Scalar=T.Node<'float'>
+type Colour=T.Node<'vec3'>
+// Shade the actual ground mesh so the worn patch follows the slope and ends
+// cleanly at paths. The contact atlas already has a separate channel for roots.
+export function parkGround(base:Colour,detail:Colour,tone:Colour,ready:Scalar,
+                           exposure:Scalar,damp:Scalar,bed:Scalar,canopy:Scalar){
+ const x=positionWorld.x,z=positionWorld.z
+ const distance=cameraPosition.sub(positionWorld).length()
+ const near=smoothstep(38,53,distance).oneMinus()
+ const moisture=exposure.mul(.73).add(damp.mul(.27))
+ const patches=smoothstep(.29,.645,moisture)
+ const turf=mix(vec3(.524,.738,.798),vec3(1.54,1.32,.956),patches)
+ // Adjacent passes of the mower catch light differently. Fade the bands
+ // through dry grass and in the shadow cast by the outer branches.
+ const stripe=sin(x.mul(1.24).add(z.mul(.74)).add(sin(z.mul(.065)).mul(.65)))
+ const cut=stripe.mul(.103).mul(patches).add(.997)
+ const shade=canopy.mul(smoothstep(100,162,distance).oneMinus())
+ const grass=mix(detail,vec3(1),.352).mul(tone).mul(turf).mul(cut)
+ const fleck=detail.r.sub(1).clamp(-1,1)
+ const mulch=smoothstep(.054,.265,bed.mul(near).mul(fleck.mul(.49).add(damp).add(.52)))
+ const earth=vec3(.135,.082,.044).mul(fleck.mul(.49).add(1))
+ const surface=mix(grass,earth,mulch)
+ return mix(base,surface,ready).mul(shade.mul(.93).oneMinus())
+}
 
 // One patch of curved blades. Each patch has its own orientation, grade and
 // vigour. Dark roots give way to lighter, narrower tips that bend in a breeze.
@@ -13,9 +38,10 @@ export function tuft(){
  const points:number[]=[],colors:number[]=[],normals:number[]=[],index:number[]=[]
  let seed=9020
  const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
- for(let n=0;n<51;n++){
+ for(let n=0;n<47;n++){
   const x=(random()-.5)*.932,z=(random()-.5)*.932
-  const h=.037+.06*random(),size=.69+.34*random()
+  const h=.031+.061*random(),size=.63+.59*random()
+  const hay=random()>.954
   for(let blade=0;blade<3;blade++){
    const a=random()*Math.PI*2
    const dx=Math.cos(a),dz=Math.sin(a),reach=.024+.072*random()
@@ -24,11 +50,44 @@ export function tuft(){
     const forward=level*level*reach
     points.push(x+forward*dx-offset*w*dz,h*level,z+forward*dz+offset*w*dx)
     normals.push(dx*.187,.9824,dz*.187)
-    colors.push(size*tone*.081,size*tone*.145,size*tone*.041)
+    if(hay)colors.push(size*tone*.23,size*tone*.18,size*tone*.07)
+    else colors.push(size*tone*.089,size*tone*.153,size*tone*.045)
    }
    index.push(j,j+1,j+2,j+2,j+1,j+3,j+2,j+3,j+4)
   }
  }
+ // Reuse the lawn draw for small wildflowers and folded fallen leaves.
+ // Keep the original triangle budget by exchanging four grass clusters.
+ const features:number[]=Array(points.length/3).fill(0)
+ function vertex(kind:number,x:number,y:number,z:number,r:number,g:number,b:number){
+  features.push(kind)
+  points.push(x,y,z)
+  colors.push(r,g,b)
+  normals.push(0,1,0)
+ }
+ for(let n=0;n<3;n++){
+  const x=.08+.16*random(),z=.08+.2*random(),y=.078+.061*random()
+  const start=points.length/3
+  vertex(1,x-.003,0,z,.033,.062,.017)
+  vertex(1,x+.003,0,z,.033,.062,.017)
+  vertex(1,x,y,z,.78,.47,.053)
+  index.push(start,start+1,start+2)
+  for(let j=0;j<5;j++){
+   for(const a of [j*1.257,j*1.257+.94]){
+    index.push(points.length/3)
+    vertex(1,x+.021*Math.cos(a),y+.008*random(),z+.021*Math.sin(a),.96,.86,.68)
+   }
+   index.push(start+2)
+  }
+ }
+ for(let n=0;n<2;n++){
+  const x=-.39+random()*.65,z=-.07-.21*random(),j=points.length/3
+  for(const [dx,dz,h,b] of [[-.068,0,.008,.61],[-.013,.036,.022,1],[.019,.034,.016,.75],[.059,0,.008,.81],[0,-.032,.025,.72],[0,0,.011,.59]]){
+   vertex(2,x+dx,h,z+dz,.41*b,.205*b,.067*b)
+  }
+  for(let k=0;k<5;k++)index.push(j+k,j+(k+1)%5,j+5)
+ }
+ g.setAttribute('feature',new T.Float32BufferAttribute(features,1))
  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
@@ -43,7 +102,9 @@ function blades(){
  const local=vec2(p.x.mul(grade.z).add(p.z.mul(grade.w)),p.z.mul(grade.z).sub(p.x.mul(grade.w)))
  const patch=centre.xz.add(local)
  const visible=smoothstep(12,21,cameraPosition.xz.sub(patch).length()).oneMinus()
- const height=p.y.mul(centre.w).mul(visible)
+ const feature=attribute('feature','float'),scatter=attribute('scatter','vec2')
+ const growth=feature.equal(0).select(centre.w,feature.equal(1).select(scatter.x,scatter.y))
+ const height=p.y.mul(growth).mul(visible)
  const sway=sin(patch.x.mul(1.64).add(patch.y.mul(.893)).add(wave)).mul(height.pow(2))
  const stroke=patch.add(vec2(sway.mul(1.82),sway.mul(1.14)))
  const y=centre.y.add(local.dot(grade.xy)).add(height).sub(.009)
@@ -61,11 +122,13 @@ function blades(){
  renderer.layers.set(1)
  const roots=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
  const slopes=new T.InstancedBufferAttribute(new Float32Array(capacity*4),4)
+ const features=new T.InstancedBufferAttribute(new Float32Array(capacity*2),2)
  g.setAttribute('root',roots.setUsage(T.DynamicDrawUsage))
  g.setAttribute('slope',slopes.setUsage(T.DynamicDrawUsage))
+ g.setAttribute('scatter',features.setUsage(T.DynamicDrawUsage))
  g.instanceCount=0
  renderer.visible=false
- return {renderer,roots,slopes,wave}
+ return {renderer,roots,slopes,features,wave}
 }
 
 export function lawn(s:Ground,x:number,z:number){
@@ -82,8 +145,8 @@ export function lawn(s:Ground,x:number,z:number){
  return result
 }
 
-export function meadow(scene:T.Scene,s:Ground){
- const {renderer,roots,slopes,wave}=blades()
+export function meadow(scene:T.Scene,s:Ground,rootShade:(x:number,z:number)=>number){
+ const {renderer,roots,slopes,features,wave}=blades()
  scene.add(renderer)
  let x0=Infinity,z0=Infinity,revision=-1
  return (position:T.Vector3,dt:number)=>{
@@ -104,7 +167,12 @@ export function meadow(scene:T.Scene,s:Ground){
      const place=lawn(s,x,z)
      if(!place||Math.abs(position.y-place.y)>13)continue
      const seed=Math.sin(x*18.514+z*39.82)*47
-     const vigor=1.058+.275*Math.cos(x*.853+z*.52)+.18*Math.sin(seed*7.13)
+     const shade=rootShade(x,z)
+     const scatter=Math.sin(seed*7.13)
+     const vigor=(.981+.252*Math.cos(x*.853+z*.52)+.21*scatter)*(1-.93*shade)
+     const flowers=shade<.14&&scatter+.44*Math.cos(x*.5-z*.37)>1.11
+     const litter=shade>.03||Math.cos(seed*3.164)>.981
+     features.setXY(count,flowers?vigor:0,litter?1:0)
      roots.setXYZW(count,x,place.y,z,vigor)
      slopes.setXYZW(count++,place.slopeX,place.slopeZ,Math.cos(seed),Math.sin(seed))
     }
@@ -115,6 +183,7 @@ export function meadow(scene:T.Scene,s:Ground){
   if(count){
    roots.needsUpdate=true
    slopes.needsUpdate=true
+   features.needsUpdate=true
   }
  }
 }

@@ -357,98 +357,243 @@ def single_draw(obj, stems, sprays, colors, bark, leaves):
     obj.add(merge([stems, sprays]), material, tint)
 
 
-def low_tree(name, trunk, limbs, bark, foliage, atlas, height, rng):
-    """Recluster the near canopy over the same scaffold. One draw per LOD."""
-    obj = Prop(name + '-low')
-    base = simplify(trunk, 205)
-    anchors = []
-    branches = [base]
-    for start, end in limbs:
-        # Use three faces around the circumference and two rings per limb.
-        p, n, uv, _ = limb(start, end, .012 * height, rng)
-        keep = [0, 1, 3, 4, 10, 11, 13, 14]
-        idx = np.array([k + i for k in range(3) for i in (0, 1, 4, 1, 5, 4)])
-        branches.append((p[keep], n[keep], uv[keep], idx))
-        anchors.append(end)
-    stems = merge(branches)
-    centers = foliage[0].reshape(-1, 4, 3).mean(axis=1)
-    seeds = np.array([c for c, g in clusters(centers, 252) if len(g)])
-    sprays, colors = crown(seeds, len(seeds), height, rng, anchors, 2.72)
-    # Match both silhouette extents and pavement clearance at the swap.
-    pos = sprays[0]
-    ratio = np.ptp(foliage[0], axis=0) / np.ptp(pos, axis=0)
-    offset = foliage[0].min(axis=0) - pos.min(axis=0) * ratio
-    pos[:] = pos * ratio + offset
-    tips = np.arange(len(base[0]), len(stems[0])).reshape(-1, 8)[:, 4:]
-    stems[0][tips] = stems[0][tips] * ratio + offset
-    single_draw(obj, stems, sprays, colors, bark, layered_atlas(atlas, rng))
-    obj.write(800)
+def spray_atlas(large):
+    """Fine side shoots rooted at the bottom centre of each quadrant."""
+    path = RAW / 'island_tree_01/textures/island_tree_01_leaves_diff_1k.jpg'
+    rng = np.random.default_rng(731)
+    atlas = Image.new('RGBA', (512, 512), (65, 91, 42, 0))
+    with Image.open(path, formats=['JPEG']) as im:
+        pix = np.asarray(im)
+    leaves = []
+    # Measure the individual leaves, avoiding slices through neighbouring
+    # leaves. Retain the veins and the holes in the scanned edges.
+    for x, end in [(0, 162), (162, 358), (358, 510), (510, 684), (684, 851)]:
+        rgb = pix[:430, x:end]
+        mask = rgb[:, :, 1] > 23
+        color = np.clip(rgb * [1.09, 1.24, 1.78] + [1, 3, 6], 0, 255).astype('uint8')
+        leaf = Image.fromarray(np.dstack([color, mask.astype('uint8') * 255]))
+        leaves.append(leaf.crop(leaf.getbbox()))
+
+    for q in range(4):
+        tile = Image.new('RGBA', (512, 512), (65, 91, 42, 0))
+        draw = ImageDraw.Draw(tile)
+        count = 9 if large else 6
+        previous = (256, 511)
+        for j in range(count):
+            t = (j + .5) / count
+            sign = 1 if j % 2 else -1
+            # Each side shoot connects to the main twig.
+            fork = np.array([256 + 32 * np.sin(t * 4 + q), 501 - 286 * t])
+            end = np.array([256 + sign * (1 - t ** 2) * rng.uniform(144, 200),
+                            322 - 272 * t + rng.uniform(-39, 23)])
+            draw.line([previous, tuple(fork), tuple(end)],
+                      fill=(80, 68, 44), width=4 if j < 2 else 3)
+            previous = tuple(fork)
+            tilt = np.arctan2(end[0] - fork[0], fork[1] - end[1])
+            buds = 18 if large else 15
+            for i in range(buds):
+                angle = tilt + (-1) ** i * rng.uniform(.46, 1.5)
+                length = int(rng.uniform(31, 52) if large else rng.uniform(39, 68))
+                leaf = leaves[rng.integers(len(leaves))]
+                leaf = leaf.resize((int(length * rng.uniform(.43, .78)), length),
+                                   Image.Resampling.LANCZOS)
+                leaf = leaf.rotate(-np.degrees(angle), Image.Resampling.BICUBIC, expand=True)
+                center = fork + (i + .5) / buds * (end - fork)
+                center += np.array([np.sin(angle), -np.cos(angle)]) * length * .405
+                tile.alpha_composite(leaf, tuple(np.rint(center - np.array(leaf.size) * .5).astype(int)))
+        atlas.alpha_composite(tile.resize((248, 252), Image.Resampling.LANCZOS),
+                              (4 + q % 2 * 256, 4 + q // 2 * 256))
+    return atlas
 
 
-def tree(name, source, height, width, seed, atlas):
-    obj = Prop(name)
-    raw = Source(source)
+def bough(path, radii, sides, joints, rng):
+    """Sweep a limb with a common centre at every child attachment."""
+    axis = normalized(np.gradient(path, axis=0))
+    if path[0, 1] == 0:
+        axis[0] = [0, 1, 0]
+    angles = np.linspace(0, 2 * np.pi, sides + 1)[:, None]
+    flutes = rng.uniform(.88, 1.12, (sides + 1, 1))
+    flutes[-1] = flutes[0]
+    radial = normalized(np.cross(axis[0], [0, 0, 1]))
+    pos, norm, uv, indices = [], [], [], []
+    for i, (center, r) in enumerate(zip(path, radii)):
+        lateral = normalized(np.cross(axis[i], radial))
+        radial = np.cross(lateral, axis[i])
+        ring = np.cos(angles) * radial + np.sin(angles) * lateral
+        start = len(pos)
+        if r:
+            flare = 1 + (flutes - 1) * (2 if path[0, 1] == 0 and i < 2 else 1)
+            pos.extend(center + r * ring * flare)
+            norm.extend(ring)
+            uv.extend((j / sides * .95 + .025, .027 + i / len(path)) for j in range(sides + 1))
+            if i:
+                for j in range(sides):
+                    a, b = last + j, start + j
+                    indices.extend([a, a + 1, b, a + 1, b + 1, b])
+        if i in joints or not r:
+            # An internal disk also keeps the fork closed at grazing angles.
+            cap = len(pos)
+            pos.append(center)
+            norm.append(-axis[i] if i == 0 else axis[i])
+            uv.append((.5, .5))
+            for j in range(sides):
+                k = (start if r else last) + j
+                indices.extend([cap, k + 1, k] if i == 0 else [cap, k, k + 1])
+        last = start
+    return np.array(pos), np.array(norm), np.array(uv), np.array(indices)
+
+
+def branch_path(base, end, count, rng):
+    """Small lateral kinks and a rising outer tip, preserving both joints."""
+    t = np.linspace(0, 1, count)[:, None]
+    offset = rng.normal([0., -.09, 0.], [.044, .031, .044], (count, 3))
+    path = base + t * (end - base) + np.sin(t * np.pi) * offset * np.linalg.norm(end - base)
+    path[0], path[-1] = base, end
+    return path
+
+
+def tree_structure(samples, height, seed, low):
+    """Fit a continuous branching skeleton to clusters of scanned leaves.
+
+    The two resolutions share the trunk, primary forks and all 20 outer
+    boughs. Only the close mesh has the last generation of thin twigs.
+    """
     rng = np.random.default_rng(seed)
+    groups = sorted(clusters(samples, 5), key=lambda item: item[0][1])
+    trunk = np.array([[0, 0, 0], [.003, .021, -.002], [.007, .065, -.006],
+                      [.001, .152, -.003], [-.009, .24, .006], [-.011, .277, .012],
+                      [-.012, .316, .007], [-.007, .362, .009], [.009, .42, .012]]) * height
+    trunk[:, [0, 2]] *= rng.uniform(-1.45, 1.45, (1, 2))
+    trunk[:, [0, 2]] += (trunk[:, 1:2] ** 1.32 / height ** .32) * rng.uniform(-.14, .14, (1, 2))
+    trunk[-1] += (groups[-1][0] - trunk[-1]) * .147
+    girth = height * np.array([.046, .039, .033, .029, .027, .025, .022, .018, .014])
+    # Independent sources of randomness keep the low-detail scaffold aligned
+    # even when the number of sides or the density of small twigs changes.
+    shape = np.random.default_rng(seed + 100)
+    wood = [bough(trunk, girth, 5 if low else 11, range(4, 9), shape)]
+    sprays = []
+    for index, (center, group) in enumerate(groups):
+        base = trunk[index + 4]
+        joint = base * .36 + center * .64
+        main = branch_path(base, joint, 5, rng)
+        widths = height * np.array([.015, .014, .0115, .009, .0064])
+        subgroups = list(clusters(group, 4))
+        subgroups.sort(key=lambda item: np.linalg.norm(item[0] - base))
+        if low:
+            wood.append(bough(main[::2], widths[::2], 3, [0, 1, 2], shape))
+        else:
+            wood.append(bough(main, widths, 6, [0, 2, 4], shape))
+        for j, (tip, cluster) in enumerate(subgroups):
+            start = main[2 if j == 0 else 4]
+            path = branch_path(start, tip, 4, rng)
+            if low:
+                wood.append(bough(path[::3], [height * .006, 0], 3, [0], shape))
+                sprays.append((np.tile(tip, (11, 1)), cluster))
+                continue
+            radii = height * np.array([.0068, .0056, .0043, .0033])
+            wood.append(bough(path, radii, 4, [0, 2, 3], shape))
+            twigs = sorted(clusters(cluster, 5), key=lambda item: np.linalg.norm(item[0] - start))
+            for k, (bud, scatter) in enumerate(twigs):
+                route = branch_path(path[2 if k < 2 else 3], bud, 3, shape)
+                twig = bough(route, [height * .0029, height * .0017, 0], 3, [0], shape)
+                wood.append(twig)
+                # Stagger shoots between the tip and the three vertices
+                # on the final bend. Avoid a flat radial fan at every tip.
+                bend = twig[0][-5:-2]
+                sprouts = np.vstack([np.tile(bud, (10, 1)), np.repeat(bend, [3, 2, 2], axis=0)])
+                sprays.append((sprouts, scatter))
+    return merge(wood), sprays
+
+
+def shoots(sprays, height, seed, low):
+    """Seat each alpha-cut spray on the bend or tip of a tapered twig."""
+    rng = np.random.default_rng(seed)
+    roots = np.vstack([p for p, _ in sprays])
+    target = np.vstack([group[rng.choice(len(group), len(p))] for p, group in sprays])
+    growth = (target - roots) + rng.normal(0, height * .017, roots.shape)
+    span = np.linalg.norm(growth, axis=1, keepdims=True)
+    scale = 2.24 if low else 1.
+    length = np.clip(span * 1.42, height * scale * .065, height * scale * .153)
+    axis = normalized(growth)
+    across = normalized(np.cross(axis, rng.normal(size=roots.shape)))
+    normal = np.cross(across, axis)
+    u, v = across * length * rng.uniform(.4, .59, length.shape), axis * length
+    curl = normal * length * rng.uniform(-.15, .15, length.shape)
+    pos = np.stack([roots - u, roots + u, roots + v + u + curl, roots + v - u - curl], axis=1)
+
+    center = roots + .54 * v
+    outward = normalized(center - roots.mean(axis=0))
+    dirs = normalized(.46 * normal + .87 * outward + [0, .66, 0])
+    normals = normalized(dirs[:, None] + (pos - center[:, None]) / length[:, None] * .69)
+    count = len(roots)
+    uv = (np.array([[0, 1], [1, 1], [1, 0], [0, 0]]) + rng.integers(0, 2, (count, 1, 2))) * .5
+    idx = np.arange(count)[:, None] * 4 + [0, 1, 2, 0, 2, 3]
+    # The interior is sheltered from the sky. Along each twig the fresh
+    # growth at its ends is lighter than the leaves tucked into the crown.
+    open_sky = np.clip(center[:, 1:2] / height + .09, .45, 1.08)
+    color = rng.uniform(.72, 1.08, (count, 1)) * open_sky * [193, 234, 244]
+    gradient = np.array([.67, .67, 1.13, 1.13])[None, :, None]
+    colors = (color[:, None] * gradient).reshape(-1, 3)
+    tint = np.column_stack([colors.clip(0, 255), np.full(count * 4, 255)])
+    geom = pos.reshape(-1, 3), normals.reshape(-1, 3), uv.reshape(-1, 2), idx.flatten()
+    return geom, tint
+
+
+def tree(name, source, size, seed, radius, bounds):
+    raw = Source(source)
     large = source == 'jacaranda_tree'
-    trunk = simplify(raw.geometry(0, 1 if large else 0), 1190)
     leaves = raw.positions(2 if large else 1)
-    samples = leaves[rng.choice(len(leaves), 16000, replace=False)].astype(float)
-    low, high = leaves[:, 1].min(), leaves[:, 1].max()
-    ground = trunk[0][:, 1].min()
-    scale = width / np.ptp(leaves[:, 0])
-    # Lift low coastal crowns to clear a London pavement while preserving
-    # the proportions above the first branches. Keep a flared root collar.
-    base = trunk[0][trunk[0][:, 1] < ground + .035]
-    axis = (base.min(axis=0) + base.max(axis=0)) * .5
-    for p in (samples, trunk[0]):
-        p[:, [0, 2]] -= axis[[0, 2]]
-        p[:, 1] = np.interp(p[:, 1], [ground, low, high], [0, 2.5 + height * .055, height])
-        taper = .67 + .33 * np.clip(p[:, 1:2] / 2.6, 0, 1)
-        p[:, [0, 2]] *= scale * taper
-    trunk[0][trunk[0][:, 1] < .08, 1] = 0
-    trunk[2][:, 0] *= .5
-    branches = []
-    tips = []
-    limbs = []
-    for center, group in clusters(samples, 14):
-        if len(group) < 16:
-            continue
-        base = center - [0, height * .085, 0]
-        match = np.linalg.norm(trunk[0] - base, axis=1).argmin()
-        start = trunk[0][match]
-        junction = start * .24 + center * .76
-        limbs.append((start, center))
-        branches.append(limb(start, junction, height * .009, rng))
-        for tip, _ in clusters(group, 5):
-            branches.append(limb(junction, tip, height * .0043, rng))
-            tips.append(tip)
+    sample = np.random.default_rng(seed).choice(len(leaves), 16000, replace=False)
+    samples = leaves[sample].astype(float)
+    # Keep the existing bounds and clearance of each species. This also
+    # preserves the asymmetric crown offset used by the collision system.
+    lower, upper = np.array(bounds)
+    span = upper - lower
+    samples = lower + (.083 + .834 * (samples - samples.min(axis=0)) / np.ptp(samples, axis=0)) * span
+    atlas = spray_atlas(large)
+    for low in [False, True]:
+        obj = Prop(name + ('-low' if low else ''))
+        stems, sprays = tree_structure(samples, size, seed, low)
+        geom, tint = shoots(sprays, size, seed + 10, low)
+        ratio = span / np.ptp(geom[0], axis=0)
+        offset = lower - geom[0].min(axis=0) * ratio
+        for points in (stems[0], geom[0]):
+            weight = np.clip(points[:, 1:2] / geom[0][:, 1].min(), 0, 1)
+            points += weight * (points * (ratio - 1) + offset)
+        # An uneven flare must remain inside the foot collision post.
+        trunk = stems[0]
+        radial = np.linalg.norm(trunk[:, [0, 2]], axis=1)
+        outside = (trunk[:, 1] < lower[1]) & (radial > radius)
+        factor = radius / radial[outside]
+        trunk[outside, 0] *= factor
+        trunk[outside, 2] *= factor
+        if low:
+            with Image.open('public/materials/bark/color.jpg', formats=['JPEG']) as bark:
+                layered = layered_atlas(atlas, np.random.default_rng(seed + 20))
+                single_draw(obj, stems, geom, tint, bark, layered)
+            obj.write(800)
+        else:
+            # The renderer projects the existing scanned bark layers in
+            # world space, so the mesh needs no duplicate embedded textures.
+            wood = dict(name='Bark', pbrMetallicRoughness=dict(baseColorFactor=[.087, .067, .044, 1.],
+                        metallicFactor=0, roughnessFactor=.87))
+            obj.add(stems, wood)
+            foliage = dict(name='Leaves', alphaMode='MASK', alphaCutoff=.32, doubleSided=True,
+                           pbrMetallicRoughness=dict(baseColorTexture=obj.texture(atlas),
+                                                     metallicFactor=0, roughnessFactor=.84))
+            obj.add(geom, foliage, tint)
+            obj.write(6000)
 
-    def bark(channel):
-        merged = Image.new('RGB', (1024, 512))
-        for i, part in enumerate(['_trunk' if large else '', '_branches']):
-            path = raw.root / 'textures' / f'{source}{part}_{channel}_1k.jpg'
-            with Image.open(path, formats=['JPEG']) as im:
-                merged.paste(im.resize((512, 512), Image.Resampling.LANCZOS), (512 * i, 0))
-        return merged
 
-    color = bark('diff')
-    wood = dict(name='Bark', pbrMetallicRoughness=dict(baseColorTexture=obj.texture(color),
-                metallicFactor=0, roughnessFactor=.87), normalTexture=obj.texture(bark('nor_gl')))
-    obj.add(merge([trunk, *branches]), wood)
-    geom, tint = crown(samples, 1690, height, rng, tips)
-    foliage = dict(name='Leaves', alphaMode='MASK', alphaCutoff=.4, doubleSided=True,
-                   pbrMetallicRoughness=dict(baseColorTexture=obj.texture(atlas),
-                                             metallicFactor=0, roughnessFactor=.84))
-    obj.add(geom, foliage, tint)
-    obj.write(6000)
-    low_tree(name, trunk, limbs, color, geom, atlas, height, rng)
+def trees():
+    tree('tree1', 'island_tree_01', 9.4, 24, .539, [[-4.317, 2.646, -4.045], [4.335, 9.872, 3.407]])
+    tree('tree2', 'island_tree_02', 8., 25, .459, [[-3.303, 2.434, -2.122], [3.533, 8.16, 5.121]])
+    tree('tree3', 'jacaranda_tree', 14.5, 26, .979, [[-8.661, 2.3, -5.295], [8.107, 15.091, 7.385]])
 
 
 def vegetation():
+    trees()
     atlas = leaf_atlas()
-    tree('tree1', 'island_tree_01', 9.4, 7.6, 24, atlas)
-    tree('tree2', 'island_tree_02', 8.0, 6.4, 25, atlas)
-    tree('tree3', 'jacaranda_tree', 14.5, 16., 26, atlas)
     # The fourth source grows sideways along the ground. Use its canopy
     # for a low park shrub with several stems rising from the same root.
     obj = Prop('shrub')

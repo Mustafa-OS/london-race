@@ -10,8 +10,8 @@ export function outerCrown(){
   const c=new T.Color(),colour=new Float32Array(3*p.count)
   for(let j=0;j<p.count;j++){
    const sun=Math.min(1.28,exposure*(.51+p.getY(j)*.071))
-   c.setHex(wood?0x635342:0xa6ba5c).multiplyScalar(sun).toArray(colour,j*3)
-   if(wood)uv.setXY(j,.03,.97)
+   c.setHex(wood?0x635342:0x859e60).multiplyScalar(sun).toArray(colour,j*3)
+   if(wood)uv.setXY(j,.5,.5)
   }
   g.setAttribute('color',new T.BufferAttribute(colour,3))
   parts.push(g)
@@ -46,8 +46,6 @@ export function outerLeaves(){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=128
  const ctx=canvas.getContext('2d')!
- ctx.fillStyle='white'
- ctx.fillRect(0,0,10,10)
  // Use opaque cutouts to keep depth, even through several hundred metres of park.
  let state=277
  const rand=()=>((state=Math.imul(state,1664525)+1013904223|0)>>>0)/4294967296
@@ -62,8 +60,12 @@ export function outerLeaves(){
    ctx.fill()
   }
  }
+ // The woody stems share an opaque texel with the dense centre of each
+ // spray. A separate square in a corner also shows up against the sky.
+ ctx.fillStyle='white'
+ ctx.fillRect(62,62,4,4)
  const map=new T.CanvasTexture(canvas)
  map.colorSpace=T.SRGBColorSpace
  return new T.MeshLambertMaterial({map,vertexColors:true,side:T.DoubleSide,alphaTest:.351,
-  emissiveMap:map,emissive:0x344315})
+  emissiveMap:map,emissive:0x29361f})
 }

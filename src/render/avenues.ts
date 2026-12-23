@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {meadow} from './meadow'
-import {texture,int,mix,vec2,normalWorldGeometry,positionWorld,cameraViewMatrix} from 'three/tsl'
+import {texture,int,mix,vec2,vec3,normalViewGeometry,normalWorldGeometry,positionWorld,cameraViewMatrix} from 'three/tsl'
 import {cityMaps} from './surfaceAtlas'
 import {outerCrown,outerLeaves} from './grove'
 import type {TileWorld} from '../world/tiles'
@@ -15,6 +15,9 @@ type Batch=ReturnType<typeof trees>
 type Cluster={trees:Plant[],lamps:number[][]}
 const variations=[9.87,8.16,15.09]
 const mat=new T.Matrix4(),size=new T.Vector3(),c=new T.Color()
+function leafTone(x:number,z:number,r:number){
+ return c.setHSL(.186+.109*Math.sin(r),.362,.746+.131*Math.cos(x+z))
+}
 function stamp(group:List,matrix:T.Matrix4,tone?:T.Color){
  for(const m of group){
   const i=m.count
@@ -73,12 +76,23 @@ function trees(scene:T.Scene,w:TileWorld){
   model.traverse(o=>{
    if(!(o instanceof T.Mesh))return
    const m=o.material as T.MeshStandardMaterial
+   let material:T.Material=m
    if(m.name==='Lantern'){
     m.emissiveIntensity=4;m.roughness=.28
-   }else if(m.name==='Leaves'||m.name==='Crown'){
-    m.color.setRGB(.924,.858,.634)
-    m.emissiveMap=m.map;m.emissive.setRGB(.077,.103,.038)
-    m.alphaTest=.378;m.side=T.DoubleSide
+   }else if(m.name==='Leaves'){
+    // Sprays in one cluster share an outward light direction. Turning
+    // one over should not throw a dark line across the neighbouring leaves.
+    const leaf=new T.MeshStandardNodeMaterial({map:m.map,vertexColors:true,
+     roughness:.89,side:T.DoubleSide,alphaTest:.318,emissiveMap:m.map})
+    leaf.normalNode=normalViewGeometry
+    leaf.color.setRGB(1.024,.902,.823)
+    leaf.emissive.setRGB(.061,.083,.044)
+    if(m.map)m.map.anisotropy=4
+    material=leaf
+   }else if(m.name==='Crown'){
+    m.color.setRGB(.895,.944,1.018)
+    m.emissiveMap=m.map;m.emissive.setRGB(.048,.074,.055)
+    m.alphaTest=.334;m.side=T.DoubleSide
    }else if(m.name==='Bark'){
     if(!bark){
      const p=positionWorld,maps=cityMaps(),n=normalWorldGeometry
@@ -91,9 +105,10 @@ function trees(scene:T.Scene,w:TileWorld){
      const diffuse=mix(shade(side),shade(face),weight)
      const fine=mix(detail(side),detail(face),weight).sub(.5).mul(.7)
      bark=new T.MeshStandardNodeMaterial({roughness:.753})
-     bark.colorNode=diffuse.mul(1.142)
+     bark.colorNode=diffuse.mul(vec3(.92,1.02,1.16))
      bark.normalNode=n.add(n.yzx.mul(fine.x)).add(n.zxy.mul(fine.y)).transformDirection(cameraViewMatrix)
     }
+    material=bark
    }
    const g=o.geometry.applyMatrix4(o.matrixWorld)
    // The survey point seats the centre. Extend each low perimeter vertex
@@ -108,7 +123,7 @@ function trees(scene:T.Scene,w:TileWorld){
     }
     g.computeBoundingSphere()
    }
-   const trees=batch(scene,g,m.name==='Bark'?bark!:m,n,name)
+   const trees=batch(scene,g,material,n,name)
    if(name.endsWith('-low'))trees.layers.set(1)
    else trees.castShadow=true
    draws.push(trees);target.push(trees)
@@ -164,22 +179,31 @@ function trees(scene:T.Scene,w:TileWorld){
    const [x,z,y,k,s,r]=t
    const batch=d<82**2&&n<45&&full[k].length?full[k]:middle[k]
    if(n>=301||!batch.length||batch[0].count===batch[0].instanceMatrix.count){far(t);continue}
-   const tone=c.setHSL(.172+.024*Math.sin(r),.32,.78+.122*Math.cos(x+z))
-   stamp(batch,mat.makeRotationY(r).scale(size.set(s,s*(1+.093*Math.cos(x)),s)).setPosition(x,y-.052,z),tone)
+   stamp(batch,mat.makeRotationY(r).scale(size.set(s,s*(1+.093*Math.cos(x)),s)).setPosition(x,y-.052,z),leafTone(x,z,r))
    n++
   }
   for(const m of draws)upload(m)
  }
  function far([x,z,y,k,s,r]:Plant){
   const sy=s*variations[k]*.1
-  stamp([distant],mat.makeRotationY(r).scale(size.set(sy,sy*(1+.093*Math.cos(x)),sy)).setPosition(x,y-.04,z),c.setHSL(.168+.048*Math.sin(r),.226,.842+.115*Math.cos(x+z)))
+  stamp([distant],mat.makeRotationY(r).scale(size.set(sy,sy*(1+.093*Math.cos(x)),sy)).setPosition(x,y-.04,z),leafTone(x,z,r))
  }
- return {start,update}
+ function rootShade(x:number,z:number){
+  // The nearby trees are sorted. Include the nine metres the camera
+  // can travel between tree updates when looking up a patch of grass.
+  let d2=16
+  for(const {t,d} of close){
+   if(d>37**2)break
+   d2=Math.min(d2,(x-t[0])**2+(z-t[1])**2)
+  }
+  return Math.min(1,(1-d2/16)**2/(.52+d2*.56))
+ }
+ return {start,update,rootShade}
 }
 
 export function avenues(scene:T.Scene,w:TileWorld){
  const grove:Batch=trees(scene,w)
- const turf=meadow(scene,w)
+ const turf=meadow(scene,w,grove.rootShade)
  const fixtures=fittings(scene,w)
  const embankment=quay(scene,w,fixtures.paint)
  let time=0
