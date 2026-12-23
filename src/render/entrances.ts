@@ -2,31 +2,36 @@ import * as T from 'three/webgpu'
 import {cameraPosition,normalWorldGeometry,positionWorld,uv,smoothstep,texture,vec2} from 'three/tsl'
 import {interiors} from './shopfronts'
 import {passage} from './passage'
-import {Skin} from './tubeMesh'
+import {Skin,type Point3,type Rect} from './tubeMesh'
+import {enamel,prints} from './stationPrint'
 import {entrances,type Entrance} from '../world/stations'
 import type {TileWorld} from '../world/tiles'
 
 let vestibule:T.Material|undefined
 const navy=0x151f38,iron=0x233035,steel=0xa29f94,rim=0xd0b56e,basalt=0x525255
 const brass=0xd2a958,pale=0xd6cdbb
-function enamel(name:string){
- const c=document.createElement('canvas')
- c.width=1024;c.height=256
- const g=c.getContext('2d')!
- const line=['Hyde Park Corner','Green Park','Piccadilly Circus'].includes(name)
- g.fillStyle='#151f38';g.fillRect(0,0,1024,256)
- g.fillStyle=line?'#355dcb':'#a5aab6';g.fillRect(0,234,1024,22)
- if(name==='Green Park'){g.fillStyle='#a5aab6';g.fillRect(512,234,512,22)}
- g.fillStyle='#fff9e9';g.font='bold 91px Arial';g.fillText(name,197,121,795)
- g.font='bold 43px Arial';g.fillStyle='#becbe2'
- g.fillText(name==='Green Park'?'JUBILEE    •    PICCADILLY':line?'PICCADILLY LINE':'JUBILEE LINE',202,188)
- g.save();g.translate(72,62);g.transform(1,0,-.31,1,0,0)
- for(let i=0;i<3;i++){
-  g.fillStyle=['#fff9e9','#f55d4d','#fff9e9'][i];g.fillRect(i*40,0,28,112)
+
+function lantern(x:number,m:Skin,light:Skin){
+ // Cast octagonal frame with a turned foot and a pressed copper roof.
+ const point=(i:number,y:number,r:number):Point3=>{
+  const a=Math.PI*(i+.5)/4
+  return [x+Math.cos(a)*r,y,-.081+Math.sin(a)*r]
  }
- g.restore()
- const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
- return new T.MeshBasicMaterial({map,toneMapped:false})
+ for(let k=0;k<8;k++){
+  for(const [y,r,b,s,col] of [
+   [3.151,.079,3.225,.092,iron],[3.225,.092,3.244,.109,rim],
+   [3.244,.109,3.339,.161,iron],[3.339,.161,3.363,.16,brass],
+   [3.363,.152,3.545,.152,0xffe2a7],[3.545,.168,3.57,.168,iron],
+   [3.57,.168,3.609,.116,iron],[3.609,.116,3.621,.116,brass],
+   [3.621,.116,3.68,.037,iron]
+  ]){
+   const face=col===0xffe2a7?light:m
+   face.sheet(col,point(k,y,r),point(k,b,s),point(k+1,b,s),point(k+1,y,r))
+  }
+  m.rod(iron,.011,point(k,3.34,.152),point(k,3.55,.152),5)
+ }
+ m.rod(iron,.037,[x,3.66,-.081],[x,3.728,-.081],10,true)
+ m.rod(brass,.044,[x,3.72,-.081],[x,3.747,-.081],10,true)
 }
 
 // Each neighbouring pair of structural bays frames one original nine-metre
@@ -128,14 +133,37 @@ function headhouse(site:Entrance,mat:T.Material,top:T.Material,banner:T.Material
  const stair=site.type==='steps',arcade=site.type==='arcade'
  if(arcade)westArcade(root,m,light)
  const sign=new Skin(banner)
- function board(x:number,y:number,z:number,w:number){
+ function board(y:number,z:number,w:number){
   const h=w/4
-  m.box(iron,x,y,z,w+.084,h+.093,.215)
+  m.box(iron,0,y,z,w+.084,h+.093,.203)
   for(const t of [-1,1]){
-   m.box(steel,x,y+t*(h/2+.02),z,w+.11,.02,.24)
-   const a=x-t*w/2,b=x+t*w/2,d=z+.11*t
-   sign.sheet(0xffffff,[a,y-h/2,d],[b,y-h/2,d],[b,y+h/2,d],[a,y+h/2,d])
+   m.box(steel,0,y+t*(h/2+.02),z,w+.11,.02,.229)
+   m.box(iron,t*(w/2+.015),y,z,.033,h,.226)
+   const a=-t*w/2,b=t*w/2,d=z+.104*t
+   sign.sheet(0xffffff,[a,y-h/2,d],[b,y-h/2,d],[b,y+h/2,d],[a,y+h/2,d],prints.name)
+   // Continue the hall's three slashes in raised opal glass. The
+   // reverse face is read from the opposite pavement approach.
+   for(let k=0;k<3;k++){
+    const p=(u:number,v:number,r:number):Point3=>
+     [a+t*w*(.019+.043*k+.027*u+.036*v),y+h*(v-.5)*.593,d+t*r]
+    const face=[p(0,0,.034),p(1,0,.034),p(1,1,.034),p(0,1,.034)]
+    const base=[p(0,0,0),p(1,0,0),p(1,1,0),p(0,1,0)]
+    light.sheet(0xfff5d9,face[0],face[1],face[2],face[3])
+    for(let j=0;j<4;j++)m.sheet(iron,base[j],base[(j+1)%4],face[(j+1)%4],face[j])
+   }
   }
+ }
+ function casework(x:number,y:number,z:number,w:number,art:Rect){
+  const h=w*4/3
+  m.box(iron,x,y,z,w+.068,h+.083,.065)
+  for(const t of [-1,1]){
+   m.box(steel,x+t*(w/2+.014),y,z+.031,.015,h+.054,.023)
+   m.box(steel,x,y+t*(h/2+.012),z+.031,w+.025,.018,.023)
+   const a=x-t*w/2,b=x+t*w/2,d=z+.036*t
+   if(t>0||stair)sign.sheet(0xffffff,[a,y-h/2,d],[b,y-h/2,d],[b,y+h/2,d],[a,y+h/2,d],art)
+  }
+  m.box(iron,x,y+h/2+.053,z+.018,w+.101,.04,.111)
+  light.box(0xfcd7a3,x,y+h/2+.033,z+.051,w-.023,.009,.027)
  }
  if(stair){
   // The actual opening is cut into both levels of pavement by paving.py.
@@ -165,15 +193,26 @@ function headhouse(site:Entrance,mat:T.Material,top:T.Material,banner:T.Material
    }
    for(const h of [.29,.92,1.07])m.rod(iron,h===1.07?.052:.03,[x,h,.07],[x,h,-4.93])
    m.pipe(steel,.045,[[x*.897,.17,.07],[x*.897,.89,.07],[x*.897,.95,-.19],[x*.897,-1.55,-4.63]],[1,0,0])
-   m.rod(iron,.067,[x,-.17,0],[x,3.31,0],12,true)
+   m.rod(iron,.067,[x,-.17,0],[x,3.14,0],12,true)
    for(const h of [.27,1.11,2.22,3.13])m.rod(rim,.082,[x,h,0],[x,h+.064,0],12,true)
    m.box(iron,x,.27,0,.21,.66,.22)
    m.rod(brass,.028,[x,1.96,0],[x*.65,2.44,0])
-   light.box(0xffefce,x,3.37,0,.152,.145,.152)
+   m.rod(iron,.078,[x,3.132,0],[side*1.313,3.19,-.081],12,true)
+   lantern(side*1.313,m,light)
+   for(let k=0;k<9;k++){
+    const z=-.08-.594*k
+    for(const y of [.868,1.103])m.rod(y===.868?iron:brass,.046,[x,y-.031,z],[x,y+.031,z],8,true)
+   }
+   const u=side*1.438,v=-1.039
+   m.box(iron,u,.719,v,.055,.425,1.036)
+   const a=v+side*.489,b=v-side*.489,front=u+.031*side
+   sign.sheet(0xffffff,[front,.525,a],[front,.525,b],[front,.913,b],[front,.913,a],prints.side)
   }
   for(let j=-9;j<=9;j++)m.rod(iron,.026,[j*.14,.165,-4.86],[j*.14,1.09,-4.86],7)
   for(const h of [.29,.92,1.07])m.rod(iron,h===1.07?.052:.03,[-1.4,h,-4.86],[1.4,h,-4.86])
-  board(0,2.817,0,2.608)
+  casework(-.42,1.104,-4.756,.722,prints.area)
+  casework(.42,1.104,-4.756,.722,prints.route)
+  board(2.817,-.035,2.58)
   light.box(0xfff1d3,0,2.43,0,2.47,.041,.13)
  }else{
   const back=arcade?-3.24:.43,front=.632
@@ -219,8 +258,12 @@ function headhouse(site:Entrance,mat:T.Material,top:T.Material,banner:T.Material
     light.box(0x71efbb,.72*t,.746,-.7*j-.536,.149,.06,.034)
    }
   }
-  board(0,2.865,front+.28,3.079)
-  light.box(0xfff0cb,0,2.403,front+.28,2.85,.046,.155)
+  const mount=arcade?2.28:1.696
+  casework(-mount,1.521,arcade?1.079:.796,arcade?.632:.435,prints.area)
+  casework(mount,1.521,arcade?1.079:.796,arcade?.632:.435,prints.route)
+  board(2.996,front+.28,3.666)
+  m.box(iron,0,2.47,front+.28,3.301,.061,.201)
+  light.box(0xfff0cb,0,2.42,front+.28,3.207,.044,.155)
  }
  const opening=new T.Mesh(new T.PlaneGeometry(stair?2.55:2.89,stair?2.263:2.57),vestibule??=passage())
  opening.position.set(0,stair?-1.415:1.179,stair?-4.777:arcade?-2.6:.537)
@@ -233,7 +276,7 @@ function headhouse(site:Entrance,mat:T.Material,top:T.Material,banner:T.Material
 export function stationEntrances(scene:T.Scene,w:TileWorld){
  const paint=new T.MeshStandardMaterial({vertexColors:true,metalness:.36,roughness:.46})
  const top=new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(2.8,2.8,2.8)})
- const boards=new Map<string,T.Material>()
+ const boards=new Map<string,ReturnType<typeof enamel>>()
  const objects=new Map<Entrance,T.Group>()
  return (p:T.Vector3)=>{
   for(const e of entrances){
@@ -246,9 +289,11 @@ export function stationEntrances(scene:T.Scene,w:TileWorld){
     if(root)root.visible=false
     continue
    }
+   let sheet=boards.get(e.name)
+   if(!sheet)boards.set(e.name,sheet=enamel(e.name,w))
+   sheet.refresh()
    if(!root){
-    if(!boards.has(e.name))boards.set(e.name,enamel(e.name))
-    objects.set(e,root=headhouse(e,paint,top,boards.get(e.name)!))
+    objects.set(e,root=headhouse(e,paint,top,sheet.material))
     scene.add(root)
    }
    root.visible=true

@@ -382,3 +382,5 @@ Waterloo CPU sample checks/out/exit-cpu showed 69 ms and 123 ms bursts including
 Looked at all four cars at 1080p in checks/out/lights. Dark bezels separate the beams and taxi reflectors read clearly. The lamp cores still clip to white and close drivers are stylised. Added shaded flowers and phone box detailing, broke up standing water over painted lanes, verified in checks/out/polish.
 
 The shop display pass uses existing draws and an extra 8 MiB of mipmapped texture. Chrome inspection included four locked ordinary streets, cafe and shop closeups and Westminster. Repeated shelves and softness up close remain.
+
+Inspected six new 1080p views of the station panels in Chrome. All 20 entrances use local streets and the playable lines with an original striped lamp. The Waterloo barrier is still flat from a distance.
