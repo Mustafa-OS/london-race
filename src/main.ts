@@ -1,3 +1,4 @@
+import {mapUI} from './ui/worldMap'
 import {settings,state,hud,show} from './ui/settings'
 import {prefs,applyQuality} from './render/quality'
 import {mixSound} from './ui/audio'
@@ -39,6 +40,7 @@ async function start(){
  const [wet,bus]=await Promise.all([surfaces(scene),traffic(scene),surroundings(scene,world)])
  const player=await drive(scene,camera,world)
  settings()
+ const map=mapUI(scene,player)
  const photos=location.search.includes('shots=1')
  if(photos)show('photo')
  if(!localStorage.getItem('lr.settings')){
@@ -53,7 +55,7 @@ async function start(){
  let uiTime=0
  const canvas=document.querySelector<HTMLCanvasElement>('#game')!
  let view:number[]|undefined
- Object.assign(game,{world,player,bus,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
+ Object.assign(game,{world,player,map,bus,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
   if(String(name)==='menu')show('title')
   else if(photos)show('photo')
   view=cameras[name]
@@ -63,6 +65,7 @@ async function start(){
   }
  }} )
  run(r,(dt,at)=>{
+  if(state.started||photos)world.expand()
   const active=state.screen==='drive'||at!==undefined
   if(at!==undefined){
    const x=-35+102*Math.cos(at*.286)
@@ -83,6 +86,7 @@ async function start(){
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
    const car=player.car
+   if(active)map.discover()
    if(active)hud(car.speed,'Hatchback',Object.entries(world.places.landmarks).sort((a,b)=>Math.hypot(car.position.x-a[1][0],car.position.z-a[1][1])-Math.hypot(car.position.x-b[1][0],car.position.z-b[1][1]))[0][0])
    mixSound(car.speed,car.kind,prefs.sound&&active)
    canvas.style.filter='contrast(1.12) saturate(1.18) blur('+(active&&prefs.blur?Math.max(0,Math.abs(car.speed)-19)*.052:0)+'px)'

@@ -44,6 +44,8 @@ export class TileWorld{
  private material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
  private failure?:unknown
  group=new T.Group()
+ expanded=false
+ expand(){if(!this.expanded){this.expanded=true;this.last.x=Infinity}}
  constructor(public index:Index,public places:Places,private read:(path:string)=>Promise<Data>=request,private visual=false){
   this.entries=index.tiles.map(id=>{const [x,z]=id.split('_').map(Number);return {id,x:x*250,z:z*250}})
  }
@@ -72,7 +74,7 @@ export class TileWorld{
      .catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{this.pending.delete(id)}))
    }else if(d>1000)this.loaded.delete(id)
    if(!this.visual)continue
-   const level=d<500?'near':d<1500?'mid':d<5000?'far':''
+   const level=d<500?'near':d<1500?'mid':d<5000&&this.expanded?'far':''
    this.desired.set(id,level)
    if(!level)this.release(id)
    else if(this.drawn.get(id)?.level!==level)this.queue.push(id)

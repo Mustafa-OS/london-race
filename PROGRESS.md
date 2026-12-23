@@ -94,3 +94,7 @@ Round 6 compared west-05 to wet streets 04/06 and the bus and clock at dusk. Rep
 - checks/out/west-00/ — original six baselines. Comparison rounds west-01 through west-07.
   
 The introductory lighting and landmark standard is set. Continue with the M map.
+
+## Job 5 · map
+
+npm run check passed, inspected checks/out/1797998380493/map.png. Added a key for the marker colours and clipped exterior parks after inspection. All 17 places passed projection, route and open dry arrival tests. Map has 30 station nodes. Launch bounds exclude Canary Wharf, so four in-area initial discoveries plus proximity discoveries. Road routing loads on opening M. Deferred far detail until play and unused Westminster levels until needed, reducing pre-play transfer to 51.86 MB. Only the two requested lines will be playable. Next, E transport.

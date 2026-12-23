@@ -54,11 +54,22 @@ export async function westminster(scene:T.Scene){
   dial.rotation.y=Math.PI/2-a
   tower.add(dial)
  }
- const levels=await Promise.all([0,1,2].map(async i=>(await loader.loadAsync('/art/westminster-'+i+'.glb')).scene))
- scene.add(...levels)
+ const levels:T.Group[]=[]
+ const loading=new Set<number>()
+ async function load(i:number){
+  if(loading.has(i))return
+  loading.add(i)
+  try{
+   const m=(await loader.loadAsync('/art/westminster-'+i+'.glb')).scene
+   m.visible=false;scene.add(m);levels[i]=m
+  }finally{loading.delete(i)}
+ }
+ await load(0)
  return (p:T.Vector3)=>{
   refresh()
   const d=tower.position.distanceTo(p)
-  levels.forEach((l,i)=>l.visible=i===(d<610?0:d<1350?1:2))
+  const level=d<610?0:d<1350?1:2
+  if(!levels[level])void load(level)
+  levels.forEach((l,i)=>l.visible=i===(levels[level]?level:0))
  }
 }
