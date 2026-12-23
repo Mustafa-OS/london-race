@@ -75,6 +75,10 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,index):
         if not p.intersects(box):continue
         if low<2.6:collision['walls'].append(ring(p))
         if not box.covers(p.centroid):continue
+        # Keep physical walls. Explicitly replace the parliamentary estate and the wheel.
+        cx,cz=p.centroid.coords[0]
+        if -294<cx<-155 and 17<cz<298 or -239<cx<-218 and -1<cz<18:continue
+        if 82<cx<132 and -366<cz<-222 and h>35:continue
         wall=[0x946449,0x885543,0xa6977b,0x956f53,0x566374,0x816655][i%6]
         if t.get('building:material')=='glass':wall=0x364450
         if h<low:h+=low

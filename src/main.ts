@@ -1,3 +1,5 @@
+import {westminster} from './render/westminster'
+import {sunset} from './render/sky'
 import {TileWorld} from './world/tiles'
 import {base} from './world/base'
 import * as T from 'three/webgpu'
@@ -21,16 +23,12 @@ async function start(){
  }
  resize()
  addEventListener('resize',resize)
- scene.background=new T.Color(0xffc397)
- scene.fog=new T.FogExp2(0xffb6a3,.00088)
- const sun=new T.DirectionalLight(0xffca83,3)
- sun.position.set(-4,2,-4)
- scene.add(sun,new T.HemisphereLight(0xfff0ff,0x556681,1.8))
+ const light=await sunset(scene,r)
  const world=await TileWorld.create()
  camera.position.set(62,13.8,-9)
  camera.lookAt(-228,35,5)
  world.update(camera.position,{x:0,z:0})
- await Promise.all([base(scene,world),world.settled()])
+ const [city]=await Promise.all([westminster(scene),base(scene,world),world.settled()])
  const player=drive(scene,camera,world)
  let view:number[]|undefined
  Object.assign(game,{world,player,setCamera:async(name:keyof typeof cameras)=>{
@@ -51,6 +49,8 @@ async function start(){
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
   }else player.update(dt)
+  city(camera.position)
+  light(player.car.position)
   r.render(scene,camera)
  })
  game.ready=true
@@ -58,4 +58,5 @@ async function start(){
  }catch(e){loadError(e,start)}
 }
 start()
+
 
