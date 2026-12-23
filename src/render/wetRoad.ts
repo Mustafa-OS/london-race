@@ -130,7 +130,13 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const patch=mix(deep,mild,smoothstep(.168,.788,sunbreak.mul(.84).add(waterfilm.mul(.16))))
  const treeShade=field.a.mul(smoothstep(97,160,cameraPosition.sub(p).length()).oneMinus()).mul(.861).oneMinus()
  const turf=mix(rgb.rgb,mix(detail,vec3(1),.434).mul(meadowTone).mul(patch),ready).mul(treeShade)
- const finish=is(16).select(turf,painted.select(rgb.rgb.mul(block.select(.64,1)),rgb.rgb.mul(detail).mul(scale)))
+ // Brick scans already contain a strong fired red. Vary oxidation by
+ // their mortar value without turning every wall into saturated orange.
+ const masonry=rgb.rgb.mul(detail).mul(scale)
+ const mortar=masonry.dot(vec3(.299,.587,.114))
+ const soot=smoothstep(.422,.758,wear)
+ const brick=mix(masonry,vec3(mortar),soot.mul(.19).add(.178)).mul(vec3(.806,.906,.977))
+ const finish=is(16).select(turf,painted.select(rgb.rgb.mul(block.select(.64,1)),id.lessThan(3).select(brick,masonry)))
  const paving=is(13).or(is(14)).or(is(15))
  const haze=mix(.59,packed.b,ready)
  const metal=is(9).or(is(10))

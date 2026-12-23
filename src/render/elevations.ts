@@ -1,8 +1,9 @@
 import * as T from 'three/webgpu'
 import {attribute,positionGeometry,positionWorld,cameraPosition,normalWorldGeometry as normal,
- cameraViewMatrix,vec2,vec3,float,texture,uv,mix,max,min,smoothstep,sin,cos,varying} from 'three/tsl'
+ cameraViewMatrix,vec2,vec3,vec4,output,float,texture,uv,mix,max,min,smoothstep,sin,cos,varying} from 'three/tsl'
 import type {Elevations} from '../world/facades'
 import {interiors,lettering,plaques} from './shopfronts'
+import {neighbours} from './neighbours'
 import {cityMaps} from './surfaceAtlas'
 
 const plane=new T.PlaneGeometry()
@@ -29,7 +30,7 @@ function instance(batch:Elevations[number],m:T.Material,bounds:T.Sphere){
  return mesh
 }
 
-function materials(display:T.Texture,upper:T.Texture,streets:string[]){
+function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Texture){
  const o=attribute('centre','vec4'),axis=attribute('axis','vec4'),tint=attribute('shade','vec4')
  const id=tint.a.mul(255).round()
  const local=positionGeometry.mul(vec3(o.w,axis.z,axis.w))
@@ -117,20 +118,44 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[]){
  const suite=varying(variation.mul(167.271).fract().mul(7.997).floor()).round().add(office.select(8,0))
  const roomCoord=vec2(suite.mod(4),suite.div(4).floor()).add(projected).div(4)
  const upstairs=texture(upper,roomCoord).rgb
- const ray=out.mul(float(13).div(incidence))
- const dest=positionWorld.add(ray)
- const run=vec2(dest.dot(across),dest.y)
- const floor=run.mul(vec2(.373,.272))
+ // March through the footprint distance field, starting beyond our own
+ // elevation. The last sample identifies the actual reflector's neighbour.
+ let travel=float(2.24).div(incidence.max(.185))
+ const origin=vec2(4096,2176),scale=vec2(1/8192,1/3072)
+ const hit=(distance:typeof travel)=>texture(field,positionWorld.xz.add(out.xz.mul(distance)).add(origin).mul(scale)).level(float(0)).mul(255).round()
+ for(let k=0;k<6;k++){
+  const step=hit(travel).a.mod(32)
+  travel=travel.add(step.greaterThan(1).select(step.mul(.891),0)).toVar()
+ }
+ const face=hit(travel)
+ const family=face.a.div(32).floor()
+ const angle=face.r.mul(Math.PI/256)
+ const direction=vec2(cos(angle),sin(angle))
+ // Resolve to the sub-texel plane rather than letting the reflected windows
+ // snap between street cells as the camera moves.
+ const location=positionWorld.add(out.mul(travel))
+ const perpendicular=location.xz.dot(direction).sub(face.g.mul(.25)).div(64).add(.5).fract().sub(.5).mul(64)
+ const velocity=out.xz.dot(direction)
+ const correction=perpendicular.mul(velocity.sign()).div(velocity.abs().max(.12)).clamp(-5,5)
+ const dest=location.sub(out.mul(correction))
+ const run=vec2(dest.xz.dot(vec2(direction.y.negate(),direction.x)),dest.y.sub(face.b))
+ const modern=family.equal(5)
+ const red=family.equal(1).or(family.equal(2)).or(family.equal(7))
+ const floor=run.mul(vec2(modern.select(.607,.378),.285)).add(vec2(.137,.163))
  const window=floor.fract().sub(.5).abs()
  const facing=sin(floor.floor().dot(vec2(7.71,35.7)))
- const shadow=smoothstep(.217,.347,window.x).max(smoothstep(.257,.367,window.y))
- const glowMask=smoothstep(.967,.982,facing)
- const shade=mix(vec3(.037,.042,.047),vec3(.721,.432,.247),glowMask)
- const masonry=mix(shade,vec3(.397,.316,.253),shadow)
- const join=smoothstep(.433,.482,window.y)
- const heights=sin(run.x.mul(.03).floor().mul(23.727)).mul(3).add(19)
- const reflection=mix(masonry.add(join.mul(.086)),vec3(.653,.599,.592),smoothstep(heights,heights.add(.87),ray.y))
- const fresnel=incidence.oneMinus().pow(3).mul(.396).add(.108)
+ const edgeX=modern.select(.451,.243)
+ const edgeY=modern.select(.416,.322)
+ const shadow=smoothstep(edgeX.sub(.046),edgeX.add(.03),window.x).max(smoothstep(edgeY.sub(.042),edgeY.add(.028),window.y))
+ const glowMask=smoothstep(.939,.989,facing)
+ const shade=mix(vec3(.018,.026,.039).mul(facing.mul(.54).add(1)),vec3(.596,.353,.216),glowMask)
+ const join=smoothstep(.467,.497,window.y)
+ const stone=family.equal(0).select(vec3(.41,.37,.34),vec3(.259,.225,.197))
+ const masonry=mix(shade,red.select(vec3(.146,.071,.045),modern.select(vec3(.099,.107,.14),stone)),shadow)
+ const opening=smoothstep(-.42,.44,run.y).max(smoothstep(3,11,face.a.mod(32)))
+ const sky=mix(vec3(.673,.466,.382),vec3(.323,.441,.629),smoothstep(.008,.381,out.y))
+ const reflection=mix(masonry.add(join.mul(.058)),sky,opening)
+ const fresnel=incidence.oneMinus().pow(3).mul(.417).add(.149)
  const gleam=reflection.mul(fresnel).mul(frame.oneMinus())
  const shadeHeight=roomSeed.mul(.79).add(.254)
  const stripe=smoothstep(shadeHeight,shadeHeight.add(.018),uv1.y).oneMinus()
@@ -152,14 +177,19 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[]){
  const lamp=warm.select(office.select(.758,1.15),office.select(.112,.129))
  const transmitted=mix(upstairs.mul(lamp),glow.mul(cloth).mul(warm.select(.232,.042)),fabric)
  const light=transmitted.mul(frame.oneMinus()).mul(sideLight).mul(lightLoss)
- const reflectionColour=gleam.mul(curtain.select(1.16,.752))
- glazing.emissiveNode=decal.select(letters.mul(.382),shop.select(room.mul(.997).mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(.573)),light.add(reflectionColour)))
+ const reflectionColour=gleam.mul(curtain.select(1.34,.836))
+ // Local glare compression for glass, retaining visible rooms and mullions
+ // in windows facing the extremely low sun.
+ const glare=decal.select(0,shop.select(.186,.76))
+ glazing.outputNode=vec4(output.rgb.div(output.rgb.mul(glare).add(1)),1)
+ glazing.emissiveNode=decal.select(letters.mul(.382),shop.select(room.mul(.997).mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(.73)),light.add(reflectionColour)))
  return {boxes,glazing}
 }
 
 export function architecture(streets:string[]=[]){
  const {display,upper,ready}=interiors()
- const stock=materials(display,upper,streets)
+ const neighboursMap=neighbours()
+ const stock=materials(display,upper,streets,neighboursMap.field)
  return Object.assign((parent:T.Mesh,fronts:Elevations,p:{x:number,z:number})=>{
   for(const record of fronts){
    const {range,x,z}=record
@@ -174,5 +204,5 @@ export function architecture(streets:string[]=[]){
    }
    if(record.mesh)record.mesh.visible=visible
   }
- },{ready})
+ },{ready:Promise.all([ready,neighboursMap.ready])})
 }

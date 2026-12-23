@@ -168,7 +168,10 @@ def main():
         if pilot:print(key,round(sum(f.stat().st_size for f in (out/key).glob('*.glb'))/1e6,3),flush=True)
         index['tiles'].append(key)
         if len(index['tiles'])%50==0:print(len(index['tiles']),'tiles',flush=True)
-    if not pilot:dump(out/'index.json',index)
+    if not pilot:
+        from reflections import bake
+        bake(out)
+        dump(out/'index.json',index)
     places['streetNames']=list(names)
     dump(maps/'places.json',places)
 if __name__=='__main__':main()
