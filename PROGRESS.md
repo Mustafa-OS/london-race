@@ -384,3 +384,5 @@ Looked at all four cars at 1080p in checks/out/lights. Dark bezels separate the 
 The shop display pass uses existing draws and an extra 8 MiB of mipmapped texture. Chrome inspection included four locked ordinary streets, cafe and shop closeups and Westminster. Repeated shelves and softness up close remain.
 
 Inspected six new 1080p views of the station panels in Chrome. All 20 entrances use local streets and the playable lines with an original striped lamp. The Waterloo barrier is still flat from a distance.
+
+Round 4 keyboard test completed across five sessions lasting 871 seconds including walking and the Waterloo ride. Bike to Shard 3557 m at 59.93/44.89 fps, hatchback Tower to Westminster 3873 m at 59.88/42.93 and speedboat Tower Millennium Pier to Westminster Pier 3461 m at 59.92/44.50. No recoveries. Recorded under checks/out/round4-*. Traced a 165 ms hitch to new Eye capsule pipelines, now warmed after Play. Full check passed 258 Vitest, 38 Python and both Chrome backends after a CDP retry, opening 55.76 MB, 129.87/76.43 offscreen, 648 MB memory, 528.5 MB map. Visible recheck due in the final run.

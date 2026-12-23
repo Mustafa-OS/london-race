@@ -73,7 +73,7 @@ async function start(){
   const [pier]=await Promise.all([transport.jet.sample(),lamps.ready(),life.ready()])
   try{
    const plants=scene.children.filter(o=>o.name==='shrub'||o.name==='Wet grass')
-   await warm(r,scene,[player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
+   await warm(r,scene,[...monuments.capsuleSamples,player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
   }finally{pier.geometry.dispose()}
  }
  const photos=location.search.includes('shots=1')

@@ -62,7 +62,9 @@ export async function icons(scene:T.Scene,world:TileWorld){
  }
  let spin=0
  const last=new T.Vector3(Infinity,0,Infinity)
- return {stream,update(dt:number,p:T.Vector3,expand:boolean){
+ // A west-facing start leaves the instanced capsules outside both
+ // frusta. Compile them with other deferred objects before turning east.
+ return {stream,capsuleSamples:centre.children.filter(o=>o instanceof T.InstancedMesh),update(dt:number,p:T.Vector3,expand:boolean){
   if(expand&&p.distanceTo(last)>60){last.copy(p);void stream(p)}
   centre.visible=support.visible=centre.position.distanceTo(p)<2500
   if(!centre.visible)return
