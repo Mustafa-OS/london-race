@@ -1,3 +1,4 @@
+from functools import lru_cache
 from collections import defaultdict
 from coords import to_local
 from heights import metres
@@ -84,6 +85,18 @@ class Ground:
         a,i,j=self.raster(x,z,mode)
         if a is None or not math.isfinite(a[j,i]):return 4.
         return float(a[j,i])
+    @lru_cache(maxsize=320000)
+    def knot(self,x,z):
+        # Trim extremes in the DTM around viaducts and retained cuttings.
+        values=sorted(self.sample(x+a,z+b) for a in (-3,0,3) for b in (-3,0,3))
+        y=sum(values[2:7])/5
+        if -170<x<105 and abs(z+11.8-.019*(x+35))<15:y=min(y,7.7)
+        return round(y,2)
+    def grid(self,x,z):
+        a=10*math.floor(x/10)
+        b=10*math.floor(z/10)
+        u,v=(x-a)/10,(z-b)/10
+        return (self.knot(a,b)*(1-u)+self.knot(a+10,b)*u)*(1-v)+(self.knot(a,b+10)*(1-u)+self.knot(a+10,b+10)*u)*v
     def difference(self,g):
         x,z,u,v=g.bounds
         step=max(1,int(math.sqrt(max(0,(u-x)*(v-z)))/40))

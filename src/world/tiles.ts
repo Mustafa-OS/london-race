@@ -7,7 +7,7 @@ export type Point=[number,number]
 export type Spot=[number,number,string]
 export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:Spot[],shops?:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
 type Index={tiles:string[],water:number}
-type Data={walls:Point[][],roads:number[][],heights:number[]}
+type Data={walls:Point[][],roads:number[][],heights:number[],props?:[string,number,number,number,number,number][]}
 type Pos={x:number,z:number}
 export function inside(x:number,z:number,p:Point[]){
  let hit=false
@@ -72,7 +72,14 @@ export class TileWorld{
  private pending=new Map<string,Promise<void>>()
  private entries:{id:string,x:number,z:number}[]
  private desired=new Map<string,string>()
- private drawn=new Map<string,{level:string,mesh:T.Mesh}>()
+ private drawn=new Map<string,{level:string,mesh:T.Mesh,fronts:Packet['fronts']}>()
+ private front=new T.Vector3(Infinity,0,Infinity)
+ showFronts?:ReturnType<typeof import('../render/elevations').architecture>
+ detail(p:Pos){
+  if(!this.showFronts||!this.expanded||Math.hypot(this.front.x-p.x,this.front.z-p.z)<6)return
+  this.front.set(p.x,0,p.z)
+  for(const {mesh,fronts} of this.drawn.values())if(fronts.length)this.showFronts(mesh,fronts,p)
+ }
  private queue:string[]=[]
  private active=0
  private inflight=new Set<string>()
@@ -146,6 +153,9 @@ export class TileWorld{
    old.mesh.removeFromParent()
    // Three r188 holds per-object renderer listeners on shared materials.
    // geometry.dispose() frees buffers but does not detach those listeners.
+   for(const child of old.mesh.children){
+    if(child instanceof T.Mesh){child.dispose();child.geometry.dispose()}
+   }
    old.mesh.dispose()
    old.mesh.geometry.dispose()
    this.drawn.delete(id)
@@ -157,7 +167,7 @@ export class TileWorld{
    if(!level||this.inflight.has(id)||this.drawn.get(id)?.level===level)continue
    this.inflight.add(id)
    this.active++
-   retry(()=>this.getTile('/tiles/'+id+'/'+level+'.glb',level)).then(async({positions,colors,index,uv,dry,bounds}:Packet)=>{
+   retry(()=>this.getTile('/tiles/'+id+'/'+level+'.glb',level)).then(async({positions,colors,index,uv,dry,bounds,fronts}:Packet)=>{
     if(level==='near')await this.nextUpload()
     if(this.desired.get(id)!==level||this.drawn.get(id)?.level===level)return
     const geo=new T.BufferGeometry()
@@ -182,7 +192,8 @@ export class TileWorld{
     mesh.matrixWorldAutoUpdate=false
     this.release(id)
     this.group.add(mesh)
-    this.drawn.set(id,{level,mesh})
+    this.drawn.set(id,{level,mesh,fronts})
+    if(this.expanded&&fronts.length&&this.showFronts)this.showFronts(mesh,fronts,this.front)
    }).catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{
     this.inflight.delete(id)
     this.active--

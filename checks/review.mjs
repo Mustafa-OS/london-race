@@ -4,12 +4,15 @@ import {createServer} from 'vite'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
+import pilot from './corridor.json' with {type:'json'}
 import spec from './views.json' with {type:'json'}
 const [stage,...pick]=process.argv.slice(2)
 assert.match(stage,/^[a-zA-Z0-9-]+$/)
 const frozen=stage==='before'||stage==='after'
 const root=(frozen?'checks/review/':'checks/out/')+stage
-const views=spec.views.filter(v=>!pick.length||pick.includes(v.name))
+const corridor=stage.startsWith('pilot-')
+const catalog=corridor?pilot.map(([name,x,z,a,b,fov])=>({name,category:'survey',camera:[x,1.64,z,a,2.07,b,fov]})):spec.views
+const views=catalog.filter(v=>!pick.length||pick.includes(v.name))
 assert.ok(views.length&&(!pick.length||views.length===pick.length))
 await mkdir(root,{recursive:true})
 if(stage==='before')for(const {name} of views)assert.ok(!existsSync(root+'/'+name+'.jpg'),'Baseline locked '+name)
@@ -48,6 +51,13 @@ try{
     const cabin=carriage(v.carriage)
     await g.pose(v.camera,()=>cabin(g.r,11.375,v.carriage==='Jubilee'?'Next  ·  Waterloo':'Next  ·  Green Park',true,v.camera))
    }else{
+    if(v.category==='survey'){
+     const [x,,z]=v.camera
+     w.update({x,z},{x:0,z:0})
+     await w.settled()
+     const y=w.heightAt(x,z)
+     v.camera[1]+=y;v.camera[4]+=y
+    }
     await g.pose(v.camera)
     const [x,z,angle]=v.park??[v.camera[0],v.camera[2],0]
     c.position.set(x,w.heightAt(x,z),z)

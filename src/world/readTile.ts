@@ -1,3 +1,4 @@
+import {elevations} from './facades'
 import {palette} from './palette'
 // Only the single-primitive tile format emitted by pipeline/mesh.py is accepted.
 export function unpack(data:ArrayBuffer,level:string){
@@ -12,7 +13,8 @@ export function unpack(data:ArrayBuffer,level:string){
  const colors=new Uint8Array(data,offset(1),4*count)
  const index=new Uint32Array(data,offset(2),doc.accessors[2].count)
  const {uv,dry}=palette(colors,index,level==='near')
- return {positions,colors,index,uv,dry,bounds}
+ const fronts=level==='near'&&doc.extras?.facades?elevations(doc.extras.facades):[]
+ return {positions,colors,index,uv,dry,bounds,fronts}
 }
 
 export type Packet=ReturnType<typeof unpack>

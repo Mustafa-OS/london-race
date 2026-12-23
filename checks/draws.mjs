@@ -22,6 +22,7 @@ try{
  await page.goto(server.resolvedUrls.local[0]+'?shots=1')
  await page.waitForFunction(()=>window.__game?.ready)
  const views=spec.views.filter(v=>v.camera&&!v.carriage)
+ views.push({name:'jermyn',camera:[-945,18.71,-912.9,-989,19.14,-888,63]})
  views.push({name:'approach',camera:[-2055,17,-100,-1995,17,-33,62]})
  for(const {name,camera} of views){
   if(names.length&&!names.includes(name))continue
@@ -45,7 +46,7 @@ try{
     const key=(obj===w.group?'tiles':obj.name||obj.type)+'#'+obj.id+':'+(obj.children[0]?.name||'')
     const calls=log[key]??={main:0,mirror:0,misc:0,triangles:0}
     calls[pass]++
-    calls.triangles+=(group?.count??geo.index?.count??geo.attributes.position?.count??0)*(o.isInstancedMesh?o.count:1)/3
+    calls.triangles+=(group?.count??geo.index?.count??geo.attributes.position?.count??0)*(o.isInstancedMesh?o.count:geo.instanceCount??1)/3
     passes[pass]=(passes[pass]||0)+1
     return draw.apply(this,args)
    }

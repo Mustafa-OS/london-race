@@ -1,0 +1,228 @@
+"""Derive architectural massing and street fronts in metres from OSM and EA surface data."""
+import math
+import re
+import numpy as np
+import shapely as sh
+from shapely.ops import split
+from heights import metres
+from mesh import polys
+from extract import HOSPITALITY
+
+STUCCO,GEORGIAN,MANSION,PORTLAND,VICTORIAN,GLASS,CONCRETE,WAREHOUSE=range(8)
+# wall finish, linear RGB tint, architectural dressings
+KITS=[(6,0xe8ddca,0xf6efe5),(0,0x704c3a,0xd2bda2),(1,0x8b4935,0xcfb590),
+      (3,0xc3b6a6,0xe3d4bc),(2,0x88674e,0xd4bf9d),(22,0x263749,0x475462),
+      (7,0x887f74,0x767878),(0,0x624032,0x8b7056)]
+FRONTS=('Regent Street','Jermyn Street','Piccadilly','Pall Mall','Bond Street','Oxford Street','The Strand','Strand','St James’s Street')
+BRICK={'brick','bricks','brickwork','london_stock_brick'}
+LIGHT={'plaster','stucco','whitewash','render','rendering'}
+STONE={'limestone','stone','sandstone','portland_stone','marble'}
+HUES={'white':'e0ded4','beige':'cebfa3','brown':'7c5845','red':'984e39','grey':'848987','gray':'848987','yellow':'c7a573','black':'373635','cream':'e9dec5'}
+def rgb(text):
+    s=HUES.get(text,text or '').strip('#')
+    if not re.fullmatch('[a-fA-F0-9]{6}',s):return
+    return tuple(round(((int(s[i:i+2],16)/255+.055)/1.055)**2.4*255) for i in (0,2,4))
+
+def colour(layer,base,tags,roof=False):
+    name='roof:' if roof else 'building:'
+    tint=rgb(tags.get(name+'colour') or tags.get(name+'color'))
+    if not tint:return ((layer or 0xfe)<<24)|base
+    values=[]
+    for i,v in enumerate(tint):
+        target=base>>(16-i*8)&255
+        values.append(min(255,int(v*.76+target*.24)))
+    return ((layer or 0xfe)<<24)|values[0]<<16|values[1]<<8|values[2]
+
+def kit(t,x,z,area,height,river,street):
+    material=t.get('building:material',t.get('facade:material','')).lower()
+    tone=t.get('building:colour',t.get('building:color'))
+    kind=t.get('building')
+    year=re.search(r'(1[6-9]\d\d|20\d\d)',t.get('start_date',''))
+    period=int(year[0]) if year else 0
+    style=t.get('building:architecture',t.get('architecture','')).lower()
+    historic=bool('heritage' in t or 'historic' in t or 0<period<1915)
+    if material in ('glass','mirrored_glass','glass_panels','glass_curtain_wall'):return GLASS
+    if kind in ('warehouse','industrial','factory') or (river and material in BRICK and area>490 and x>350):return WAREHOUSE
+    if t.get('amenity') in ('pub','bar') or (t.get('shop') and area<220 and material not in STONE):return VICTORIAN
+    if material in LIGHT or (tone in ('white','cream') and area<800):return STUCCO
+    if material in STONE:return PORTLAND
+    if material in ('concrete','prefabricated','concrete_panels') or 1946<=period<=1988:return CONCRETE
+    if 'georgian' in style:return GEORGIAN
+    if material in BRICK or tone in ('red','brown'):
+        if tone=='red' or kind in ('apartments','hotel') and area>285:return MANSION
+        return GEORGIAN
+    if street in FRONTS:return PORTLAND
+    if height>48 and not historic or not historic and (period>=1990 or x>1000 and area>1500 and kind in ('commercial','office')):return GLASS
+    if x< -1800 and area<490 and height<28:return STUCCO
+    if area<240 and height<21:return GEORGIAN
+    if kind in ('apartments','residential','hotel','terrace') or 'victorian' in style:return MANSION
+    if x>0 and z> -670 and not historic:
+        if river and area<880 and height<28:return WAREHOUSE
+        return CONCRETE
+    return PORTLAND
+
+def roof_profile(tags,p,h,style,ground):
+    # Compare the ridge and haunches in the DSM, rejecting antennas and trees.
+    oriented=list(p.minimum_rotated_rectangle.exterior.coords)
+    edges=[(math.dist(a,b),a,b) for a,b in zip(oriented,oriented[1:])]
+    long,a,b=max(edges)
+    short=min(edges)[0]
+    cx,cz=p.centroid.coords[0]
+    dx,dz=(b[0]-a[0])/long,(b[1]-a[1])/long
+    bearing=tags.get('roof:direction','')
+    if bearing.replace('.','',1).isdigit():
+        r=math.radians(float(bearing))
+        dx,dz=math.cos(r),math.sin(r)
+    elif tags.get('roof:orientation')=='across':dx,dz=-dz,dx
+    pts=list(p.exterior.coords)
+    def local(x,z):return (x-cx)*dx+(z-cz)*dz,(z-cz)*dx-(x-cx)*dz
+    coords=[local(x,z) for x,z in pts]
+    u,v=zip(*coords)
+    du,dv=(max(u)+min(u))*.5,(max(v)+min(v))*.5
+    cx,cz=cx+du*dx-dv*dz,cz+du*dz+dv*dx
+    half=(max(v)-min(v))*.5
+    extent=(max(u)-min(u))*.5
+    shape=tags.get('roof:shape',tags.get('building:roof:shape',''))
+    peak=metres(tags.get('roof:height')) or metres(tags.get('roof:levels'))*2.55
+    if not shape and short>4 and h>5 and p.area<5000:
+        samples=[]
+        for factor in (-.42,0,.42):
+            x,z=cx+factor*extent*dx,cz+factor*extent*dz
+            vals=[]
+            for t in (-.76,0,.76):
+                a,b=x-t*half*dz,z+t*half*dx
+                if not sh.contains_xy(p,a,b):break
+                vals.append(ground.sample(a,b,'dsm'))
+            if len(vals)==3 and min(vals)>1:
+                samples.append(vals[1]-.5*(vals[0]+vals[2]))
+        rise=sorted(samples)[len(samples)//2] if len(samples)>=2 else None
+        if rise and 1.05<rise<min(6,half*.94):
+            shape='mansard' if style in (MANSION,PORTLAND) else 'gabled'
+            peak=peak or rise/.76
+        elif rise is not None and rise<.7 and not peak:shape='flat'
+    if not shape:
+        shape=('mansard' if style in (MANSION,PORTLAND) and h>11 and (peak or 'heritage' in tags)
+               else 'hipped' if style in (STUCCO,GEORGIAN,VICTORIAN,WAREHOUSE) and short>5 and h>6 else 'flat')
+    if shape in ('flat','no','terrace') or h<4 or short<2:return None
+    peak=min(peak or max(1.35,min(3.5,short*.22)),h*.33,8)
+    return shape,peak,cx,cz,dx,dz,extent,half
+
+def crown(meshes,p,wall,h,profile,col):
+    if not profile:
+        for m in meshes:m.polygon(p,h,col)
+        return h
+    shape,rise,cx,cz,dx,dz,extent,half=profile
+    base=h-rise
+    hip=shape in ('hipped','pyramidal','half-hipped','mansard','gambrel','dome','onion')
+    def roof(x,z):
+        u,v=abs((x-cx)*dx+(z-cz)*dz),((z-cz)*dx-(x-cx)*dz)/half
+        r=1-abs(v)
+        if hip:r=min(r,(extent-u)/(extent if shape in ('pyramidal','dome','onion') else half))
+        if shape in ('mansard','gambrel'):r=min(1,r*2.65)
+        if shape in ('skillion','shed'):r=(v+1)/2
+        return base+rise*max(0,min(1,r))
+    # Split through the measured ridge. Sample the remaining slopes to
+    # preserve non-rectangular roofs, courtyard voids and the inset hips.
+    ridge=sh.LineString([(cx-dx*(extent+3),cz-dz*(extent+3)),(cx+dx*(extent+3),cz+dz*(extent+3))])
+    parts=split(p,ridge) if p.is_valid else p
+    for piece in polys(parts):
+        q=piece.segmentize(max(2.2,half*.48))
+        for m in meshes:m.polygon(q,roof,col)
+    for loop in [p.exterior,*p.interiors]:
+        pts=list(loop.segmentize(2.4).coords)
+        for a,b in zip(pts,pts[1:]):
+            x,z=a;u,v=b
+            left,right=roof(x,z),roof(u,v)
+            if max(left,right)-base<.01:continue
+            for m in meshes:m.quad((x,base,z),(x,left,z),(u,right,v),(u,base,v),wall)
+    return base
+
+def base_heights(g,tags,base,low,height,ground):
+    # Levels omit roofs. Explicit OSM heights already include them.
+    if not tags.get('height') and tags.get('building:levels'):
+        height+=metres(tags.get('roof:height')) or metres(tags.get('roof:levels'))*2.55
+    if 0<low and height<low+.5:height+=low
+    if g.area<18 and not tags.get('height') and not tags.get('building:levels'):
+        height=min(3.6,height)
+    if low==0 and g.area>18:
+        x,z=g.representative_point().coords[0]
+        local=ground.grid(x,z)
+        if abs(base-local)>1.2:base=local
+    return base,height
+
+def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river):
+    near,mid,far=meshes
+    cx,cz=p.centroid.coords[0]
+    base,h=base_heights(p,t,base,low,h,ground)
+    site=p.representative_point()
+    def nearest(items,obj):
+        if not len(items[1].geometries):return None
+        return items[0][items[1].nearest(obj)]
+    route=nearest(roads,site)
+    street=t.get('addr:street') or (route[3] if route else '')
+    style=kit(t,cx,cz,p.area,h,p.distance(river)<150,street)
+    layer,tint,trim=KITS[style]
+    if t.get('building:material')=='london_stock_brick':layer=2
+    # Slight stone and brick variation based on frontage position within a terrace.
+    variation=.96+.075*math.sin(cx*.59+cz*.54)
+    tone=sum(min(255,round((tint>>k&255)*variation))<<k for k in (0,8,16))
+    wall=colour(layer,tone,t)
+    profile=roof_profile(t,p,h-low,style,ground)
+    finish=t.get('roof:material')
+    roof=colour(1 if finish in ('tile','tiles','clay') else 9 if finish in ('metal','lead','zinc') else 8 if profile else 7,
+                 0x513228 if finish in ('tile','tiles','clay') else 0x23262c if profile else 0x474642,t,True)
+    top=crown((near,mid),p,wall,base+h,profile,roof)
+    foot=base+low if low else base-4.5
+    if h>12 and p.area>75:far.polygon(p.simplify(2.2),base+h,roof,foot,wall)
+    if top<=foot:return
+    # Both local LODs keep the measured floor elevations. Close front data
+    # drives the reveal, window and entrance generator on the tile worker.
+    levels=int(metres(t.get('building:levels')))
+    floors=max(1,round((top-base-low)/(3.65 if style in (PORTLAND,WAREHOUSE) else 3.24)))
+    if levels and 2.5<(top-base-low)/levels<5:floors=levels
+    floors=min(floors,68)
+    for loop in [p.exterior,*p.interiors]:
+        pts=list(loop.coords)
+        for a,b in zip(pts,pts[1:]):
+            length=math.dist(a,b)
+            if length<.005:continue
+            x,z=a;u,v=b
+            dx,dz=(u-x)/length,(v-z)/length
+            corners=((x,foot,z),(x,top,z),(u,top,v),(u,foot,v))
+            near.quad(*corners,wall)
+            if length<1.9 or top-base-low<2.2 or p.area<11:
+                mid.quad(*corners,wall)
+                continue
+            front=sh.Point((x+u)*.5+dz*.4,(z+v)*.5-dx*.4)
+            blocking=[neighbours[0][j] for j in neighbours[1].query(front,predicate='within')]
+            if any(y+lo<base+low+2 and y+hi>=top-.18 for _,_,y,lo,hi,_ in blocking):
+                mid.quad(*corners,wall)
+                continue
+            mid.quad(*corners,((40+style)<<24)|(wall&0xffffff))
+            blocked=max([y+hi for _,_,y,lo,hi,_ in blocking if y+lo<=base+low+2]+[base+low])
+            row=nearest(roads,front)
+            onstreet=False
+            name=street
+            if row:
+                path=row[0]
+                q=path.interpolate(path.project(front))
+                onstreet=(q.x-front.x)*dz-(q.y-front.y)*dx>1.2 and q.distance(front)<26 and blocked<=base+1
+                if onstreet:name=row[3]
+            local=nearest(shops,front)
+            store=None
+            if local and local[0].distance(front)<8:store=local[1]
+            if not store and (t.get('shop') or t.get('amenity') in HOSPITALITY):store=t
+            trade=0
+            if onstreet and length>=3.4 and top-base>=3.4 and not low:
+                if store:
+                    kind=store.get('amenity')
+                    trade=(2 if kind in ('pub','bar') else 3 if kind in ('restaurant','cafe','fast_food') else 1)
+                elif name in FRONTS or style==VICTORIAN or t.get('building')=='retail':trade=1
+            # Make the accent colours stable under tile boundaries and source ID changes.
+            seed=abs(round((cx*13+cz*17)*10))%65521
+            frontage=1 if onstreet else 0
+            if low:frontage=0
+            ya,yb=(base+low,base+low) if low else (ground.grid(x,z)+.21,ground.grid(u,v)+.21)
+            if min(ya,yb)>top-1.9:continue
+            near.faces.append([round(f,3) for f in (x,z,u,v,ya,yb,top,blocked)]+
+                              [style,wall,trim,floors,trade,seed,frontage,1 if profile else 0])

@@ -11,9 +11,9 @@ export function palette(colors:Uint8Array,index:Uint32Array,near:boolean){
  let pane=0
  for(let p=0;p<colors.length;p+=4){
   const code=colors[p]*65536+colors[p+1]*256+colors[p+2]
-  const id=colors[p+3]===255?legacy.get(code)??24:colors[p+3]
+  const id=colors[p+3]===255?legacy.get(code)??24:colors[p+3]===254?0:colors[p+3]
   colors[p+3]=id
-  if(id===20||id===21||id===26||id===27){
+  if(id===20||id===21||id===26||id===27||id>=80){
    if(pane===1||pane===2)uv[p/2+1]=255
    if(pane===2||pane===3)uv[p/2]=255
    pane=(pane+1)%4
@@ -24,7 +24,7 @@ export function palette(colors:Uint8Array,index:Uint32Array,near:boolean){
  let dry=index.length
  for(let i=0;i<dry;){
   const id=colors[4*index[i]+3]
-  if(id!==11&&id!==12&&id!==13&&id!==14&&id!==28&&id!==29){i+=3;continue}
+  if(id!==11&&id!==12&&id!==13&&id!==14&&id!==28&&id!==29&&id!==30&&id!==31){i+=3;continue}
   dry-=3
   for(let k=0;k<3;k++){
    const v=index[i+k];index[i+k]=index[dry+k];index[dry+k]=v

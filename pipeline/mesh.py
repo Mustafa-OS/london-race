@@ -17,10 +17,11 @@ class Mesh:
         self.v=[]
         self.c=[]
         self.i=[]
+        self.faces=[]
 
     def vert(self,x,y,z,col):
         self.v.append((x-self.x,y,z-self.z))
-        self.c.append((col>>16,(col>>8)&255,col&255,255))
+        self.c.append(((col>>16)&255,(col>>8)&255,col&255,col>>24 or 255))
         return len(self.v)-1
 
     def quad(self,a,b,c,d,col):
@@ -55,6 +56,7 @@ class Mesh:
           accessors=[dict(bufferView=0,count=len(v),componentType=5126,type='VEC3',min=v.min(0).tolist(),max=v.max(0).tolist()),
             dict(bufferView=1,count=len(v),componentType=5121,type='VEC4',normalized=True),
             dict(bufferView=2,count=len(self.i),componentType=5125,type='SCALAR')])
+        if self.faces:doc['extras']={'facades':self.faces,'origin':[self.x,self.z]}
         j=json.dumps(doc,separators=(',',':')).encode()
         j+=b' '*(-len(j)%4)
         file.write_bytes(struct.pack('<4sIII4s',b'glTF',2,len(blob)+len(j)+28,len(j),b'JSON')+j+struct.pack('<I4s',len(blob),b'BIN\0')+blob)

@@ -1,5 +1,6 @@
 """Build the offline map. Cached source features are regenerated on input changes."""
-import json,math
+import json,math,sys
+from extract import HOSPITALITY
 from pathlib import Path
 from collections import defaultdict
 import shapely as sh
@@ -23,12 +24,18 @@ ground=Ground()
 def dump(path,data):
     path.write_text(json.dumps(data,separators=(',',':')),encoding='utf8')
 def main():
+    pilot='--pilot' in sys.argv
+    test=sh.box(-1500,-1250,-500,-500)
+    sample=test.buffer(90)
+    sh.prepare(sample)
     groups=defaultdict(list)
-    places=dict(landmarks=targets(),stations=[],entrances=[],docks=[],piers=[],trees=[],lamps=[])
+    places=dict(landmarks=targets(),stations=[],entrances=[],docks=[],piers=[],trees=[],lamps=[],shops=[])
     buildings=0
     for k,i,t,g in features():
+        if pilot and k not in ('point','water','line') and not sample.intersects(g):continue
         if k=='outline' and world.intersects(g):buildings+=1
         if k=='point' and area.contains(g):
+            groups[k].append((g,t,i))
             name=t.get('name','')
             key={'station':'stations','subway_entrance':'entrances'}.get(t.get('railway'))
             if key=='stations' and t.get('station')!='subway':continue
@@ -50,9 +57,10 @@ def main():
             for piece in lines(g.intersection(area)):
                 row=road(t,piece)
                 if row:roads.append(row)
-    graph_data=graph(roads)
-    print('graph',len(graph_data['nodes']),flush=True)
-    dump(maps/'roads.json',graph_data)
+    if not pilot:
+        graph_data=graph(roads)
+        print('graph',len(graph_data['nodes']),flush=True)
+        dump(maps/'roads.json',graph_data)
     river=sh.union_all([g for g,t,i in groups['water'] if t.get('water')=='river' and g.area>100000]).intersection(area.buffer(2200))
     sh.prepare(river)
     parks=sh.union_all([g for g,t,i in groups['park']]).intersection(extent)
@@ -63,7 +71,8 @@ def main():
     places['lakes']=[ring(p) for g,t,i in groups['water'] if t.get('water') in ('lake','pond') for p in polys(g.simplify(.8)) if p.area>200]
     places['bounds']=ring(area)
     places['trees']=[[x,z,round(ground.sample(x,z),2)] for x,z,_ in places['trees']]
-    dump(maps/'places.json',places)
+    if pilot:places=json.loads((maps/'places.json').read_text(encoding='utf8'))
+    places['shops']=[]
     towers=[]
     for geom,tags,oid in groups['outline']:
         if oid in {49285138,738323974}:
@@ -112,10 +121,13 @@ def main():
         cut.append((p,i,y,low,h,t))
     towers=cut
     print('measured',count,'local pieces',len(towers),'skyline',len(skyline),flush=True)
-    dump(Path('checks/out/named.json'),named)
-    dump(maps/'skyline.json',skyline)
-    dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
-    trees=[sh.STRtree([r[0] for r in items]) for items in (towers,roads,groups['water'])]
+    if not pilot:
+        dump(Path('checks/out/named.json'),named)
+        dump(maps/'skyline.json',skyline)
+        dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
+    stores=groups['store']+[(g,t,i) for k in ('point','outline') for g,t,i in groups[k] if t.get('shop') or t.get('amenity') in HOSPITALITY]
+    layers=towers,roads,groups['water'],groups['point'],stores
+    trees=[sh.STRtree([r[0] for r in items]) for items in layers]
     index=dict(tiles=[],buildings=buildings,measured=count,bridges=[],water=1.2,bounds=ring(area))
     x0,z0,x1,z1=area.bounds
     keys=[(i,j) for i in range(math.floor(x0/250),math.ceil(x1/250)) for j in range(math.floor(z0/250),math.ceil(z1/250))]
@@ -123,9 +135,12 @@ def main():
         key=f'{i}_{j}'
         box=sh.box(i*250,j*250,i*250+250,j*250+250)
         if not area.intersects(box):continue
-        nearby=[[items[k] for k in tree.query(box.buffer(12))] for items,tree in zip((towers,roads,groups['water']),trees)]
-        tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index)
+        if pilot and not test.contains(box.centroid):continue
+        nearby=[[items[k] for k in tree.query(box.buffer(30))] for items,tree in zip(layers,trees)]
+        tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index,places)
+        if pilot:print(key,round(sum(f.stat().st_size for f in (out/key).glob('*.glb'))/1e6,3),flush=True)
         index['tiles'].append(key)
         if len(index['tiles'])%50==0:print(len(index['tiles']),'tiles',flush=True)
-    dump(out/'index.json',index)
+    if not pilot:dump(out/'index.json',index)
+    dump(maps/'places.json',places)
 if __name__=='__main__':main()
