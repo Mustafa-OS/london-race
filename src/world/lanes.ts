@@ -363,7 +363,8 @@ export function flow(net:Network,w:TileWorld){
     if(available>43)continue
     const v=max(0,b.speed*aligned)
     if(aligned<-.6&&abs((a.x-b.x)*a.dz-(a.z-b.z)*a.dx)>a.half+b.half-.2)continue
-    const following=queueLimit(a,available,v)
+    const rearSpace=b===user&&aligned>.42?(b.length<.5?2.75:.82):0
+    const following=queueLimit(a,available-rearSpace,v)
     if(following<target){a.held=b;target=following}
    }
    a.creep-=dt
