@@ -5,10 +5,7 @@ import {request,type Point} from '../world/tiles'
 import type {Player} from '../move/drive'
 import {show,state,$,tip} from './settings'
 import './map.css'
-export const lines=[
- {name:'Jubilee',color:'#bdc4cc',stops:['Green Park','Westminster','Waterloo','Southwark','London Bridge']},
- {name:'Piccadilly',color:'#627ffc',stops:['Hyde Park Corner','Green Park','Piccadilly Circus']}
-]
+import {lines} from '../game/transit'
 export function mapUI(scene:T.Scene,player:Player){
  const {world:w}=player.car,p=w.places
  const section=document.createElement('section')

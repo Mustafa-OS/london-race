@@ -102,3 +102,7 @@ npm run check passed, inspected checks/out/1797998380493/map.png. Added a key fo
 ## Job 6 · transport
 
 npm run check passed, 52 MB, plus node checks/play.mjs through E in Chrome. Screenshots in checks/out/play/. Bike crosses Millennium Bridge, car stopped, boat tested on ten spans. First boat capture was occluded by a pier. Moved moorings to a clear patch and aligned the camera upriver, then recaptured and inspected it. Four unbranded club models use different dimensions, acceleration, turn response and braking. Instant transfers at 17 landmark bays, 149 bike points and deduplicated pier areas. Pier transfers cover up to 78 m to connect roads and jetties without walking. Parked vehicles are illustrative at each bay. Next, the two lines.
+
+## Tube
+
+Jubilee and Piccadilly directions and stop ordering pass. E at mapped entrances selects direction. Departures are on a 30 s cycle with 8–25 s legs. E requests a stop or exits during dwell, and the end stop exits automatically. Return on a hire bike. Custom patterned fabric, split doors, rails, lit ceiling and next-stop board in the carriage. Compared local Tube references 01–09 with checks/out/play/station.png, train.png and waterloo.png. Chrome drove the Westminster → Waterloo transfer via the actual controls. Added clear-street exit orientation after seeing a wall at Waterloo. npm run check passed. Next, separate model files for the 13 landmark areas.

@@ -47,8 +47,8 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
  }
  const hint=document.createElement('div')
  hint.id='nearby';$('hud').append(hint)
- function select(){
-  if(onTube())return
+ function select(vehiclesOnly=false){
+  if(!vehiclesOnly&&onTube())return
   const choices=[...new Set(active().flatMap(h=>h.offers))].filter(t=>t!==player.mode)
   if(!choices.length){
    const h=[...car.kind==='boat'?piers:hubs].sort((a,b)=>distance(pos(),a.p)-distance(pos(),b.p))[0]
@@ -102,5 +102,5 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
   for(const [h,v] of visible)v.visible=!(h.offers[0]===player.mode&&v.position.distanceTo(car.position)<10)
   hint.textContent=active().length?'E   Switch ride':''
  }
- return {swap,update,hubs,piers,setEntrance(fn:()=>boolean){onTube=fn}}
+ return {swap,update,vehicleMenu:()=>select(true),hubs,piers,setEntrance(fn:()=>boolean){onTube=fn}}
 }

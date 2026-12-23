@@ -40,3 +40,8 @@ kbd{border:1px solid currentColor;padding:5px 8px;border-radius:4px;background:#
 #offers button:hover,.choices button:hover{background:var(--accent)}
 #nearby{position:absolute;left:4vw;bottom:15vh;font-weight:bold;font-size:17px;background:#111520cd;padding:12px 20px;border-left:4px solid #ff4b2b}
 #nearby:empty{display:none}
+#trip{position:absolute;left:4%;bottom:6%;background:#0f1422ec;border-left:7px solid;padding:22px 34px}
+#trip small{text-transform:uppercase;letter-spacing:.13em;font-weight:800}
+#trip h3{font-size:clamp(20px,2.6vw,42px);margin:.3em 0}
+#stops{color:#dedde2}
+#exitTrain{position:absolute;bottom:6%;right:4%;font-size:clamp(12px,1.2vw,20px)}

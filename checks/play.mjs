@@ -38,5 +38,16 @@ try{
   if(m!=='boat')await jump([38,-7])
   await page.keyboard.down('w');await shot(m);await page.keyboard.up('w')
  }
+ await page.evaluate(()=>window.__game.player.use('bike'))
+ await jump([-251,-30.41])
+ await page.keyboard.press('e')
+ await shot('station')
+ await page.locator('#departures button').filter({hasText:'London Bridge'}).click()
+ await page.waitForFunction(()=>document.querySelector('#nextStop').textContent.includes('Waterloo'),null,{timeout:43000})
+ await shot('train')
+ await page.keyboard.press('e')
+ await page.waitForFunction(()=>window.__game.state.screen==='drive',null,{timeout:42000})
+ assert.ok(await page.evaluate(()=>window.__game.player.car.position.x>400))
+ await shot('waterloo')
  assert.deepEqual(errors,[])
 }finally{console.log(errors.slice(0,3));await page.close();await browser.close();await server.close()}
