@@ -49,12 +49,22 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const surface=texture(maps.albedo,st).depth(layer).rgb.mul(info.y)
  const detail=texture(maps.detail,st).depth(layer).rgb
  const textured=id.lessThan(18).select(info.z,0)
- const grain=mix(vec3(1),surface,textured)
+ // Rain leaves vertical runs below a drip edge. Sample a second, much
+ // taller patch in world space so adjacent mouldings share the stain.
+ const streak=texture(maps.detail,st.mul(vec2(.77,.082))).depth(layer).b
+ const damp=smoothstep(.37,.79,streak).mul(.215).add(.775)
+ const porous=id.lessThan(9)
+ const grain=mix(vec3(1),surface.mul(porous.select(damp,1)),textured)
  const metal=id.equal(10).or(id.equal(9))
  boxes.colorNode=tint.rgb.mul(grain).mul(id.lessThan(3).select(.39,id.lessThan(18).select(.64,.81)))
- boxes.roughnessNode=metal.select(.34,mix(.51,detail.b,textured))
+ boxes.roughnessNode=metal.select(.391,mix(.55,detail.b.max(.427),textured))
  boxes.metalnessNode=metal.select(.66,.04)
  boxes.emissiveNode=id.equal(25).select(tint.rgb.mul(2),vec3(0))
+ // Preserve the hue of the low sun as it grazes a sill. Compress
+ // only highlights, keeping the lamp panels at their real luminance.
+ const peak=max(max(output.r,output.g),output.b)
+ const shoulder=peak.sub(.64).max(0).mul(id.equal(25).select(0,.647))
+ boxes.outputNode=vec4(output.rgb.div(shoulder.add(1)),1)
  const glazing=new T.MeshStandardNodeMaterial({flatShading:true})
  glazing.positionNode=vertex(local.x,local.y)
  const label=id.equal(210)

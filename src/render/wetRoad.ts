@@ -92,7 +92,9 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  road.normalNode=camber.add(local.mul(smooth).mul(.69)).transformDirection(cameraViewMatrix)
  const slab=mix(rgb.rgb,sample.mul(info.y).mul(rgb.rgb),ready)
  const stains=texture(rough,p.xz.mul(1.094)).r.mul(.67).add(coarse.x.mul(.36)).add(wear.mul(.33))
- const intact=smoothstep(.553,.713,stains.add(noise.sub(.62).mul(.6))).mul(.916).add(.082)
+ // Let the asphalt show through at coarse stones and faded patches.
+ // Retain some pigment even where the surface has worn smooth.
+ const intact=smoothstep(.695,.942,stains.add(noise.sub(.62).mul(.81)).add(coarse.y.mul(.52))).mul(.864).add(.136)
  const pigment=id.equal(31).select(mix(asphalt,rgb.rgb.mul(asphalt.mul(3).add(1.22)),intact),rgb.rgb.mul(asphalt.mul(5.2).add(.36)))
  const treated=id.greaterThanEqual(29).select(pigment,asphalt)
  road.colorNode=slabs.select(slab.mul(table.select(1.52,1)).mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78))
@@ -175,6 +177,10 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  tile.roughnessNode=film.select(frame.mul(.5).add(.18),painted.select(.58,roughness))
  const falloff=ground.select(.27,.048)
  tile.emissiveNode=block.select(distantLamp,lit.select(litRoom,is(25).select(rgb.rgb.mul(2.2),lamp.mul(falloff).mul(finish.add(.18)))))
+ // Avoid a clipped fringe where sunlight hits a run of distant panes.
+ const peak=max(max(output.r,output.g),output.b)
+ const response=film.select(.768,is(25).select(0,.423))
+ tile.outputNode=vec4(output.rgb.div(peak.sub(.84).max(0).mul(response).add(1)),1)
  world.material=tile
  world.road=road
  scene.add(ramps(tile,road))
