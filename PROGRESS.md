@@ -148,3 +148,14 @@ The host blocked a detached preview launch. Used an attached local Vite session 
 ## Job 10 · local candidate ready for review
 
 Final accelerated run after the approach fixes passed, checks/out/final-drive/summary.json. 216,000 control steps, 60 starts, 14.58 km, 20 scripted resets and 5 river recoveries. Sampled page memory peaked at 256 MB and tracked GPU allocations at 344 MB. No Chrome errors. Inspected the six capture points. All local report and progress links were present. [Launch report](REPORT.md) includes controls, measured performance, limitations and every landmark. Review the presentation hitches, occasional stuck vehicles and the difference between Westminster and the surrounding streets before any public release. The full real-time hour preceded the repairs. No publication or push.
+
+## Ten-hour build · 23 December
+
+PC start 2026-12-23T08:25:54.6733763+00:00. Stage 0 begins here. Freeze features at 2026-12-23T17:55:54.6733763+00:00. Earliest finish 2026-12-23T18:25:54.6733763+00:00.
+
+Full access only within the limits of [the brief](docs/prompts/2026-12-23-ten-hour-build.md). No external access except the permitted CC0 sources. Same project, same branch. Earlier launcher and design instructions read.
+
+
+### Stage 0 · baseline
+
+Started from 52646d1 on run/day-1 with no outstanding local edits. Isolating acquisition in a single art worker to maintain one 6 GB ceiling. Preserve all 30 original camera positions and the date seed 20261223. Only use local scripts and game tabs for all testing.
