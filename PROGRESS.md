@@ -305,3 +305,5 @@ Start 09:07:45 UTC. Choose Jermyn Street and its Regent Street junction against 
 15:08 UTC. Stage 6 closed with a second passing checks/play.mjs run including the new entrance walk. Starting stage 7. I am building the printed map, search, layer controls and navigation. Three separate assignments cover route planning, local OSM rail geography and hand-drawn landmarks. The map distinguishes playable lines from other Tube services.
 
 15:18 UTC. Saved the local rail export. Eleven Tube lines, 13 alignments, 30 stations. Four Python checks passed and regeneration matched exactly. The export uses one surveyed track direction per service. Hammersmith & City crosses the edge without an in-bounds stop. The Central line leaves the map near Tottenham Court Road.
+
+15:21 UTC. Checked all 17 new map engravings at 34, 62 and 152 pixels via Chrome (checks/out/plates-2/engravings.jpg). After the first pass I moved race leaders beneath the artwork and gave station symbols precedence over landmarks. Piccadilly Circus and Westminster can now be selected as stations at overview scale.
