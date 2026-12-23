@@ -1,5 +1,7 @@
 import {expect,test} from 'vitest'
 import {Journey,aisle,doorway,escalator,onPlatform} from '../src/game/journey'
+import {exchange,exchangeDoors} from '../src/game/passengerFlow'
+import type {CrowdMember} from '../src/render/crowd'
 import {itineraries,lines} from '../src/game/transit'
 import {entrances,exitFor} from '../src/world/stations'
 import type {DriveInput} from '../src/move/input'
@@ -140,4 +142,47 @@ test('a change of line walks back to the ticket hall and waits for the next choi
  j.leave()
  until(j,()=>j.street)
  expect(j.station).toBe('Green Park')
+})
+
+test('the nearest usable seat in each saloon determines both the view and facing direction',()=>{
+ for(let car=-2;car<=2;car++)for(const bay of [-4,0,4]){
+  const j=ride()
+  j.aboard=true;j.x=.23;j.z=car*19+bay*1.41
+  j.toggleSeat()
+  until(j,()=>j.seat===1,4)
+  expect(j.sittingAt).toBe(car*19+bay)
+  expect(j.seatSide).toBe(bay===0?-1:1)
+  expect(Math.sin(j.yaw)).toBeCloseTo(j.seatSide)
+  j.update(.9,{...idle,throttle:.75})
+  expect(j.seat).toBe(0)
+  expect(j.guided).toBe(false)
+ }
+})
+test('alighters clear the threshold before boarding and stay on the platform',()=>{
+ const j=ride(),actors:CrowdMember[]=[]
+ until(j,()=>j.phase==='opening')
+ const doorwayStyles=new Set<number>()
+ for(let i=0;i<540;i++){
+  exchange(j,actors)
+  for(const p of actors){
+   if(p.x>.5&&p.x<1.67){
+    expect(j.door).toBeGreaterThan(.97)
+    expect(exchangeDoors.some(n=>Math.abs(p.z-n)<.12)).toBe(true)
+    doorwayStyles.add(p.style)
+   }
+   if(j.stopTime>6)expect(p.x<=-.7||p.x>=4.59).toBe(true)
+   for(const q of actors)if(p!==q&&p.x<3.1&&q.x<3.1){
+    expect(Math.hypot(p.x-q.x,p.z-q.z)).toBeGreaterThan(.56)
+   }
+  }
+  j.update(1/60,idle)
+ }
+ expect(doorwayStyles.size).toBeGreaterThan(9)
+ until(j,()=>j.moving)
+ exchange(j,actors)
+ const riders=actors.filter(p=>p.x<0).map(p=>p.style)
+ expect(riders.length).toBeGreaterThan(4)
+ until(j,()=>j.station==='Waterloo')
+ exchange(j,actors)
+ expect(actors.filter(p=>p.x<0).map(p=>p.style)).toEqual(riders)
 })

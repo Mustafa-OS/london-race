@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {crowd,type CrowdMember} from './crowd'
+import {exchangeDoors} from '../game/passengerFlow'
 import {escalator} from '../game/journey'
 const {PI,sin,abs}=Math
 const {clamp,smoothstep,euclideanModulo:mod}=T.MathUtils
@@ -36,7 +37,7 @@ export function commuters(root:T.Group){
    }
    for(let i=0;i<19;i++){
     const z=(i-9)*4.69-1
-    if(abs(z-2)<2)continue
+    if(abs(z-2)<2||exchangeDoors.some(d=>abs(z-d)<2.15))continue
     person(19+17*i,2.64+.45*sin(i*8),z,-1.61+sin(i*14.7)*.35)
     if(i%4===1)person(52+17*i,3.06,z+.87,-2.51)
    }

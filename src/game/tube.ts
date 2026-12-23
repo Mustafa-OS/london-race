@@ -14,10 +14,10 @@ import type {Point} from '../world/tiles'
 
 export function streetYaw(angle:number,x:number,z:number,y:number,blocked:import('../move/onFoot').Blocked){
  let score=-Infinity,result=angle+Math.PI
- for(const side of [1,-1])for(const offset of [.18,0,-.14,.32,.49,.73,1.08]){
+ for(const side of [1,-1])for(const offset of [-.06,.09,-.18,.23,.38,.55,.73,1.08]){
   const yaw=angle+Math.PI+side*(Math.PI/2-offset)
   const a=Math.sin(yaw),b=Math.cos(yaw)
-  let value=-Math.abs(offset-.18)*1.4
+  let value=-Math.abs(offset+.06)*1.4
   for(let i=1;i<=17;i++){
    const d=i*.25
    if(blocked(x+a*d,y+1.19+.22*d,z+b*d,.28,.52))break
@@ -74,7 +74,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   }
   try{
    stage??=(await import('../render/interior')).underground()
-   await stage.prepare(next,renderer,stop=>ui.wait('Opening '+stop))
+   await stage.prepare(next,renderer,()=>ui.wait(name+'   ·   '+trip.name+' line'))
    if(key!==ticket)return
    journey=next
    ui.trip(next);pause(false)
@@ -91,12 +91,12 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
  function warmSurface(name:string){
   if(name===preparing)return
   preparing=name
-  const [x,z]=portal(name).at(0,1.46)
+  const [x,z]=portal(name).exit
   w.update({x,z},{x:0,z:0})
  }
  async function outside(j:Journey){
   const key=++ticket
-  const e=portal(j.station),[x,z]=e.at(0,1.46)
+  const e=portal(j.station),[x,z]=e.exit
   ui.wait(e.name+'  ·  Way out')
   mixSound(0,'train',false)
   try{

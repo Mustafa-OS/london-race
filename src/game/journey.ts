@@ -45,7 +45,9 @@ export class Journey{
  private held=0
  private boarding=false
  changing=false;chooseLine=false
- private lastDoor=2
+ private seatZ=0
+ private opened=0
+ call=-1
  constructor(public station:string,readonly trip:Trip,private coords:(s:string)=>Point){}
  get line(){return this.trip.name as Line}
  get end(){return this.trip.stops.at(-1)!}
@@ -77,9 +79,12 @@ export class Journey{
  get opening(){return this.door>.91}
  get canSit(){return this.aboard&&!this.leaving}
  get height(){return escalator(this.x)+1.64-this.seat*.4}
- get sittingAt(){return this.lastDoor}
+ get sittingAt(){return this.seatZ}
+ get seatSide(){return this.seatZ===aisle(this.seatZ)?-1:1}
+ get stopTime(){return this.phase==='approach'?-this.left:this.time-this.opened}
  get direction(){return this.out?-1:1}
  private set(phase:Phase,seconds:number){
+  if(phase==='opening'){this.opened=this.time;this.call++}
   this.phase=phase;this.left=this.duration=seconds
  }
  private service(dt:number){
@@ -134,7 +139,10 @@ export class Journey{
   this.seated=!this.seated
   this.looking=0
   this.guided=true
-  if(this.seated)this.lastDoor=aisle(this.z)
+  if(this.seated){
+   const centre=aisle(this.z),d=this.z-centre
+   this.seatZ=centre+(abs(d)>2.15?4*Math.sign(d):0)
+  }
  }
  look(horizontal:number,vertical:number){
   this.yaw+=horizontal
@@ -152,7 +160,6 @@ export class Journey{
   if(this.pass(this.x,z))this.z=z
   if(!this.aboard&&this.x<1.28){
    this.aboard=true;this.out=false;this.exit=false;this.boarding=false
-   this.lastDoor=doorway(this.z)
    if(this.locked){this.exit=true;this.leaving=true;this.guided=true}
   }
   if(this.aboard&&this.x>1.37){
@@ -172,7 +179,7 @@ export class Journey{
     return [this.opening?2.3:0,door]
    }
    if(x>.33)return [0,doorway(z)]
-   return this.seated?[0,this.lastDoor]:[0,z]
+   return this.seated?[0,this.seatZ]:[0,z]
   }
   if(this.out){
    if(x<2.45)return [2.65,z]
@@ -192,7 +199,7 @@ export class Journey{
  private steer(dt:number,angle:number,pitch:number){
   if(this.looking>0)return
   const error=angle-this.yaw
-  this.yaw+=Math.atan2(sin(error),cos(error))*(1-Math.exp(-4.7*dt))
+  this.yaw+=Math.atan2(sin(error),cos(error))*(1-Math.exp(-(this.seated?6.1:4.7)*dt))
   this.pitch+=(pitch-this.pitch)*(1-Math.exp(-4.2*dt))
  }
  private assist(dt:number){
@@ -200,7 +207,7 @@ export class Journey{
   const length=hypot(u,v)
   let yaw=Math.atan2(-u,-v),tilt=0
   if(this.aboard&&!this.leaving){
-   yaw=this.seated?-PI/2:this.x>.58?PI/2:0
+   yaw=this.seated?this.seatSide*PI/2:this.x>.58?PI/2:0
    tilt=this.seated?.014:-.046
   }else if(this.x>7.6){
    const slope=limit((this.x-8.7)/2,0,1)*limit((25.9-this.x)/2,0,1)
@@ -239,7 +246,7 @@ export class Journey{
    this.move(x+rate*(c*side-s*forward)+travel,z+rate*(-c*forward-s*side))
    if(this.locked&&this.aboard&&(this.held-=dt)<0){this.guided=true;this.leave()}
   }
-  if(this.seated&&abs(this.z-this.lastDoor)<.015&&abs(this.x)<.02)this.seat=toward(this.seat,1,dt*1.7)
+  if(this.seated&&abs(this.z-this.seatZ)<.015&&abs(this.x)<.02)this.seat=toward(this.seat,1,dt*1.7)
   this.pace=hypot(x-this.x,z-this.z)/Math.max(dt,.0001)
   this.stride+=this.pace*dt
  }

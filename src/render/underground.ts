@@ -3,6 +3,8 @@ import {tubeHall} from './tubeHall'
 import {tubePlatform,tubeTunnel} from './tubePlatform'
 import {tubeStock} from './tubeStock'
 import {commuters} from './commuters'
+import {exchange} from '../game/passengerFlow'
+import {crowd,type CrowdMember} from './crowd'
 import {railLight} from './railLight'
 import type {Journey,Line} from '../game/journey'
 
@@ -48,6 +50,11 @@ export function underground(){
  const {scene,camera,render}=railLight()
  const hallCrowd=new T.Group(),people=commuters(hallCrowd)
  scene.add(hallCrowd)
+ const flow=crowd(scene,20),changing:CrowdMember[]=[]
+ function updateFlow(j:Journey){
+  exchange(j,changing)
+  flow.update(changing,camera.position)
+ }
  const trains=new Map<string,ReturnType<typeof rollingStock>>()
  const stops=new Map<string,ReturnType<typeof buildStation>>()
  let stock:ReturnType<typeof rollingStock>,direction=''
@@ -62,7 +69,8 @@ export function underground(){
    stock=trains.get(j.end)!
    scene.add(stock.train.root,stock.tunnel.root)
   }
-  await Promise.all([people.ready(),stock.train.ready()])
+  await Promise.all([people.ready(),flow.ready(),stock.train.ready()])
+  updateFlow(j)
   for(const name of [j.station,...j.trip.stops]){
    if(stops.has(name))continue
    progress(name)
@@ -98,7 +106,7 @@ export function underground(){
   const seated=seat*seat*(3-2*seat)
   const lateral=.021*Math.sin(stride*3.53)*step+.017*ride*Math.sin(t*3.41)
   const bob=.021*Math.sin(stride*7.06)*step+.006*ride*Math.cos(t*12.1)
-  camera.position.set(j.x-.94*seated+lateral*Math.cos(j.yaw),j.height+bob,j.z-lateral*Math.sin(j.yaw))
+  camera.position.set(j.x+j.seatSide*.94*seated+lateral*Math.cos(j.yaw),j.height+bob,j.z-lateral*Math.sin(j.yaw))
   camera.rotation.set(j.pitch,j.yaw,.004*ride*Math.sin(t*3.41),'YXZ')
   const dark=j.moving&&Math.abs(offset-j.z)>63
   for(const [name,s] of stops)s.root.visible=!dark&&name===station
@@ -113,6 +121,7 @@ export function underground(){
    if(s.platform.root.visible)s.platform.update(j.door,t,j.eta,j.trainOffset-offset)
    people.update(t,eye,station.length)
   }
+  updateFlow(j)
   stock.run(camera.position,t,j.moving?'Next  ·  '+j.destination:j.station,j.door,j.metres,j.trainOffset,dark)
   render(r)
  }
