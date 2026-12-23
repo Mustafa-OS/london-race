@@ -10,6 +10,7 @@ from extract import features
 from heights import building_height,metres
 from mesh import Mesh,polys
 from tile import tile, masks
+from architecture import carve
 
 world=bounds(FULL)
 area=bounds(PLAY)
@@ -85,6 +86,7 @@ def main():
     count=0
     for g,t,i in groups['outline']+groups['part']:
         if t.get('building') in ('roof','bridge','construction') or t.get('building:part')=='no':continue
+        if t.get('amenity')=='fountain' or t.get('building') in ('entrance','steps') or t.get('historic')=='memorial' and g.area<50:continue
         c=g.centroid
         x,z=c.x,c.y
         y=ground.sample(x,z)
@@ -110,7 +112,7 @@ def main():
     spans={2485030262,8490150,301404566,308762674,989757470,936362904,2873310640,2873310642}
     lane_index=sh.STRtree([g for g,*_ in roads])
     cut=[]
-    for p,i,y,low,h,t in towers:
+    for p,i,y,low,h,t in carve(towers):
         if low<2.6 and i in spans:
             lanes=[g.buffer(max(3.7,w/2+.4)) for g,w,k,_,_,_ in (roads[i] for i in lane_index.query(p.buffer(12))) if k in (0,1,-1) and p.distance(g)<w/2+1]
             if lanes:

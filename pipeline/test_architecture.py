@@ -1,5 +1,5 @@
 import shapely as sh
-from architecture import kit,roof_profile,colour,crown
+from architecture import carve,surveyed_setback,kit,roof_profile,colour,crown
 from mesh import Mesh
 from geography import Ground
 
@@ -29,3 +29,21 @@ def test_ridge_respects_shape_and_height():
     assert max(y for x,y,z in m.v)==17
     assert min(y for x,y,z in m.v)==13
     assert roof_profile({'roof:shape':'flat'},p,17,1,Surface()) is None
+
+def test_nested_crossings_have_one_outline_and_keep_overhangs():
+    a,b=sh.box(0,0,40,10),sh.box(0,0,27,10)
+    rows=list(carve([(a,7,0,0,12,{}),(b,8,0,0,16,{}),(b,9,0,18,22,{})]))
+    assert len(rows)==3
+    x,y,z=rows
+    assert x[0].intersection(y[0]).area==0
+    assert x[0].union(y[0]).equals(a)
+    assert z[0].equals(b)
+
+def test_surveyed_roof_sits_back_from_lower_street_eaves():
+    class Lidar:
+        def sample(self,x,z,key):return 22 if min(x,z,30-x,20-z)<2 else 27
+    m=Mesh(0,0)
+    height=surveyed_setback([m],sh.box(0,0,30,20),0,27,3,{},Lidar(),0x08090909)
+    assert height==22
+    assert all(0<x<30 and 0<z<20 for x,y,z in m.v if y>22)
+    assert max(y for x,y,z in m.v)==27

@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,positionGeometry,positionWorld,cameraPosition,normalWorldGeometry as normal,
- cameraViewMatrix,vec2,vec3,float,texture,uv,mix,max,min,smoothstep,sin} from 'three/tsl'
+ cameraViewMatrix,vec2,vec3,float,texture,uv,mix,max,min,smoothstep,sin,cos} from 'three/tsl'
 import type {Elevations} from '../world/facades'
 import {interiors,lettering} from './shopfronts'
 import {cityMaps} from './surfaceAtlas'
@@ -18,6 +18,7 @@ function instance(batch:Elevations[number],m:T.Material,bounds:T.Sphere){
  g.setAttribute('centre',new T.InterleavedBufferAttribute(transform,4,0))
  g.setAttribute('axis',new T.InterleavedBufferAttribute(transform,4,4))
  g.setAttribute('shade',new T.InstancedBufferAttribute(tint,4,true))
+ if(range)g.setAttribute('roll',new T.InstancedBufferAttribute(batch.angle,1))
  g.instanceCount=tint.length/4
  g.boundingSphere=range?new T.Sphere(new T.Vector3(x,(lo+hi)*.5,z),Math.hypot(44,(hi-lo)*.5)):bounds
  const mesh=new T.Mesh(g,m)
@@ -32,9 +33,12 @@ function materials(display:T.Texture){
  const o=attribute('centre','vec4'),axis=attribute('axis','vec4'),tint=attribute('shade','vec4')
  const id=tint.a.mul(255).round()
  const local=positionGeometry.mul(vec3(o.w,axis.z,axis.w))
- const pos=o.xyz.add(vec3(axis.y.mul(local.z).sub(axis.x.mul(local.x)),local.y,axis.x.mul(local.z).add(axis.y.mul(local.x)).negate()))
+ const turn=attribute('roll','float')
+ const x=local.x.mul(cos(turn)).sub(local.y.mul(sin(turn)))
+ const y=local.x.mul(sin(turn)).add(local.y.mul(cos(turn)))
+ const vertex=(x:typeof local.x,y:typeof local.y)=>o.xyz.add(vec3(axis.y.mul(local.z).sub(axis.x.mul(x)),y,axis.x.mul(local.z).add(axis.y.mul(x)).negate()))
  const boxes=new T.MeshStandardNodeMaterial({flatShading:true})
- boxes.positionNode=pos
+ boxes.positionNode=vertex(x,y)
  const maps=cityMaps()
  const layer=min(id,17).toInt()
  const info=maps.lookup.element(layer)
@@ -50,11 +54,13 @@ function materials(display:T.Texture){
  boxes.metalnessNode=metal.select(.66,.04)
  boxes.emissiveNode=id.equal(25).select(tint.rgb.mul(2),vec3(0))
  const glazing=new T.MeshStandardNodeMaterial({flatShading:true})
- glazing.positionNode=pos
+ glazing.positionNode=vertex(local.x,local.y)
  const decal=id.greaterThanEqual(80),blade=id.greaterThanEqual(144)
- const shop=id.greaterThanEqual(16).and(decal.not())
- const district=id.mod(8)
- const warm=id.greaterThanEqual(8).and(id.lessThan(16))
+ const shop=id.greaterThanEqual(16).and(id.lessThan(36))
+ const arch=id.greaterThanEqual(40).and(id.lessThan(56))
+ const type=arch.select(id.sub(40),id)
+ const district=type.mod(8)
+ const warm=type.greaterThanEqual(8).and(type.lessThan(16))
  const metalGrid=district.equal(3).or(district.equal(7))
  const factory=district.equal(7)
  const curtain=district.equal(5)
@@ -64,8 +70,10 @@ function materials(display:T.Texture){
  const edge=uv1.sub(.5).abs()
  const dist=cameraPosition.sub(positionWorld)
  const fade=smoothstep(35,148,dist.length()).oneMinus()
+ const rise=float(.5).sub(uv1.y.mul(axis.z).div(o.w)).max(0)
+ const arc=vec2(edge.x,rise).length()
  const frame=max(smoothstep(.016,.047,min(line.x,line.y)).oneMinus().mul(.9),
-  smoothstep(.451,.485,max(edge.x,edge.y))).mul(fade)
+  smoothstep(.451,.485,max(edge.x,edge.y))).max(arch.select(smoothstep(.441,.496,arc),0)).mul(fade)
  const view=dist.normalize()
  const up=vec3(0,1,0)
  const across=up.cross(normal)
@@ -79,12 +87,12 @@ function materials(display:T.Texture){
  const square=vec2(index.mod(12),index.div(12).floor()).add(uv1).mul(256).add(vec2(0,480))
  const lineUV=vec2(index.mod(8),index.div(8).floor()).add(uv1).mul(vec2(384,64))
  const ink=texture(lettering(),blade.select(square,lineUV).div(vec2(3072,1792))).a
- glazing.maskNode=decal.not().or(ink.greaterThan(.31))
+ glazing.maskNode=decal.not().or(ink.greaterThan(.31)).and(arch.not().or(arc.lessThan(.505)))
  const roomSeed=sin(o.x.add(o.z).mul(43.6).add(o.y.mul(18.7)))
  const tinting=mix(vec3(.013,.022,.032),vec3(.057,.082,.098),roomSeed.mul(.43).add(.5))
  const blinds=sin(positionWorld.y.mul(62)).mul(.12).add(.88)
  const scan=vec2(positionWorld.x.add(positionWorld.z),positionWorld.y).mul(.125)
- const ripple=texture(maps.detail,scan).depth(float(9).toInt()).rg.sub(.5).mul(.016)
+ const ripple=texture(maps.detail,scan).depth(float(9).toInt()).rg.sub(.5).mul(.005)
  const viewN=normal.add(across.mul(ripple.x)).add(up.mul(ripple.y)).normalize()
  // Project the reflected ray across a street canyon. The opponent's storey
  // grid has a stable world-space origin. Ripples bend it in the glass.
@@ -96,7 +104,7 @@ function materials(display:T.Texture){
  const floor=run.mul(vec2(.373,.272))
  const window=floor.fract().sub(.5).abs()
  const facing=sin(floor.floor().dot(vec2(7.71,35.7)))
- const shadow=smoothstep(.27,.308,window.x).max(smoothstep(.29,.324,window.y))
+ const shadow=smoothstep(.217,.347,window.x).max(smoothstep(.257,.367,window.y))
  const glowMask=smoothstep(.967,.982,facing)
  const shade=mix(vec3(.037,.042,.047),vec3(.721,.432,.247),glowMask)
  const masonry=mix(shade,vec3(.397,.316,.253),shadow)

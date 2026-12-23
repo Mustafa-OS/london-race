@@ -150,6 +150,73 @@ def base_heights(g,tags,base,low,height,ground):
         if abs(base-local)>1.2:base=local
     return base,height
 
+def carve(towers):
+    """Keep more specific ground plans when OSM supplies nested outlines.
+
+    The parts pass already clips outlines that contain building:part. Here
+    distinct IDs sometimes describe the same frontage, or the shop and the
+    block it belongs to. Preserve the union. Retain overhanging floors.
+    """
+    tree=sh.STRtree([r[0] for r in towers])
+    def score(row):
+        p,i,y,low,h,t=row
+        return ('building:part' in t, h, -p.area, i)
+    priority=list(map(score,towers))
+    for index,row in enumerate(towers):
+        p,i,y,low,h,t=row
+        if low>2.6:
+            yield row
+            continue
+        overlap=[]
+        for j in tree.query(p):
+            if priority[j]<=priority[index] or towers[j][3]>2.6:continue
+            q=towers[j][0]
+            if not p.intersects(q) or p.touches(q):continue
+            if p.intersection(q).area>.022:overlap.append(q)
+        if not overlap:
+            yield row
+            continue
+        for piece in polys(p.difference(sh.union_all(overlap))):
+            if piece.area>1:yield (piece,i,y,low,h,t)
+
+def surveyed_setback(meshes,p,base,top,style,t,ground,roof):
+    if p.area<125 or top-base<13 or top-base>76 or style==WAREHOUSE:return
+    if 'roof:shape' in t or t.get('building:part') in ('roof','spire'):return
+    # Follow the measured street eave. A flat core may still be well above
+    # a much lower cornice on the pavement, particularly along Regent Street.
+    heights=[]
+    chain=list(p.exterior.coords)
+    for (x,z),(u,v) in zip(chain,chain[1:]):
+        length=math.hypot(u-x,v-z)
+        if length<2:continue
+        dx,dz=(u-x)/length,(v-z)/length
+        count=max(1,min(7,round(length/6)))
+        for k in range(count):
+            s=(k+.5)*length/count
+            a,b=x+s*dx-1.52*dz,z+s*dz+1.52*dx
+            y=ground.sample(a,b,'dsm')
+            if y>base+.51*(top-base) and y<top+3 and sh.contains_xy(p,a,b):
+                heights.append(y)
+    if len(heights)<5:return
+    edge=sorted(heights)[len(heights)//2]
+    rise=top-edge
+    if rise<2.26 or rise>min(.34*(top-base),10.6):return
+    inset=min(3.4,rise*.58)
+    core=p.buffer(-inset,quad_segs=1,join_style='mitre')
+    if core.is_empty or core.area<.22*p.area:return
+    setback=core.buffer(inset*.75,quad_segs=1,join_style='mitre').intersection(p.buffer(-.28))
+    if not setback.covers(core):return
+    slope=setback.difference(core)
+    material=t.get('roof:material')
+    grey=colour(9 if material in ('metal','lead','zinc') else 8,0x22262b,t,True)
+    eave=core.boundary
+    def roof_y(a,b):return (top if sh.distance(eave,sh.Point(a,b))<.003 else edge)
+    for m in meshes:
+        m.polygon(core,top,roof)
+        m.polygon(slope,roof_y,grey)
+        m.polygon(p.difference(setback),edge,grey)
+    return edge
+
 def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river):
     near,mid,far=meshes
     cx,cz=p.centroid.coords[0]
@@ -171,14 +238,15 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river):
     finish=t.get('roof:material')
     roof=colour(1 if finish in ('tile','tiles','clay') else 9 if finish in ('metal','lead','zinc') else 8 if profile else 7,
                  0x513228 if finish in ('tile','tiles','clay') else 0x23262c if profile else 0x474642,t,True)
-    top=crown((near,mid),p,wall,base+h,profile,roof)
+    stepped=None if low else surveyed_setback((near,mid),p,base,base+h,style,t,ground,roof)
+    top=stepped or crown((near,mid),p,wall,base+h,profile,roof)
     foot=base+low if low else base-4.5
     if h>12 and p.area>75:far.polygon(p.simplify(2.2),base+h,roof,foot,wall)
     if top<=foot:return
     # Both local LODs keep the measured floor elevations. Close front data
     # drives the reveal, window and entrance generator on the tile worker.
     levels=int(metres(t.get('building:levels')))
-    floors=max(1,round((top-base-low)/(3.65 if style in (PORTLAND,WAREHOUSE) else 3.24)))
+    floors=max(1,round((top-base-low)/(4.04 if style==PORTLAND else 3.75 if style==WAREHOUSE else 3.24)))
     if levels and 2.5<(top-base-low)/levels<5:floors=levels
     floors=min(floors,68)
     for loop in [p.exterior,*p.interiors]:
@@ -219,10 +287,11 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river):
                     trade=(2 if kind in ('pub','bar') else 3 if kind in ('restaurant','cafe','fast_food') else 1)
                 elif name in FRONTS or style==VICTORIAN or t.get('building')=='retail':trade=1
             # Make the accent colours stable under tile boundaries and source ID changes.
+            grand=2 if name.startswith('Regent Street') or name=='Piccadilly' else 1 if name in FRONTS else 0
             seed=abs(round((cx*13+cz*17)*10))%65521
             frontage=1 if onstreet else 0
             if low:frontage=0
             ya,yb=(base+low,base+low) if low else (ground.grid(x,z)+.21,ground.grid(u,v)+.21)
             if min(ya,yb)>top-1.9:continue
             near.faces.append([round(f,3) for f in (x,z,u,v,ya,yb,top,blocked)]+
-                              [style,wall,trim,floors,trade,seed,frontage,1 if profile else 0])
+                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand])
