@@ -1,3 +1,4 @@
+import {splitBanks} from './sections'
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {deck} from '../world/tiles'
@@ -5,7 +6,7 @@ import {patina} from './patina'
 import {loader} from './westminster'
 export async function bridgeArt(scene:T.Scene){
  const {scene:iron}=await loader.loadAsync('/art/iron.glb')
- scene.add(patina(iron,'pier'))
+ scene.add(patina(splitBanks(iron,8,1),'pier'))
  const root=new T.Group()
  root.position.set(-35,0,-11.8);root.rotation.y=-.019
  scene.add(root)

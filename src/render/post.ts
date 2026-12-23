@@ -1,4 +1,5 @@
 import {attribute,cameraProjectionMatrix,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
+import {splitBanks} from './sections'
 import {avenues} from './avenues'
 import * as T from 'three/webgpu'
 import {deck,type TileWorld} from '../world/tiles'
@@ -13,7 +14,7 @@ export function radial(){
 }
 export async function surroundings(scene:T.Scene,w:TileWorld){
  const {scene:banks}=await loader.loadAsync('/art/banks.glb')
- scene.add(patina(banks,'pier'))
+ scene.add(patina(splitBanks(banks,4,3),'pier'))
  // Transform the lamp centres in each view, including planar mirrors,
  // then expand the halo in camera space. One draw for all 28 lamps.
  const glow=new T.MeshBasicNodeMaterial({map:radial(),color:0xffb459,transparent:true,depthWrite:false,opacity:.62,blending:T.AdditiveBlending})
