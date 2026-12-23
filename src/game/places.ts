@@ -1,5 +1,5 @@
 import type {Point} from '../world/tiles'
-export type Graph={nodes:Point[],edges:number[][]}
+export type Graph={nodes:Point[],edges:number[][],names?:string[],classes?:string[]}
 export const distance=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 export function project(w:number,h:number,scale:number,cx:number,cz:number){
  return {
