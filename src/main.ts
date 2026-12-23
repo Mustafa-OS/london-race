@@ -51,13 +51,13 @@ async function start(){
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
  const driver={testInputs,pace:1,stats:()=>({gpu:r.info.memory.total,geometries:r.info.memory.geometries,triangles:r.info.render.triangles})}
  if(scripted)Object.assign(game,driver)
- const streamed=()=>Promise.all([wet.ready(),lamps.ready()])
+ const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.human.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
  const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
  const map=mapUI(scene,player)
  const bays=parking(scene,world,player)
- const transport=switching(scene,player,map)
+ const transport=switching(scene,player,map,bays)
  const rail=tube(scene,player,transport)
  const race=events(scene,player,map,rail,bus)
  const photos=location.search.includes('shots=1')
@@ -71,7 +71,7 @@ async function start(){
   prefs.quality=performance.now()-t>1800?'low':'normal'
  }
  applyQuality(prefs.quality)
- let uiTime=0
+ let uiTime=0,startedAssets=false
  // Layer 1 is distant skyline detail. Keep it in the main view without
  // submitting thousands of fogged silhouettes into each shallow puddle.
  camera.layers.enable(1)
@@ -100,6 +100,10 @@ async function start(){
  run(r,(dt,at)=>{
   if(interiorShot){interiorShot();return}
   if(state.started||photos)world.expand()
+  if(state.started&&!startedAssets){
+   startedAssets=true
+   void player.human.ready().catch(e=>console.warn('Walker unavailable',e))
+  }
   const countdown=race.tick(dt)
   if(rail.tick(countdown?0:dt,r))return
   const active=state.screen==='drive'||at!==undefined
@@ -129,11 +133,11 @@ async function start(){
      const d=Math.hypot(car.position.x-x,car.position.z-z)
      if(d<nearest){nearest=d;place=name}
     }
-    hud(car.speed,names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
+    hud(car.speed,player.walking?'On foot':names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
    }
-   mixSound(car.speed,car.kind,prefs.sound&&active)
+   mixSound(player.walking&&player.foot.grounded?player.foot.pace:car.speed,player.walking?'foot':car.kind,prefs.sound&&active)
   }
-  if(world.expanded)bays.update(camera.position)
+  if(world.expanded&&!active)bays.update(camera.position)
   lamps.update(camera.position,active&&!countdown?dt:0)
   wet.update(camera.position)
   monuments.update(dt,camera.position,state.started||photos)

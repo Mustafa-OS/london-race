@@ -64,6 +64,8 @@ export function stock(w:TileWorld,at:T.Vector3,r:number){
       if(n===6&&(Math.floor(x+z)+k)%3===0)continue
       const s=(k-(n-1)*.5)*.8+(kind==='cycle'?.151:0),u=Math.sin(angle),v=Math.cos(angle)
       const position=new T.Vector3(x+v*s+u*.93,y,z-u*s+v*.93)
+      const surface=w.contact?.(position.x,position.z,y)
+      if(surface&&Math.abs(surface.y-y)<.785)position.y=surface.y
       rows.push({id:id+'#'+k,mode:'bike',position,angle})
      }
     }else if(modes.includes(kind as Mode))rows.push({id,mode:kind as Mode,position:new T.Vector3(x,y,z),angle})
@@ -97,20 +99,22 @@ export function parking(scene:T.Scene,w:TileWorld,player:Player){
  const start=new T.Vector3(Infinity,0,Infinity),temp=new T.Object3D()
  const color=new T.Color()
  const taken=new Set<string>()
+ const extras=new Map<string,Parked>()
  const saved=new Map<string,Parked>()
  let nearby:Parked[]=[]
- let revision=-1
+ let revision=-1,terrain=-1
  function refresh(){start.x=Infinity}
  function update(p:T.Vector3){
-  if((p.x-start.x)**2+(p.z-start.z)**2<25&&w.loaded.size===revision)return
+  if((p.x-start.x)**2+(p.z-start.z)**2<25&&w.loaded.size===revision&&terrain===w.terrainVersion)return
   start.copy(p)
-  revision=w.loaded.size
+  revision=w.loaded.size;terrain=w.terrainVersion
   for(const m of list.values())m.count=0
   drop.count=0
   nearby=stock(w,p,167).filter(v=>!taken.has(v.id))
+  for(const v of extras.values())if(!taken.has(v.id)&&v.position.distanceToSquared(p)<167**2)nearby.push(v)
   for(const v of saved.values())if(v.position.distanceToSquared(p)<167**2)nearby.push(v)
   nearby.sort((a,b)=>a.position.distanceToSquared(p)-b.position.distanceToSquared(p))
-  for(const {position,angle,mode} of nearby){
+  for(const {position,angle,mode,id} of nearby){
    const bike=mode==='bike',boat=mode==='boat'
    if(bike&&position.distanceToSquared(p)>94**2)continue
    const mesh=batch(mode)
@@ -118,14 +122,18 @@ export function parking(scene:T.Scene,w:TileWorld,player:Player){
    const {x,y,z}=position
    const dx=Math.sin(angle),dz=Math.cos(angle)
    const slope=(u:number,v:number,d:number)=>{
-    const a=w.surface(x+u*d,z+v*d,y).y,b=w.surface(x-u*d,z-v*d,y).y
-    return Math.abs(b-a)<.32?Math.atan2(b-a,d*2):0
+    function level(t:number){
+     const q=w.contact(x+u*t,z+v*t,y)
+     return q&&Math.abs(q.y-y)<.47?q.y:w.surface(x+u*t,z+v*t,y).y
+    }
+    const a=level(d),b=level(-d)
+    return Math.abs(b-a)<(bike?.65:.42)?Math.atan2(b-a,d*2):0
    }
    temp.rotation.set(boat?0:slope(dx,dz,bike?.586:1.347),angle,bike||boat?0:-slope(dz,-dx,.876),'YXZ')
    temp.position.copy(position)
    temp.scale.set(1,1,1);temp.updateMatrix()
    mesh.setMatrixAt(mesh.count,temp.matrix)
-   color.setHex(bike?0xffffff:paints[Math.abs(Math.round(73*x+821*z))%paints.length])
+   color.setHex(bike||saved.has(id)?0xffffff:paints[Math.abs(Math.round(73*x+821*z))%paints.length])
    mesh.setColorAt(mesh.count,color);mesh.count++
    if(!boat&&drop.count<drop.instanceMatrix.count){
     temp.scale.set(bike?1.37:4.29,1,bike?3.38:7.37)
@@ -139,6 +147,6 @@ export function parking(scene:T.Scene,w:TileWorld,player:Player){
    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
   }
  }
- return {update,refresh,taken,saved,get nearby(){return nearby}}
+ return {update,refresh,taken,saved,extras,get nearby(){return nearby}}
 }
 export type Parking=ReturnType<typeof parking>

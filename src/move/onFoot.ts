@@ -22,6 +22,9 @@ export function outdoors(w:TileWorld,furniture:Blocked,pier:Pier):WalkSpace{
     return s.y+(lateral>9.47?.24:0)
    }
    const floor=w.contact(x,z,ref)
+   // Pavements and cycle racks below a viaduct must remain reachable from
+   // below, even when the driving layer is on the bridge above.
+   if(floor&&Math.abs(floor.y-ref)<1.26&&Math.abs(s.y-ref)>1.6&&!w.wet(x,z))return floor.y
    if(s.kind===1||s.kind===3||s.kind<0){
     return floor&&Math.abs(floor.y-s.y)<.42?floor.y:s.y
    }
@@ -57,11 +60,17 @@ export function stepOut(space:WalkSpace,v:Parked){
   const feet=safeFeet(space,x,z,p.y,v.id)
   if(!feet||Math.abs(feet.y-p.y)>(boat?1.42:.64))return
   if(!boat){
+   if(bike&&!nearbyRide(feet,[v],v.id,space.blocked))return
    for(const t of [.44,.68,.82]){
     if(space.blocked(p.x+(x-p.x)*t,p.y+.38,p.z+(z-p.z)*t,.126,1.21,v.id))return
    }
   }
   return feet
+ }
+ // A gap between handlebars may look clear but face the next cycle.
+ if(bike)for(const side of [0,.3,-.3]){
+  const point=tryDoor(side,1.58)
+  if(point)return point
  }
  for(const extra of [0,.48,1.01]){
   for(const along of [0,.74,-.74])for(const side of [1,-1]){
@@ -72,6 +81,13 @@ export function stepOut(space:WalkSpace,v:Parked){
  for(const front of [1,-1])for(const side of [0,.82,-.82]){
   const point=tryDoor(side,front*reach)
   if(point)return point
+ }
+ if(bike)for(let i=0;i<24;i++){
+  const a=i*Math.PI/12
+  for(const d of [1.39,1.78,2.08,2.37]){
+   const q=tryDoor(Math.sin(a)*d,Math.cos(a)*d)
+   if(q)return q
+  }
  }
 }
 
@@ -92,12 +108,12 @@ export function nearbyRide(p:T.Vector3,rows:readonly Parked[],preferred?:string,
    // fence or another parked bike must not be usable as a shortcut.
    let clear=true
    const length=Math.hypot(dx,dz)
-   for(let r=.23;r<length;r+=.22){
+   for(let r=.23;r<length-(mode==='bike'?.305:.81);r+=.22){
     if(blocked(p.x-dx*r/length,p.y+.68,p.z-dz*r/length,.107,.48,row.id)){clear=false;break}
    }
    if(!clear)continue
   }
-  const score=d+(dx*dx+dz*dz)*.008-(row.id===preferred?.214:0)
+  const score=d+(dx*dx+dz*dz)*.008-(row.id===preferred?1.85:0)
   if(score<best){found=row;best=score}
  }
  return found

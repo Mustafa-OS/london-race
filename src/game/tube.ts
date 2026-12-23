@@ -66,9 +66,9 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   $('other').onclick=()=>transport.vehicleMenu()
   show('station')
  }
- const nearest=()=>entrances.find(e=>distance([car.position.x,car.position.z],e.pt)<24)
+ const nearest=()=>entrances.find(e=>distance([car.position.x,car.position.z],e.pt)<3.55)
  transport.setEntrance(()=>{
-  if(car.kind==='boat')return false
+  if(!player.walking)return false
   const e=nearest()
   if(!e)return false
   car.speed=0
@@ -89,9 +89,9 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
      return !w.solid(a,b)&&!w.wet(a,b)
     })){car.angle=angle;break}
    }
-   player.use('bike')
+   transport.onFoot()
    show('drive')
-   tip(current+' · Hire bike')
+   tip(current+' · On foot')
   }catch(e){show('drive');tip(String(e))}
  }
  function requestExit(){
@@ -137,6 +137,6 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
    }
   })
   const e=nearest()
-  if(e&&car.kind!=='boat')$('nearby').textContent='E   '+e.name+' station'
+  if(e&&(player.walking||car.kind!=='boat'))$('nearby').textContent='E   '+e.name+' station'
  }}
 }

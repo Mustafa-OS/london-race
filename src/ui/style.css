@@ -36,7 +36,10 @@ summary{cursor:pointer}
 kbd{border:1px solid currentColor;padding:5px 8px;border-radius:4px;background:#15152377}
 #hint{left:50%;bottom:auto;top:4.3vh;transform:translateX(-50%);background:#0b0e19e0;padding:13px 23px;font-weight:700;border-left:4px solid var(--accent)}
 #hint:empty{display:none}
-#offers button,.choices button{display:block;background:#262c3a;padding:16px;margin:7px 0;width:100%;text-align:left}
+.choices button{display:block;background:#262c3a;padding:16px;margin:7px 0;width:100%;text-align:left}
+#offers{position:absolute;display:flex;flex-direction:column;right:4vw;bottom:5vh;gap:3px}
+#offers:not(:empty)::before{content:"CLUB HIRE";font-size:12px;letter-spacing:.17em;font-weight:800;padding:8px 0}
+#offers button{text-align:left;white-space:pre;background:#111520da;font-size:15px;min-width:164px;padding:11px 16px;font-weight:700}
 #offers button:hover,.choices button:hover{background:var(--accent)}
 #nearby{position:absolute;left:4vw;bottom:15vh;font-weight:bold;font-size:17px;background:#111520cd;padding:12px 20px;border-left:4px solid #ff4b2b}
 #nearby:empty{display:none}

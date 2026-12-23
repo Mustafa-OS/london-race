@@ -53,7 +53,7 @@ function globe(){
 
 // Follow the long west-bank edges of the mapped Victoria Embankment. Keep
 // the stone stairs and the working Westminster Pier gate open.
-export function* spans(w:TileWorld){
+export function* spans(w:TileWorld):Generator<Span>{
  for(const poly of w.places.river)for(let j=0;j<poly.length;j++){
   const [x,z]=poly[j],[a,b]=poly[(j+1)%poly.length]
   if(x< -170||x> -139||z> -51||z< -319||b> -51||b< -321)continue
