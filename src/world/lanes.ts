@@ -12,7 +12,7 @@ export type TrafficBody={
 type Mode=TrafficBody['mode']
 type Actor=TrafficBody&{
  at:number,along:number,inner:boolean,length:number,half:number,target:number,
- dx:number,dz:number,wait:number,load:number,previous:number,held?:Occupant,gradeIn:number,offset:number,bias:number,hold:number
+ dx:number,dz:number,wait:number,load:number,previous:number,held?:Occupant,gradeIn:number,creep:number,offset:number,bias:number,hold:number
 }
 export type Pedestrian={x:number,y:number,z:number,crossing:boolean}
 const shapes={
@@ -76,7 +76,7 @@ function actor(p:Float32Array,at:number,id:number,mode:Mode,inner:boolean){
  const [length,half]=shapes[mode]
  const a:Actor={
   id,at,mode,length,half,inner,x:0,y:0,z:0,angle:0,pitch:0,speed:0,steer:0,braking:false,
-  target:0,along:0,dx:0,dz:0,previous:0,gradeIn:0,offset:0,bias:0,hold:0,wait:0,load:.824+hash(id+7146)*.176
+  target:0,along:0,dx:0,dz:0,previous:0,gradeIn:0,creep:0,offset:0,bias:0,hold:0,wait:0,load:.824+hash(id+7146)*.176
  }
  pose(p,a)
  return a
@@ -192,7 +192,7 @@ function pass(a:Actor,b:Occupant,p:Float32Array,parked:boolean){
  const along=u*a.dx+v*a.dz,side=u*a.dz-v*a.dx
  const aligned=a.dx*b.dx+a.dz*b.dz
  const headOn=aligned<-.6&&!parked
- if(!headOn&&!parked&&a.wait<.58)return
+ if(!headOn&&!parked&&(a.wait<.58||aligned>.965&&abs(side)<.82))return
  if(along>a.length+b.length+16||along< -b.length-a.length-.5)return
  const across=abs(a.dx*b.dz-a.dz*b.dx)
  if(across>.86&&a.wait<1.5)return
@@ -232,6 +232,7 @@ export function flow(net:Network,w:TileWorld){
  const p=net.points
  const cars:Actor[]=[],other:Occupant[]=[]
  const origin={x:Infinity,z:Infinity}
+ const probe={} as Actor
  let initial=true,serial=0,recheck=0,terrain=-1
  let closed:Uint8Array|undefined
  const user:Occupant={x:0,y:0,z:0,length:2.18,half:.95,speed:0,dx:1,dz:0}
@@ -297,7 +298,7 @@ export function flow(net:Network,w:TileWorld){
    const pick=hash(i*7+461+(initial?0:Math.floor(seconds)))
    if(pick>min(.46,p[i+L.length]*(.075+.022*level)))return
    const approaching=(pos.x-p[i])*p[i+L.dx]+(pos.z-p[i+1])*p[i+L.dz]
-   const priority=d*(.7+hash(115+i)*.63)/(.86+.106*level)*(initial||approaching>.61*d?1:1.79)
+   const priority=(initial?d**.56:d)*(.7+hash(115+i)*.63)/(.86+.106*level)*(initial||approaching>.61*d?1:1.79)
    candidates.push({i,d,priority})
   })
   candidates.sort((a,b)=>a.priority-b.priority)
@@ -311,7 +312,7 @@ export function flow(net:Network,w:TileWorld){
   let budget=initial?206:20
   for(const {i,d} of candidates){
    if(cars.length>=target||budget--<=0)break
-   if(d<70&&close>=13)continue
+   if(d<70&&close>=11)continue
    let mode=pool[abs(Math.floor(hash(i*13+175)*pool.length))]
    if(mode==='bus'&&(p[i+L.rank]<3||buses>=3||p[i+L.width]<6))mode='taxi'
    if(mode==='bike'&&bikes>=13)mode='hatch'
@@ -324,6 +325,22 @@ export function flow(net:Network,w:TileWorld){
    if(d<70)close++
   }
   initial=false
+ }
+ // At a tight merge both drivers can see the other's flank inside
+ // their straight-ahead stopping corridor. Project the actual turning
+ // envelope before requesting a low speed roll past the flank.
+ function roomToCreep(a:Actor){
+  const b=a.held!
+  if(abs((a.x-b.x)*a.dz-(a.z-b.z)*a.dx)<(a.half+b.half)*.59)return false
+  Object.assign(probe,a)
+  for(let j=0;j<3;j++){
+   if(!advance(p,probe,.26))return false
+   for(const list of [cars,other])for(const b of list){
+    if(b===a||abs(b.x-probe.x)>14||abs(b.z-probe.z)>14)continue
+    if(overlaps(probe,b,.055))return false
+   }
+  }
+  return true
  }
  function tick(dt:number,seconds:number){
   for(const a of cars){
@@ -349,6 +366,9 @@ export function flow(net:Network,w:TileWorld){
     const following=queueLimit(a,available,v)
     if(following<target){a.held=b;target=following}
    }
+   a.creep-=dt
+   if(target<.18&&a.held&&'id' in a.held&&a.wait>.62&&a.creep<-.18&&r.red>1.4)a.creep=roomToCreep(a)?.86:0
+   if(a.creep>0&&r.red>1.4)target=max(.93,target)
    a.target=target
   }
   for(let i=cars.length-1;i>=0;i--){
@@ -372,7 +392,7 @@ export function flow(net:Network,w:TileWorld){
     if(b===a||abs(b.x-a.x)>14||abs(b.z-a.z)>14)continue
     if(!overlaps(a,b))continue
     if((x-b.x)**2+(z-b.z)**2<(a.x-b.x)**2+(a.z-b.z)**2&&b===user)continue
-    a.held=b;halt=true;break
+    a.creep=0;a.held=b;halt=true;break
    }
    if(halt){
     a.offset=offset;a.wait+=old>.08?dt:0

@@ -1,4 +1,9 @@
 import {vehicleSound,type Source} from './powertrain'
+import {ambience,waterSound} from './ambient'
+import {inside} from '../world/tiles'
+import type {Car} from '../move/car'
+import type {TrafficBody} from '../world/lanes'
+let surroundings:ReturnType<typeof ambience>
 let ctx:AudioContext,master:GainNode,drive:ReturnType<typeof vehicleSound>
 let tap:AudioBuffer,footPhase=0,last=0,parity=0
 function step(t:number,v:number){
@@ -23,10 +28,12 @@ export function sound(){
  const buffer=data.getChannelData(0)
  for(let i=0;i<buffer.length;i++)buffer[i]=Math.random()-.5
  drive=vehicleSound(ctx,master,tap)
+ surroundings=ambience(ctx,master,tap)
 }
 export function mixSound(speed:number,kind:Source,on:boolean,throttle=0,brake=0,slip=0){
  if(!ctx)return
  const t=ctx.currentTime,v=Math.abs(speed)
+ if(!on||kind==='train')surroundings(t)
  if(kind==='foot'&&on&&v>.25){
   footPhase+=Math.min(.08,t-last)*(v<2.1?v/1.72:1.02+.126*v)*2
   if(footPhase>=1){footPhase%=1;step(t,v)}
@@ -34,4 +41,17 @@ export function mixSound(speed:number,kind:Source,on:boolean,throttle=0,brake=0,
  last=t
  master.gain.setTargetAtTime(on?.33:0,t,.1)
  drive(t,speed,kind,throttle,brake,slip)
+}
+
+let x=Infinity,z=Infinity,bank=0,park=false
+export function mixStreet(c:Car,traffic:readonly TrafficBody[],insulated:boolean,camera:{matrixWorld:{elements:ArrayLike<number>}}){
+ if(!ctx)return
+ const p=c.position,w=c.world
+ if(Math.abs(p.x-x)+Math.abs(p.z-z)>5){
+  x=p.x;z=p.z
+  bank=waterSound(p,w.index.water,w.places.river)
+  park=w.places.parks.some(polygon=>inside(x,z,polygon))
+ }
+ const e=camera.matrixWorld.elements
+ surroundings(ctx.currentTime,{x:p.x,z:p.z,velocity:c.velocity,angle:Math.atan2(e[8],e[10])},traffic,bank,park,insulated)
 }
