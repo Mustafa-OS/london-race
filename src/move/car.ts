@@ -18,6 +18,7 @@ export class Car implements Vehicle{
  velocity=new Vector3()
  tune={...CAR_TUNING}
  falls=0
+ vista=0
  constructor(public world:TileWorld){}
  reset(){this.position.copy(this.world.safeSpotNear(this.position.x,this.position.z));this.speed=0;this.velocity.setScalar(0)}
  step(input:DriveInput){
@@ -36,7 +37,7 @@ export class Car implements Vehicle{
   this.velocity.set(dx*this.speed,0,dz*this.speed)
   const x=p.x+this.velocity.x*dt,z=p.z+this.velocity.z*dt
   if(!w.readyAt({x,z})){this.speed=0;return}
-  const {kind,y}=w.surface(x,z)
+  const {kind,y}=w.surface(x,z,p.y)
   const span=bridge(x,z)
   if(span&&Math.abs(z+11.8-.019*(x+35))>11.6||!span&&w.solid(x,z,this.kind==='car'?1:.4)||this.kind==='car'&&kind===3){
    this.speed*=-t.bounce

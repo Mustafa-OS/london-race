@@ -42,11 +42,12 @@ async function start(){
  camera.lookAt(-228,35,5)
  world.update(camera.position,{x:0,z:0})
  const [city,monuments]=await Promise.all([westminster(scene),icons(scene,world),base(scene,world),bridgeArt(scene),world.settled()])
- const [wet,bus]=await Promise.all([surfaces(scene,world),traffic(scene),surroundings(scene,world)])
+ const [wet,bus,lamps]=await Promise.all([surfaces(scene,world),traffic(scene),surroundings(scene,world)])
  await monuments.stream(camera.position,true)
  const testInputs:import('./move/input').DriveInput[]=[]
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
- if(scripted)Object.assign(game,{testInputs})
+ const driver={testInputs,pace:1,stats:()=>({gpu:r.info.memory.total,geometries:r.info.memory.geometries,triangles:r.info.render.triangles})}
+ if(scripted)Object.assign(game,driver)
  const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
  const map=mapUI(scene,player)
@@ -95,16 +96,24 @@ async function start(){
    camera.position.fromArray(view)
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
-  }else if(active)player.update(countdown?0:dt)
+  }else if(active)player.update(countdown?0:dt*driver.pace)
   bus.update(player.car.position,active&&!countdown?dt:0)
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
    const car=player.car
    if(active){map.discover();transport.update();rail.update()}
-   if(active)hud(car.speed,names[player.mode],Object.entries(world.places.landmarks).sort((a,b)=>Math.hypot(car.position.x-a[1][0],car.position.z-a[1][1])-Math.hypot(car.position.x-b[1][0],car.position.z-b[1][1]))[0][0])
+   if(active){
+    let nearest=Infinity,place=''
+    for(const [name,[x,z]] of Object.entries(world.places.landmarks)){
+     const d=Math.hypot(car.position.x-x,car.position.z-z)
+     if(d<nearest){nearest=d;place=name}
+    }
+    hud(car.speed,names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
+   }
    mixSound(car.speed,car.kind,prefs.sound&&active)
    canvas.style.filter='contrast(1.12) saturate(1.18) blur('+(active&&prefs.blur?Math.max(0,Math.abs(car.speed)-19)*.052:0)+'px)'
   }
+  lamps()
   wet(camera.position)
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)

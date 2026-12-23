@@ -26,8 +26,8 @@ export function settings(){
  <div class="panel"><div class="kicker"><span class="bars"></span>London Race</div>
  <h2>Settings</h2><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
  ${(['sound','spray','camera','blur'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect','Motion blur'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
- <p>WASD or arrows to drive · Space to drift<br>M for map · E to switch · R to restart a race<br>Gamepad steering and triggers supported</p>
- <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel and Dario Barresi, tree by Rico Cilliers. Planned with Claude, built with Codex.</p></details>
+ <p>WASD or arrows to drive · Space to drift<br>M for map and races · E to switch or ride the Tube<br>F near a race start · R to retry · Esc to pause<br>Gamepad steering and triggers supported</p>
+ <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. Planned with Claude, built with Codex.</p></details>
  <button class="primary" id="resume">Back</button>
  </div></section>
  <section id="hud" data-view="drive">
@@ -35,7 +35,7 @@ export function settings(){
  <div id="speed"><b id="mph">0</b> MPH<div><i id="rev"></i></div></div>
  <div id="hint"></div><div id="keys"><kbd>M</kbd> Map &nbsp; <kbd>Esc</kbd> Pause</div></section>`
  document.body.append(ui)
- const play=()=>{sound();state.started=true;show('drive');tip('WASD or arrows to drive  ·  M opens the map')}
+ const play=()=>{sound();state.started=true;show('drive');tip('WASD or arrows to drive  ·  M for map and races')}
  $('play').onclick=play
  $('options').onclick=()=>show('pause')
  const back=()=>show(state.started?'drive':'title')

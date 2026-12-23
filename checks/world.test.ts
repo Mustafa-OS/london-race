@@ -30,3 +30,58 @@ test('stationary position at 9 km',()=>{
  expect(relative(p).distanceTo(relative(p.clone()))).toBeLessThan(.001)
  expect(Math.abs(Math.fround(relative(p).x)-relative(p).x)).toBeLessThan(.001)
 })
+
+test('the cathedral foot tunnel is separate from the surface above',async()=>{
+ const w=new TileWorld(json('/tiles/index.json'),json('/map/places.json'),async path=>json(path))
+ const x=1592.59177,z=-1638.56378
+ w.update({x,z},{x:0,z:0});await w.settled()
+ expect(w.surface(x,z,17.76).y).toBeCloseTo(17.76,1)
+ expect(w.surface(x,z,12.83).kind).toBe(-2)
+ expect(w.heightAt(x,z)).toBeGreaterThan(17)
+})
+
+test('evicting a cell releases renderer handles as well as vertex data',async()=>{
+ const index=json('/tiles/index.json')
+ const w=new TileWorld({...index,tiles:['0_0']},json('/map/places.json'),async path=>json(path),true)
+ const saved=globalThis.fetch
+ try{
+  globalThis.fetch=async path=>new Response(readFileSync('public'+String(path)))
+  w.update({x:0,z:0},{x:0,z:0})
+  await w.settled()
+  const mesh=w.group.children[0] as import('three/webgpu').Mesh
+  let geometry=0,object=0
+  mesh.geometry.addEventListener('dispose',()=>geometry++)
+  mesh.addEventListener('dispose',()=>object++)
+  w.update({x:3000,z:0},{x:0,z:0})
+  expect(w.group.children).toHaveLength(0)
+  expect(geometry).toBe(1)
+  expect(object).toBe(1)
+ }finally{globalThis.fetch=saved}
+})
+
+test('no vertical step off either abutment of Westminster or Tower Bridge',async()=>{
+ const w=new TileWorld(json('/tiles/index.json'),json('/map/places.json'),async path=>json(path))
+ for(const [x,z,dx,dz,d] of [[-35,-11.8,1,.019,-125],[-35,-11.8,1,.019,125],[3173.07,-615.04,-.36356,.93156,-163],[3173.07,-615.04,-.36356,.93156,158]]){
+  w.update({x,z},{x:0,z:0});await w.settled()
+  let y=w.heightAt(x+dx*(d-Math.sign(d)),z+dz*(d-Math.sign(d)))
+  for(let i=0;i<85;i++){
+   const s=d+i*Math.sign(d),h=w.heightAt(x+s*dx,z+s*dz)
+   expect(Math.abs(h-y)).toBeLessThan(.45)
+   y=h
+  }
+ }
+})
+
+test('Millennium footbridge connects both banks and follows the measured span',async()=>{
+ const w=new TileWorld(json('/tiles/index.json'),json('/map/places.json'),async path=>json(path))
+ w.update({x:1554,z:-1026},{x:0,z:0});await w.settled()
+ let previous=10.5
+ for(let s=1250;s>=841;s--){
+  const x=s>=916?1552.312+(s-916)*.0144:1553.64+.052*(916-s)
+  const level=w.surface(x,-s)
+  expect(level.kind).toBe(3)
+  expect(Math.abs(level.y-previous)).toBeLessThan(.45)
+  if(s===1108)expect(level.y).toBeCloseTo(14.17,1)
+  previous=level.y
+ }
+})

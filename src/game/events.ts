@@ -47,7 +47,10 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
   if(!ghosts.has(k)){
    const model=player.rigs[k].root.clone()
    model.traverse(o=>{
-    if(o instanceof T.Mesh){o.material=tint;o.castShadow=false}
+    if(o instanceof T.Mesh){
+     if(o.geometry instanceof T.PlaneGeometry)o.visible=false
+     o.material=tint;o.castShadow=false
+    }
     if(o instanceof T.Sprite)o.visible=false
    })
    ghosts.set(k,model);scene.add(model)
@@ -76,7 +79,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
    ;[roads]=await Promise.all([map.getRoads(),w.settled()])
    path=roads.route(r.start,r.end)
    const ahead=path.find(p=>distance(p,r.start)>7)??r.end
-   c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0)
+   c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0);c.vista=0
    c.angle=direction(r.start,ahead)
    player.use(mode);player.update(0)
    bus.reset();rail.reset();elapsed=-3;track=[];at=next=0

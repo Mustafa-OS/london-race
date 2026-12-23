@@ -118,3 +118,33 @@ npm run check passed with 54.80 MB transfer, 436.61 MB public, 553/137 offscreen
 Red Vitest suite first. Resolved blocked passages under eight building pieces, including Admiralty Arch. The first two Tower pier approaches hit a wall. Used the measured gap and passed. Driven on mapped roads with the actual 60 Hz car/bike control loop and collision, plus a Tower Pier → Westminster Pier boat run with two transfers. Fastest seconds in order 29.45, 45.65, 304.43, 147.40, 146.45. The last one was the boat. Medal thresholds +5%, +20%, +50%. Free route, F near start or M → Race list → choose → Start race. Timed to the street entrances, with 28 m finish radius. Map travel disabled during races. R restarts. Personal times and ghosts stay local.
  
 npm run check passed 14 Vitest, 3 Python and Chrome, 54.95 MB transfer, 437.76 MB public, 636/149 uncapped, with zero browser errors. node checks/events.mjs verified the entire Big Ben race with recorded inputs, gold at 29.47 s, Again, replay, pause, map lock, river recovery and out-of-bounds protection. Fixed a capture that had raced the restart. Inspected checks/out/races/. The replay shows unwanted blue shadow planes. Fix in Job 10 along with soak and release report.
+
+## Job 10 · drive, diagnostics and repairs
+
+Ran the real-time Chrome drive on this PC, recorded in checks/out/soak/summary.json. Browser time 3,619.29 seconds, 216,000 ticks at 60 Hz, 60 random starts, 14.21 km, max 30 m/s. No console errors or unrecovered falls. 16 river recoveries and 15 scripted resets after 12 seconds of failed manoeuvres. Browser memory rose from 190 MB to 1.87 GB. The hour ran on the initial finish build. Do not describe it as a clean hour after the fixes.
+
+- A 4.93 m drop at tick 462 of leg four reproduced in the offline driver. Buried footpaths could win surface selection. Added an elevation condition, a regression at St Paul's and a shared random input sequence for browser and standalone replay.
+- The tile mesh itself retained listeners on shared materials after its geometry was disposed. Added a failing test and disposed both. Shared the dock geometry and disposed parked clones. Ran 216,000 steps again in accelerated Chrome. The route diverges as collisions influence steering and random choices. 60 regions, 14.58 km, 5 river recoveries, 20 driver resets, peak UA memory 258 MB, tracked GPU allocations 343 MB. Mean buffer use in legs 13–24 and the last twelve was 237 and 183 MB. See checks/out/simulation/summary.json and checks/out/replay.json.
+- Removed square effects on ghost vehicles, checked the ghost in Chrome and finished the live Big Ben race again at 29.47 s. Camera occlusion, materials, windows and mapped lights refined. Added distance for remote labels. Several car bays had a parked vehicle overlapping the player or a pedestrian span. Moved props and corrected visibility.
+- Checked all 17 arrivals and all five start cameras. Fixed a view underneath Westminster and multiple bad arrivals. The first approach check failed with a 3.59 m step. The first fix exposed a smaller 0.48 m discontinuity on the eastern road. Tied four approach surfaces into the street mesh and added the missing Millennium landings. Height and collision checks pass. Closest street corners and tunnels remain imperfect.
+- Rechecked E switching, the boat, Tube carriage and disembarkation in Chrome. Saved the 1920 × 1080 morning gallery. All comparison photos stayed outside game assets.
+
+### Morning review · final Westminster picks
+
+- [Title](checks/out/morning/menu.png) · [Evening drive](checks/out/races/race.png)
+- [Big Ben and Westminster Bridge](checks/out/morning/bridge-west.png) · [Wet road](checks/out/morning/bridge-low.png)
+- [River view](checks/out/morning/river.png) · [Parliament](checks/out/morning/parliament.png) · [Lanterns](checks/out/morning/lamp.png)
+- [Before](checks/out/west-00/bridge-west.png) · [After](checks/out/morning/bridge-west.png)
+- Other checks in checks/out/arrivals/, checks/out/races/ and checks/out/play/. Full-size tracked JPGs in checks/landmarks/.
+
+### Release build and performance
+
+npm run check passed 19 Vitest and 3 pytest cases, WebGL 2 Retry, WebGPU, both screenshots, sizes and the existing GPU thresholds. Development report checks/out/1798004166951/report.json, 495.93 fps throughput and 128.30 fps slowest percent. Production build succeeded. Vite warns about the single 1.05 MB minified JS chunk. The whole dist folder is 438,891,661 bytes.
+
+The built preview on 127.0.0.1 passed checks/release.mjs, 28,281,671 bytes to ready. Inspected normal-title.png and normal-drive.png at 1080p and ultra-title.png and ultra-drive.png at 1440p in checks/out/release/. Throughput measured 558.16/136.55 and 474.84/125.18. Separate visible frame callback samples were 59.38/24.92 and 59.77/31.35. Keep this distinction prominent. 120 fps visible on this display is unverified and the observed frame rates missed the stated targets. Kept the original budgets, Chrome settings and security settings unchanged.
+
+The host blocked a detached preview launch. Used an attached local Vite session serving dist over 127.0.0.1:4173 and verified its index against the production bundle. No external traffic, push, Git settings changes or installs. The Chrome process on 9222 remains open.
+
+## Job 10 · local candidate ready for review
+
+Final accelerated run after the approach fixes passed, checks/out/final-drive/summary.json. 216,000 control steps, 60 starts, 14.58 km, 20 scripted resets and 5 river recoveries. Sampled page memory peaked at 256 MB and tracked GPU allocations at 344 MB. No Chrome errors. Inspected the six capture points. All local report and progress links were present. [Launch report](REPORT.md) includes controls, measured performance, limitations and every landmark. Review the presentation hitches, occasional stuck vehicles and the difference between Westminster and the surrounding streets before any public release. The full real-time hour preceded the repairs. No publication or push.

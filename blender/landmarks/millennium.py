@@ -66,5 +66,14 @@ def build():
                 span(point(k),point(k+1),4.2 if joining else width,main,joining)
                 x,y,z=point(k)
                 if not main and k%3==0:pin(x,3,z,.35,y-3,steel)
+    # Join the measured deck to the dry pavement beyond each lower wharf.
+    for a,b,width in [(route[-1],(1557.12,10.48,-1250.0),4.2),
+                     ((1546.94,7.96,-864.68),(1546.94,5.64,-840),2.35),
+                     ((1556.14,7.96,-864.55),(1556.14,5.64,-840),2.35)]:
+        def pt(t):return tuple(u+t*(v-u) for u,v in zip(a,b))
+        for j in range(8):
+            start=pt(j/8)
+            span(start,pt((j+1)/8),width,False)
+            if j%3==1:pin(start[0],3,start[2],.39,start[1]-3,steel)
     box(1552.24,5,-915,5,4.8,6,'938d86')
     box(1556.25,5,-1189,6,5.96,5,'938d86')

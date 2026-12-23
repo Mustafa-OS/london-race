@@ -39,4 +39,30 @@ export async function surroundings(scene:T.Scene,w:TileWorld){
   }
  })
  scene.add(tree)
+ // Only draw lamp posts where the map records one and the terrain is resident.
+ const lights=w.places.lamps
+ const posts=new T.InstancedMesh(new T.CylinderGeometry(.062,.128,6,9),new T.MeshStandardMaterial({color:0x293036,metalness:.7,roughness:.4}),lights.length)
+ const heads=new T.InstancedMesh(new T.CylinderGeometry(.5,.36,.24,8),new T.MeshBasicMaterial({color:0xffda97,toneMapped:false}),lights.length)
+ const caps=new T.InstancedMesh(new T.ConeGeometry(.52,.4,8),posts.material,lights.length)
+ const glowMap=radial()
+ const halos=new T.InstancedMesh(new T.PlaneGeometry(5,5),new T.MeshBasicMaterial({map:glowMap,transparent:true,color:0xffb05a,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,opacity:.58}),lights.length*2)
+ const fixtures=[posts,heads,caps,halos]
+ for(const mesh of fixtures){mesh.count=0;mesh.frustumCulled=false;scene.add(mesh)}
+ let next=0
+ return ()=>{
+  if(performance.now()<next)return
+  next=performance.now()+700
+  let i=0
+  for(const [x,z] of lights){
+   if(!w.readyAt({x,z})||w.wet(x,z))continue
+   const y=w.heightAt(x,z)
+   posts.setMatrixAt(i,mat.makeTranslation(x,y+2.94,z))
+   heads.setMatrixAt(i,mat.makeTranslation(x,y+5.99,z))
+   caps.setMatrixAt(i,mat.makeTranslation(x,y+6.27,z))
+   halos.setMatrixAt(2*i,mat.makeTranslation(x,y+6,z))
+   halos.setMatrixAt(2*i+1,mat.makeRotationY(Math.PI/2).setPosition(x,y+6,z))
+   i++
+  }
+  for(const mesh of fixtures){mesh.count=mesh===halos?i*2:i;mesh.instanceMatrix.needsUpdate=true}
+ }
 }

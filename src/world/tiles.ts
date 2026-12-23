@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {approach} from './ramps'
 import {key} from './origin'
 export type Point=[number,number]
 export type Spot=[number,number,string]
@@ -17,6 +18,7 @@ export function inside(x:number,z:number,p:Point[]){
 export function towerCoords(x:number,z:number){
  return {u:.93156*(x-3173.07)+.36356*(z+615.04),s:-.36356*(x-3173.07)+.93156*(z+615.04)}
 }
+const footbridge=[[840,5.64],[864.6,7.96],[916,10.26],[935,11.19],[967,12.68],[980,13.05],[1005.64,13.35],[1026.18,13.62],[1053.55,13.91],[1087.77,14.12],[1108.3,14.17],[1121.8,13.78],[1155,12.55],[1189.27,11.26],[1250,10.48]]
 export function guardSpeed(v:number,ready:boolean){return ready?v:Math.sign(v)*Math.max(0,Math.abs(v)-1)}
 export function bridge(x:number,z:number){return x>=-160&&x<=90&&Math.abs(z+11.8-.019*(x+35))<12.8}
 export const deck=(x:number)=>10.59-.000114*(x+40)**2
@@ -86,7 +88,14 @@ export class TileWorld{
  }
  private release(id:string){
   const old=this.drawn.get(id)
-  if(old){old.mesh.removeFromParent();old.mesh.geometry.dispose();this.drawn.delete(id)}
+  if(old){
+   old.mesh.removeFromParent()
+   // Three r188 holds per-object renderer listeners on shared materials.
+   // geometry.dispose() frees buffers but does not detach those listeners.
+   old.mesh.dispose()
+   old.mesh.geometry.dispose()
+   this.drawn.delete(id)
+  }
  }
  private pump(){
   while(this.queue.length&&this.active<8){
@@ -104,7 +113,20 @@ export class TileWorld{
     const offset=(i:number)=>28+n+doc.bufferViews[i].byteOffset
     const geo=new T.BufferGeometry(),count=doc.accessors[0].count
     geo.setAttribute('position',new T.BufferAttribute(new Float32Array(data,offset(0),3*count),3))
-    geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(data,offset(1),4*count),4,true))
+    const colors=new Uint8Array(data,offset(1),4*count)
+    geo.setAttribute('color',new T.BufferAttribute(colors,4,true))
+    // The two pane colours identify four consecutive vertices, from sill to lintel.
+    // Reconstruct UVs here to avoid adding another attribute to the download.
+    const uv=new Uint8Array(count*2)
+    if(level==='near')for(let i=0;i+3<count;i++){
+     const p=i*4
+     if(colors[p]!==23&&colors[p]!==229)continue
+     const code=colors[p]*65536+colors[p+1]*256+colors[p+2]
+     if(code!==0x171d29&&code!==0xe59c49)continue
+     uv[i*2+3]=uv[i*2+4]=uv[i*2+5]=uv[i*2+6]=255
+     i+=3
+    }
+    geo.setAttribute('uv',new T.BufferAttribute(uv,2,true))
     geo.setIndex(new T.BufferAttribute(new Uint32Array(data,offset(2),doc.accessors[2].count),1))
     const mesh=new T.Mesh(geo,this.material)
     const [i,j]=id.split('_').map(Number)
@@ -120,20 +142,27 @@ export class TileWorld{
    }).catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{this.active--;this.pump()})
   }
  }
- surface(x:number,z:number){
+ surface(x:number,z:number,previousY=Infinity){
   const data=this.loaded.get(key(x,z))
   if(!data)return {y:0,kind:9}
   if(bridge(x,z))return {y:deck(x),kind:1}
   const {u:across,s:along}=towerCoords(x,z)
   if(Math.abs(across)<8.7&&along>-163&&along<158)return {kind:1,y:13.64-.0137*Math.abs(along)-.0115*Math.max(0,along-46)}
-  if(z< -916&&z> -1189.3&&Math.abs(x-1552.3+.01427*(z+916))<2.1)
-   return {kind:3,y:13.62-.00015*(z+1053)**2}
-  if(z<=-864.6&&z>=-916&&x>1545&&x<1558)return {kind:3,y:7.96+(-864.6-z)*.0448}
+  const ramp=approach(x,z,across,along)
+  if(ramp!==undefined)return {kind:0,y:ramp}
+  if(z<=-840&&z>=-1250&&(z<=-916?Math.abs(x-1552.312+.0144*(z+916))<2.1:x>1545&&x<1558)){
+   const i=footbridge.findIndex(([s])=>s>=-z)
+   const [s,h]=footbridge[i],[p,q]=footbridge[Math.max(0,i-1)]
+   return {kind:3,y:q+(h-q)*(-z-p)/(s-p||1)}
+  }
   let best=Infinity,y=0,kind=9
   for(const r of data.roads){
    const [d,t]=distance(x,z,r)
    if(d<r[4]&&d/r[4]<best){
-    best=d/r[4];kind=r[5];y=r[6]+t*(r[7]-r[6])
+    const level=r[6]+t*(r[7]-r[6])
+    // A buried path often crosses a street. Only join from its own elevation.
+    if(r[5]<0&&Math.abs(level-previousY)>1.8)continue
+    best=d/r[4];kind=r[5];y=level
    }
   }
   if(kind!==9)return {y,kind}
