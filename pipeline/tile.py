@@ -78,7 +78,9 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,index):
         # Keep physical walls. Explicitly replace the parliamentary estate and the wheel.
         cx,cz=p.centroid.coords[0]
         if -294<cx<-155 and 17<cz<298 or -239<cx<-218 and -1<cz<18:continue
-        if 82<cx<132 and -366<cz<-222 and h>35:continue
+        if 74<cx<134 and -368<cz<-221:continue
+        if -293<cx<-208 and -90<cz<-29:continue
+        if i in (3579933,1433652200) or 108<cx<230 and -218<cz<-40:continue
         wall=[0x946449,0x885543,0xa6977b,0x956f53,0x566374,0x816655][i%6]
         if t.get('building:material')=='glass':wall=0x364450
         if h<low:h+=low
@@ -95,7 +97,9 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,index):
                 dx,dz=(u-a)/d,(v-b)/d
                 a,b=a+dz*.035,b-dx*.035
                 def pos(f,y):return a+dx*f,base+low+y,b+dz*f
-                for y in np.arange(1.4,min(h-low-1.6,32),3.35):
-                    near.quad(pos(.6,y),pos(.6,y+1.65),pos(d-.6,y+1.65),pos(d-.6,y),0x19202b if (i+int(y))%9 else 0xe59c49)
+                for y in np.arange(1.4,min(h-low-1.6,38),3.35):
+                    for front in np.arange(.55,d-1.32,2.63):
+                        end=min(front+1.55,d-.4)
+                        near.quad(pos(front,y),pos(front,y+1.83),pos(end,y+1.83),pos(end,y),0x111523 if (i+int(y*3+front*5))%11 else 0xe59c49)
     for mesh,name in zip(meshes,['near','mid','far']):mesh.write(folder/(name+'.glb'))
     (folder/'collision.bin').write_bytes(json.dumps(collision,separators=(',',':')).encode())

@@ -7,11 +7,11 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  sky.mapping=T.EquirectangularReflectionMapping
  scene.background=scene.environment=sky
  scene.environmentIntensity=.67
- scene.backgroundIntensity=.62
- scene.fog=new T.FogExp2(0xb88c91,.00092)
+ scene.backgroundIntensity=.48
+ scene.fog=new T.FogExp2(0xaa8998,.00104)
  const sun=new T.DirectionalLight(0xffb374,2.6)
  sun.position.set(-97,7.51,24)
- const hemi=new T.HemisphereLight(0xc3d6ff,0xd69d8e,.85)
+ const hemi=new T.HemisphereLight(0x9fc4ff,0xd69d8e,.66)
  scene.add(sun,hemi)
  r.toneMappingExposure=1.03
  const probe=new T.DirectionalLight(0xffc399,1)

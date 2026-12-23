@@ -50,7 +50,7 @@ def main():
     graph_data=graph(roads)
     print('graph',len(graph_data['nodes']),flush=True)
     dump(maps/'roads.json',graph_data)
-    river=sh.union_all([g for g,t,i in groups['water'] if t.get('water')=='river' and g.area>100000]).intersection(extent)
+    river=sh.union_all([g for g,t,i in groups['water'] if t.get('water')=='river' and g.area>100000]).intersection(area.buffer(2200))
     sh.prepare(river)
     parks=sh.union_all([g for g,t,i in groups['park']]).intersection(extent)
     sh.prepare(parks)
@@ -71,6 +71,8 @@ def main():
         y=ground.sample(x,z)
         height=building_height(t,() if metres(t.get('height')) or metres(t.get('building:levels')) else ground.difference(g))
         count+=1
+        if not area.intersects(g) and g.area>75 and height>7 and area.distance(g)<700:
+            skyline.append([*point((x,z)),round(y,1),round(height,1),round(math.sqrt(g.area),1)])
         if not extent.intersects(g):
             if height>27 and g.area>100:skyline.append([*point((x,z)),round(y,1),round(height,1),round(math.sqrt(g.area),1)])
             continue

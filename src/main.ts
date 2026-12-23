@@ -1,3 +1,5 @@
+import {traffic} from './world/traffic'
+import {surroundings} from './render/post'
 import {surfaces} from './render/wetRoad'
 import {bridgeArt} from './render/bridge'
 import {westminster} from './render/westminster'
@@ -31,10 +33,10 @@ async function start(){
  camera.lookAt(-228,35,5)
  world.update(camera.position,{x:0,z:0})
  const [city]=await Promise.all([westminster(scene),base(scene,world),bridgeArt(scene),world.settled()])
- const wet=await surfaces(scene)
+ const [wet,bus]=await Promise.all([surfaces(scene),traffic(scene),surroundings(scene,world)])
  const player=drive(scene,camera,world)
  let view:number[]|undefined
- Object.assign(game,{world,player,setCamera:async(name:keyof typeof cameras)=>{
+ Object.assign(game,{world,player,bus,setCamera:async(name:keyof typeof cameras)=>{
   view=cameras[name]
   if(view){
    world.update({x:view[0],z:view[2]},{x:0,z:0})
@@ -52,6 +54,7 @@ async function start(){
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
   }else player.update(dt)
+  bus.update(player.car.position,view?0:dt)
   wet(camera.position)
   city(camera.position)
   light(player.car.position)

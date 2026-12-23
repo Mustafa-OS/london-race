@@ -13,11 +13,11 @@ export async function surfaces(scene:T.Scene){
  const grain=texture(rough,uv).r
  const cross=positionWorld.z.add(11.8).sub(positionWorld.x.add(35).mul(.019)).abs()
  const pool=smoothstep(.38,.73,coarse.add(sin(cross.mul(3)).mul(.11)).add(smoothstep(6.8,9,cross).mul(.3)))
- const distortion=n.mul(vec2(.024,.228)).mul(pool.mul(-.88).add(1))
+ const distortion=n.mul(vec2(.036,.395)).mul(pool.mul(-.69).add(1))
  m.uvNode=screenUV.flipX().add(distortion)
  const view=cameraPosition.sub(positionWorld).normalize()
  const angle=view.y.abs().oneMinus().pow(3)
- const gloss=angle.mul(.41).add(.08).mul(pool.mul(.96).add(.4)).mul(grain.mul(-.7).add(1))
+ const gloss=angle.mul(.33).add(.08).mul(pool.mul(.96).add(.4)).mul(grain.mul(-.7).add(1))
  const asphalt=texture(colour,uv).rgb.mul(vec3(.34,.39,.5))
  const material=new T.MeshBasicNodeMaterial()
  material.colorNode=mix(asphalt,m.rgb,gloss)

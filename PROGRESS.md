@@ -74,3 +74,7 @@ Compared checks/out/west-00 (six baseline views) with bridge photos 05, 06, 07, 
 ## Westminster · bridge and wet surfaces (Tasks 10–11)
 
 Round 3 compared west-02 to bridge 02, 05 and 13. Added seven ribbed arches, stone piers, green pierced iron, bollards, cycle lanes and triple octagonal lanterns. west-03 showed the granite pier heads crossing the carriageway so moved those below deck. Round 4 compared the smooth river and dry road to the visual notes and wet streets 01/03/05. Blender resized licensed material maps. Added independent TSL reflections, ripples, angular wetness and pavement. Inspected west-04/bridge-west.png, bridge-low.png, lamp.png and river.png. npm run check passed, 52.46 MB transferred. At glancing angles road reflections still need breakup and the banks need work. Next, surroundings and traffic.
+
+## Westminster · surroundings and traffic (Task 12)
+
+Round 5 compared west-04 with the Parliament, bus and dusk pictures. Rebuilt County Hall and Portcullis House, added river walls, sparse lamps, a double-decker, separated the continuous window bands, extended the river and filled out the skyline. Reviewed all six west-05 views. Aerial still shows the skyline transition. Parking clearance test passed, as did npm run check. 57.76 MB development transfer. Replace clumped tree forms and improve contact shadows in next pass. Wheel will use one consistent rotating model shared with the landmark pass.
