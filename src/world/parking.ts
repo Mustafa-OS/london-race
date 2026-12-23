@@ -58,11 +58,11 @@ export function stock(w:TileWorld,at:T.Vector3,r:number){
    for(const [kind,x,y,z,angle] of items){
     if((x-at.x)**2+(z-at.z)**2>r*r)continue
     const id=kind+'@'+x+'/'+z
-    if(kind==='dock'||kind==='cycle'){
+    if(kind==='dock'||kind==='dock2'||kind==='extension'||kind==='cycle'){
      const n=kind==='dock'?6:2
      for(let k=0;k<n;k++){
       if(n===6&&(Math.floor(x+z)+k)%3===0)continue
-      const s=(k-(n-1)*.5)*.8+(n===2?.151:0),u=Math.sin(angle),v=Math.cos(angle)
+      const s=(k-(n-1)*.5)*.8+(kind==='cycle'?.151:0),u=Math.sin(angle),v=Math.cos(angle)
       const position=new T.Vector3(x+v*s+u*.93,y,z-u*s+v*.93)
       rows.push({id:id+'#'+k,mode:'bike',position,angle})
      }

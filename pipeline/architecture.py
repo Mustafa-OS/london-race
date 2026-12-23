@@ -299,7 +299,7 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
             dx,dz=(u-x)/length,(v-z)/length
             corners=((x,foot,z),(x,top,z),(u,top,v),(u,foot,v))
             near.quad(*corners,wall)
-            if length<1.9 or top-base-low<2.2 or p.area<11:
+            if length<1.9 or top-base-low<2.2 or (p.area<11 and length<3.2):
                 mid.quad(*corners,wall)
                 continue
             front=sh.Point((x+u)*.5+dz*.4,(z+v)*.5-dx*.4)
@@ -317,6 +317,9 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
                 q=path.interpolate(path.project(front))
                 onstreet=(q.x-front.x)*dz-(q.y-front.y)*dx>1.2 and q.distance(front)<26 and blocked<=base+1
                 if onstreet:name=row[3]
+            # Reserve pedestrian space next to narrow carriageways. Do not put
+            # an area fence or a doorstep across the last metre of footway.
+            room=round(front.distance(row[0])+.4-row[1]/2,2) if onstreet else 0
             plate=0
             if onstreet and name and not low and length>7:
                 for j,corner in enumerate([a,b]):
@@ -342,4 +345,4 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
             ya,yb=(base+low,base+low) if low else (ground.grid(x,z)+.21,ground.grid(u,v)+.21)
             if min(ya,yb)>top-1.9:continue
             near.faces.append([round(f,3) for f in (x,z,u,v,ya,yb,top,blocked)]+
-                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand,plate])
+                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand,plate,room])

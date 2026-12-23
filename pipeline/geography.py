@@ -64,6 +64,22 @@ def road(t,g):
             width=lanes*3.05+.45 if lanes>=2 else min(WIDTH[key],4.8)
         else:width=WIDTH[key]
     return g,min(24,max(1.0 if path else 2.4,width)),kind,t.get('name',''),one,t
+def fit_widths(roads,towers):
+    """A road without a recorded width still needs to fit between buildings.
+    Ignore a single corner or step that comes closer than the street front.
+    Retain mapped widths, number of lanes and arterial geometry.
+    """
+    outlines=sh.STRtree([g for g,i,y,low,h,t in towers if low<2.6 and g.area>6])
+    for g,w,k,name,one,t in roads:
+        if k==0 and t.get('highway') in ('service','unclassified','residential','living_street') and not (metres(t.get('width')) or metres(t.get('est_width'))) and g.length>6 and len(outlines.geometries):
+            posts=sh.line_interpolate_point(g,np.linspace(.04,.96,max(6,math.ceil(g.length/4))),normalized=True)
+            reach=sh.distance(posts,outlines.geometries[outlines.nearest(posts)])
+            close=np.partition(reach,len(reach)//4)[len(reach)//4]
+            lanes=metres(t.get('lanes')) or (metres(t.get('lanes:forward'))+metres(t.get('lanes:backward')))
+            minimum=2.86 if lanes==1 or one or w<4.6 else max(4.58,lanes*2.37)
+            w=min(w,max(minimum,round(2*(close-1.224),2)))
+        yield (g,w,k,name,one,t)
+
 def targets():
     return {k:point(to_local(*v)) for k,v in TARGETS.items()}
 

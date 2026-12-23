@@ -462,10 +462,11 @@ function bench(p:Parts){
  if(p.close)p.rod([-.712,.23,-.149],[.712,.23,-.149],.017,iron)
 }
 
-function dock(p:Parts){
- p.box(0,-.023,0,4.771,.134,.482,iron)
- for(let i=0;i<6;i++){
-  const x=.8*i-2
+function dock(p:Parts,count=6,terminal=true){
+ const reach=(count-1)*.4
+ p.box(0,-.032,0,count*.8-.029,.152,.482,iron)
+ for(let i=0;i<count;i++){
+  const x=.8*i-reach
   p.box(x,.396,0,.166,.713,.245,0x464f53,alloy)
   p.box(x,.765,0,.224,.202,.312,0x036c79)
   p.panel(x,.761,.158,.116,.109,matte,black)
@@ -478,9 +479,10 @@ function dock(p:Parts){
    p.box(x+.11*side,.079,0,.048,.073,.343,steel,alloy)
   }
  }
- p.box(-2.284,.79,-.123,.107,1.578,.103,iron)
- p.box(-2.194,1.453,-.109,.383,.521,.111,0x045661)
- p.panel(-2.194,1.453,-.05,.353,.492,hire)
+ if(!terminal)return
+ p.box(-reach-.284,.79,-.123,.107,1.578,.103,iron)
+ p.box(-reach-.194,1.453,-.109,.383,.521,.111,0x045661)
+ p.panel(-reach-.194,1.453,-.05,.353,.492,hire)
 }
 
 function cycle(p:Parts){
@@ -646,7 +648,7 @@ function scaffold(p:Parts){
 }
 
 const designs=new Map<string,(p:Parts)=>void>(Object.entries({
- postbox,phonebox,stop,shelter,signal,bollard,bin,bench,dock,cycle,railing,planter,cafe,works,scaffold
+ postbox,phonebox,stop,shelter,signal,bollard,bin,bench,dock,dock2:(p:Parts)=>dock(p,2),extension:(p:Parts)=>dock(p,2,false),cycle,railing,planter,cafe,works,scaffold
 }))
 
 // InstancedMesh capacity cannot grow in place. Retain its buffers across

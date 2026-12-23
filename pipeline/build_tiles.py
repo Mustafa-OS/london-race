@@ -5,7 +5,7 @@ from pathlib import Path
 from collections import defaultdict
 import shapely as sh
 from coords import bounds,FULL,PLAY
-from geography import Ground,graph,point,ring,lines,road,targets
+from geography import Ground,graph,point,ring,lines,road,targets,fit_widths
 from extract import features
 from heights import building_height,metres
 from mesh import Mesh,polys
@@ -15,7 +15,11 @@ from streetscape import Layout
 
 world=bounds(FULL)
 area=bounds(PLAY)
-extent=area.buffer(400)
+# Continue scenery one block past the launch boundary. The routing graph,
+# points of interest and solid limits stay clipped to the play area.
+scenery=area.buffer(165,quad_segs=4)
+extent=area.buffer(480)
+sh.prepare(scenery)
 sh.prepare(world)
 sh.prepare(area)
 sh.prepare(extent)
@@ -52,17 +56,17 @@ def main():
             groups[k].append((g,t,i))
     print(buildings,{k:len(v) for k,v in groups.items()},flush=True)
     roads=[]
+    routed=[]
     for g,t,i in groups['line']:
         if t.get('man_made')=='pier' and area.intersects(g) and t.get('name'):
             places['piers'].append([*point(g.centroid.coords[0]),t['name']])
         if t.get('highway'):
             for piece in lines(g.intersection(area)):
                 row=road(t,piece)
+                if row:routed.append(row)
+            for piece in lines(g.intersection(extent)):
+                row=road(t,piece)
                 if row:roads.append(row)
-    if not pilot:
-        graph_data=graph(roads)
-        print('graph',len(graph_data['nodes']),flush=True)
-        dump(maps/'roads.json',graph_data)
     river=sh.union_all([g for g,t,i in groups['water'] if t.get('water')=='river' and g.area>100000]).intersection(area.buffer(2200))
     sh.prepare(river)
     parks=sh.union_all([g for g,t,i in groups['park']]).intersection(extent)
@@ -76,6 +80,10 @@ def main():
     places['shops']=[]
     for field in ('trees','lamps'):
         places[field]=[row for row in places[field] if pilot and not sh.contains_xy(test,row[0],row[1])]
+    x0,z0,x1,z1=scenery.bounds
+    keys=[(i,j) for i in range(math.floor(x0/250),math.ceil(x1/250)) for j in range(math.floor(z0/250),math.ceil(z1/250))
+          if scenery.intersects(sh.box(i*250,j*250,i*250+250,j*250+250))]
+    districts=set(keys)
     towers=[]
     for geom,tags,oid in groups['outline']:
         if oid in {49285138,738323974}:
@@ -94,11 +102,10 @@ def main():
         y=ground.sample(x,z)
         height=building_height(t,() if metres(t.get('height')) or metres(t.get('building:levels')) else ground.difference(g))
         count+=1
-        if not area.intersects(g) and g.area>75 and height>7 and area.distance(g)<700:
-            skyline.append([*point((x,z)),round(y,1),round(height,1),round(math.sqrt(g.area),1)])
-        if not extent.intersects(g):
-            if height>27 and g.area>100:skyline.append([*point((x,z)),round(y,1),round(height,1),round(math.sqrt(g.area),1)])
-            continue
+        if (math.floor(x/250),math.floor(z/250)) not in districts:
+            if height>27 and g.area>100 or g.area>75 and height>7 and area.distance(g)<700:
+                skyline.append([*point((x,z)),round(y,1),round(height,1),round(math.sqrt(g.area),1)])
+        if not extent.intersects(g):continue
         if 'name' in t and (g.area>200 or 'Tower' in t['name']):named.setdefault(t['name'],[]).append([*point((x,z)),round(height,1),i])
         if not t.get('building:part'):
             candidates=pieces.query(g,predicate='intersects')
@@ -124,6 +131,11 @@ def main():
                 continue
         cut.append((p,i,y,low,h,t))
     towers=list(corner_lots(cut,roads))
+    roads=list(fit_widths(roads,towers))
+    if not pilot:
+        graph_data=graph(fit_widths(routed,towers))
+        print('graph',len(graph_data['nodes']),flush=True)
+        dump(maps/'roads.json',graph_data)
     names={}
     print('measured',count,'local pieces',len(towers),'skyline',len(skyline),flush=True)
     if not pilot:
@@ -133,17 +145,17 @@ def main():
         dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
     layout=Layout(roads,towers,groups['point'],groups['line'],test if pilot else area,river,parks)
     places['signals']=layout.signals
+    if not pilot:
+        places['docks']=layout.racks
+        print('unplaced hire sites',layout.missing,flush=True)
     print('fittings',layout.count,flush=True)
     stores=groups['store']+[(g,t,i) for k in ('point','outline') for g,t,i in groups[k] if t.get('shop') or t.get('amenity') in HOSPITALITY]
     layers=towers,roads,groups['water'],groups['point'],stores
     trees=[sh.STRtree([r[0] for r in items]) for items in layers]
     index=dict(tiles=[],buildings=buildings,measured=count,bridges=[],water=1.2,bounds=ring(area))
-    x0,z0,x1,z1=area.bounds
-    keys=[(i,j) for i in range(math.floor(x0/250),math.ceil(x1/250)) for j in range(math.floor(z0/250),math.ceil(z1/250))]
     for i,j in sorted(keys,key=lambda p:math.hypot(*p)):
         key=f'{i}_{j}'
         box=sh.box(i*250,j*250,i*250+250,j*250+250)
-        if not area.intersects(box):continue
         if pilot and not test.contains(box.centroid):continue
         nearby=[[items[k] for k in tree.query(box.buffer(30))] for items,tree in zip(layers,trees)]
         try:tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index,places,names,layout.items.get((i,j),()))

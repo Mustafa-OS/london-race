@@ -10,7 +10,7 @@ from paving import _frame
 KIND={'post_box':'postbox','telephone':'phonebox','waste_basket':'bin','bench':'bench','bicycle_rental':'dock',
       'bicycle_parking':'cycle','shelter':'shelter','recycling':'bin'}
 DIM={'postbox':(.55,.55),'phonebox':(.96,.96),'stop':(.6,.2),'shelter':(3.8,1.42),
-     'signal':(.5,.5),'bollard':(.22,.22),'bin':(.6,.6),'bench':(1.9,.7),'dock':(4.8,2.24),
+     'signal':(.5,.5),'bollard':(.22,.22),'bin':(.6,.6),'bench':(1.9,.7),'dock':(4.8,2.24),'dock2':(1.6,2.24),
      'railing':(2.5,.15),'planter':(1.55,.7),'cafe':(2.05,.83),'works':(2.1,.65),
      'scaffold':(4.95,1.5),'lamp':(.4,.4),'tree':(.93,.93),'cycle':(1.88,2.2),'shrub':(1.42,1.33)}
 CARS=('hatch','sport','electric','taxi')
@@ -46,7 +46,8 @@ class Layout:
         self.count=Counter()
         self.candidates=defaultdict(list)
         self.signals=[]
-        self.decisions=[]
+        self.racks=[]
+        self.missing=[]
         self.blockers=sh.STRtree([g for g,t,i in points if t.get('highway') in ('bus_stop','crossing','traffic_signals','stop','give_way')
             or t.get('railway')=='subway_entrance' or t.get('amenity') in ('bicycle_rental','taxi')])
         for p,t,i in points:
@@ -99,7 +100,7 @@ class Layout:
             line,width,*_=self.roads[j]
             if shape.distance(line)<width*.5+.069:return False
         self.taken[math.floor(x/9),math.floor(z/9)].append((k,x,z,shape))
-        if k in ('dock','cycle'):
+        if k in ('dock','dock2','cycle'):
             # The model origin is the front-wheel lock, not the centre of the bay.
             x-=.86*math.sin(angle)
             z-=.86*math.cos(angle)
@@ -131,6 +132,24 @@ class Layout:
                         break
             return
         dist=p.distance(g)
+        if k=='dock':
+            # Use the actual reservation if the way leaves space, then try
+            # both nearby verges. Narrow footways take a two-point terminal.
+            for model in ('dock','dock2'):
+                options=[(p.x,p.y,angle)]
+                for shift in (0,1.3,-1.3,3,-3,5,-5,7,-7,9,-9):
+                    for extra in (1.42,2.68,4.01):
+                        options.append((*f.at(shift,-side*(width/2+extra)),angle))
+                        if model=='dock2':
+                            options.append((*f.at(shift,-side*(width/2+extra-.47)),angle+math.pi/2))
+                options.sort(key=lambda q:(q[0]-p.x)**2+(q[1]-p.y)**2)
+                for x,z,a in options:
+                    if math.hypot(x-p.x,z-p.y)>12:break
+                    if self.place(model,x,z,a):
+                        self.racks.append([round(x,2),round(z,2),t.get('name','')])
+                        return
+            self.missing.append([round(p.x,2),round(p.y,2)])
+            return
         if k in ('tree','bench','bollard','lamp','postbox','phonebox','bin','planter','works'):
             if self.place(k,p.x,p.y,angle):return
             if dist>width/2+2.21:return
@@ -147,7 +166,7 @@ class Layout:
         if k=='shelter' and self.same('shelter',p.x,p.y,7):return
         if k=='cycle' and self.same('cycle',p.x,p.y,15):return
         if k=='cafe' and (self.same('cafe',p.x,p.y,24) or dist>13):return
-        if k in ('cycle','dock','shelter') and dist>width/2+3.2 and self.place(k,p.x,p.y,angle):return
+        if k in ('cycle','shelter') and dist>width/2+3.2 and self.place(k,p.x,p.y,angle):return
         extra=DIM[k][1]*.5+.41
         for shift in (0,-1.3,1.3,-3.,3.,-5.,5.):
             if k in ('tree','bollard') and abs(shift)>1.6:break
@@ -235,11 +254,25 @@ def drape(rows,mesh,ground,places):
             places['trees'].append([x,z,round(y,3)])
         elif k=='lamp':
             places['lamps'].append([x,z,'',round(y,3)])
+        elif k in ('dock','dock2'):
+            # Keep the wheel locks plumb. On sloped paving follow the grade
+            # with independent short plinths instead of losing the entire dock.
+            dx,dz=math.cos(angle),-math.sin(angle)
+            levels=[at(x+dx*s,z+dz*s) for s in (-2,0,2)]
+            if k=='dock' and max(levels)-min(levels)<.078:
+                row[2]=round(y,3)
+                props.append(row)
+            else:
+                for s in ((-1.6,0,1.6) if k=='dock' else (0,)):
+                    px,pz=round(x+s*dx,2),round(z+s*dz,2)
+                    # Keep props with the tile that owns their origin.
+                    if address(px,pz)!=address(x,z):continue
+                    props.append(['dock2' if s==0 else 'extension',px,round(at(px,pz),3),pz,angle,0])
         else:
-            if k in ('bench','phonebox','shelter','railing','scaffold','dock','cycle','cafe','planter','works') or k in CARS:
+            if k in ('bench','phonebox','shelter','railing','scaffold','cycle','cafe','planter','works') or k in CARS:
                 w,d=DIM[k]
                 if k=='railing':w=span
-                if k in ('dock','cycle'):d=.38
+                if k=='cycle':d=.38
                 samples=[at(a,b) for a,b in list(bounds(x,z,angle,w*.873,d*.82).exterior.coords)[:-1]]
                 if max(samples)-min(samples)>(.28 if k in CARS else .167):continue
                 if k not in CARS:y=min(y,min(samples)+.04)

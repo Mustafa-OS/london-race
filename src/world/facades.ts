@@ -24,7 +24,7 @@ export function elevations(facades:Front[]){
   target.lo=Math.min(target.lo,y-h*.5)
   target.hi=Math.max(target.hi,y+h*.5)
  }
- for(const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0,plate=0] of facades){
+ for(const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0,plate=0,room=3] of facades){
   const length=Math.hypot(u-x,v-z)
   const dx=(u-x)/length,dz=(v-z)/length
   const wall=finish&0xffffff,layer=finish>>>24===254?0:finish>>>24
@@ -46,7 +46,7 @@ export function elevations(facades:Front[]){
   const pitch=length/n,shop=trade&&visibleBase
   const head=base+Math.max(2.42,Math.min(h-.15,h/Math.max(floors,1)*(avenue?1.385:shop?1.18:1.06)))
   const step=(top-head)/Math.max(1,floors-1)
-  const lobby=front&&!shop&&visibleBase&&length>3
+  const lobby=front&&room>.86&&!shop&&visibleBase&&length>3
   const door=seed%3===1?0:seed%3===0?n-1:Math.floor(n/2)
   function pane(s:number,y:number,w:number,height:number,f:number,color:number,slot:number){
    if(height<.035||w<.025)return
@@ -120,7 +120,7 @@ export function elevations(facades:Front[]){
     }
    }
   }
-  if(visibleBase&&classic&&front&&!shop&&length>3){
+  if(visibleBase&&classic&&front&&!shop&&length>3&&room>2.04){
    // A low wrought-iron area fence, with a gap at the steps.
    for(let j=0;j<n;j++)if(j!==door){
     const c=(j+.5)*pitch,y=wallHeight(c)
