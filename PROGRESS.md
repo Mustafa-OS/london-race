@@ -98,3 +98,7 @@ The introductory lighting and landmark standard is set. Continue with the M map.
 ## Job 5 · map
 
 npm run check passed, inspected checks/out/1797998380493/map.png. Added a key for the marker colours and clipped exterior parks after inspection. All 17 places passed projection, route and open dry arrival tests. Map has 30 station nodes. Launch bounds exclude Canary Wharf, so four in-area initial discoveries plus proximity discoveries. Road routing loads on opening M. Deferred far detail until play and unused Westminster levels until needed, reducing pre-play transfer to 51.86 MB. Only the two requested lines will be playable. Next, E transport.
+
+## Job 6 · transport
+
+npm run check passed, 52 MB, plus node checks/play.mjs through E in Chrome. Screenshots in checks/out/play/. Bike crosses Millennium Bridge, car stopped, boat tested on ten spans. First boat capture was occluded by a pier. Moved moorings to a clear patch and aligned the camera upriver, then recaptured and inspected it. Four unbranded club models use different dimensions, acceleration, turn response and braking. Instant transfers at 17 landmark bays, 149 bike points and deduplicated pier areas. Pier transfers cover up to 78 m to connect roads and jetties without walking. Parked vehicles are illustrative at each bay. Next, the two lines.
