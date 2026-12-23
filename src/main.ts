@@ -94,6 +94,10 @@ async function start(){
   const layers=m.reflector.getVirtualCamera(camera).layers
   layers.set(0);layers.enable(2)
  }
+ // The city root is fixed. Publish one snapshot of moving transforms per
+ // simulation frame so both mirrors, shadows and the main camera use it.
+ scene.matrixAutoUpdate=false
+ scene.matrixWorldAutoUpdate=false
  const present=finish(r,scene,camera)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
@@ -167,6 +171,7 @@ async function start(){
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)
   light(camera.position)
+  scene.updateMatrixWorld()
   present()
  })
  game.ready=true

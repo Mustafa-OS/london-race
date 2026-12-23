@@ -239,7 +239,10 @@ export function stationEntrances(scene:T.Scene,w:TileWorld){
   for(const e of entrances){
    const [x,z]=e.pt
    let root=objects.get(e)
-   if((x-p.x)**2+(z-p.z)**2>183**2||!w.readyAt({x,z})){
+   // Stream the arcade on Play, while the player can still see the entire
+   // bridge. Waiting until the last block compiled its glass mid-drive.
+   const reach=e.type==='arcade'?385:205
+   if((x-p.x)**2+(z-p.z)**2>reach**2||!w.readyAt({x,z})){
     if(root)root.visible=false
     continue
    }

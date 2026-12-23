@@ -80,6 +80,7 @@ async function check(browser,backend){
     await page.screenshot({path:dir+'/benchmark.png'})
    })()])
   Object.assign(report,summarise(frames))
+  await writeFile(dir+'/frames.json',JSON.stringify(frames))
   report.memory=await page.evaluate(()=>performance.measureUserAgentSpecificMemory?Promise.race([performance.measureUserAgentSpecificMemory().then(x=>x.bytes),new Promise(r=>setTimeout(()=>r(performance.memory.usedJSHeapSize),3000))]):performance.memory.usedJSHeapSize)
   assert.ok(report.memory<budgets.memory)
  }

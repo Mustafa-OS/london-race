@@ -39,3 +39,20 @@ test('worker packets preserve indices, bounds and attributes when transferred',(
  expect(copy.index.every(i=>i<copy.bounds.count)).toBe(true)
  expect(()=>unpack(new ArrayBuffer(32),'near')).toThrow()
 })
+
+test('camera rays reject empty blocks without skipping corners or concave buildings',()=>{
+ const world=new TileWorld(json('/tiles/index.json'),json('/map/places.json'))
+ const walls:[number,number][][]=[[[12,16],[20,16],[20,40],[34,40],[34,51],[12,51]],
+  [[70,20],[79,35],[56,35]]]
+ world.loaded.set('0_0',{walls,roads:[],heights:[]})
+ expect(world.solid(14,29,.55)).toBe(true)
+ expect(world.solid(29,29,.55)).toBe(false)
+ expect(world.solid(29,39.47,.55)).toBe(true)
+ expect(world.solid(29,39.47,.12)).toBe(false)
+ expect(world.solid(34.38,51.38,.55)).toBe(true)
+ expect(world.solid(34.4,51.4,.55)).toBe(false)
+ expect(world.solid(70,19.6,.55)).toBe(true)
+ expect(world.solid(70,30,.12)).toBe(true)
+ world.loaded.set('0_0',{walls:[],roads:[],heights:[]})
+ expect(world.solid(70,30,.12)).toBe(false)
+})

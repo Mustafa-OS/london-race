@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {approach} from './ramps'
 import {underfoot,type Pavement} from './pavement'
-import {atRoads} from './proximity'
+import {atRoads,wallBounds} from './proximity'
 import {readTile,tileBytes,decode,type Packet} from './readTile'
 import {key} from './origin'
 export type Point=[number,number]
@@ -17,6 +17,37 @@ export function inside(x:number,z:number,p:Point[]){
   if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)hit=!hit
  }
  return hit
+}
+// A horizontal ray can intersect only a small fraction of London's long
+// shoreline. Retain the original segment order and floating-point arithmetic
+// (including the half-open endpoint rule) for exact agreement at a quay.
+export function shoreline(river:Point[][]){
+ const masks=river.map(poly=>{
+  const bins=new Map<number,number[]>()
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+   const [x,z]=poly[i],[u,v]=poly[j]
+   for(let k=Math.floor(Math.min(z,v)/16);k<=Math.floor(Math.max(z,v)/16);k++){
+    let row=bins.get(k)
+    if(!row)bins.set(k,row=[])
+    row.push(x,z,u,v)
+   }
+  }
+  return bins
+ })
+ return (x:number,z:number)=>{
+  const k=Math.floor(z/16)
+  for(const mask of masks){
+   const row=mask.get(k)
+   if(!row)continue
+   let hit=false
+   for(let i=0;i<row.length;i+=4){
+    const b=row[i+1],v=row[i+3]
+    if((b>z)!==(v>z)&&x<(row[i+2]-row[i])*(z-b)/(v-b)+row[i])hit=!hit
+   }
+   if(hit)return true
+  }
+  return false
+ }
 }
 export function towerCoords(x:number,z:number){
  return {u:.93156*(x-3173.07)+.36356*(z+615.04),s:-.36356*(x-3173.07)+.93156*(z+615.04)}
@@ -297,16 +328,22 @@ export class TileWorld{
   return {y:y+(surface-y)*weight,kind}
  }
  heightAt(x:number,z:number){return this.surface(x,z).y}
- wet(x:number,z:number){return this.places.river.some(p=>inside(x,z,p))}
+ private isWater?:ReturnType<typeof shoreline>
+ wet(x:number,z:number){return (this.isWater??=shoreline(this.places.river))(x,z)}
  solid(x:number,z:number,r=.75){
   const d=this.loaded.get(key(x,z))
   if(!d||!inside(x,z,this.places.bounds))return true
   const {u,s}=towerCoords(x,z)
   if(s>-158&&s<151&&Math.abs(u)>5.2&&Math.abs(u)<11&&r>=.75)return true
-  return d.walls.some(poly=>inside(x,z,poly)||poly.some(([a,b],i)=>{
-   const [u,v]=poly[(i+1)%poly.length]
-   return x>Math.min(a,u)-r&&x<Math.max(a,u)+r&&z>Math.min(b,v)-r&&z<Math.max(b,v)+r&&distance(x,z,[a,b,u,v])[0]<r
-  }))
+  for(const {l,n,h,s,p} of wallBounds(d.walls)){
+   if(x<l-r||x>h+r||z<n-r||z>s+r)continue
+   if(inside(x,z,p))return true
+   for(let i=0;i<p.length;i++){
+    const [a,b]=p[i],[u,v]=p[(i+1)%p.length]
+    if(x>Math.min(a,u)-r&&x<Math.max(a,u)+r&&z>Math.min(b,v)-r&&z<Math.max(b,v)+r&&distance(x,z,[a,b,u,v])[0]<r)return true
+   }
+  }
+  return false
  }
  safeSpotNear(x:number,z:number){
   // Project onto nearby road centre lines first. Some landmarks are large open

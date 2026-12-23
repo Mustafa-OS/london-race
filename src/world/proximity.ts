@@ -19,3 +19,22 @@ export function atRoads(x:number,z:number,roads:Roads){
  }
  return index[slot(x-ox)+slot(z-oz)*slots]
 }
+
+type Ring=[number,number][]
+const bounds=new WeakMap<Ring[],{l:number,n:number,h:number,s:number,p:Ring}[]>()
+// Many queries share a tile and come from the same camera ray. Reject
+// distant walls before doing an exact point-in-polygon and edge distance.
+export function wallBounds(walls:Ring[]){
+ let list=bounds.get(walls)
+ if(!list){
+  list=walls.map(p=>{
+   let l=Infinity,n=Infinity,h=-Infinity,s=-Infinity
+   for(const [x,z] of p){
+    l=Math.min(x,l);n=Math.min(z,n);h=Math.max(x,h);s=Math.max(z,s)
+   }
+   return {l,n,h,s,p}
+  })
+  bounds.set(walls,list)
+ }
+ return list
+}
