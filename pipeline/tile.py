@@ -7,6 +7,24 @@ from geography import ring,point,lines
 import shapely as sh
 import numpy as np
 
+# The archways span public paths. Keep the stone piers solid at foot level
+# instead of using the overhead footprint at street level.
+GATES={
+    49846234:[
+        [[-2063.55,-152.35],[-2063.55,-156.25],[-2061.24,-156.25],[-2061.24,-159.5],[-2048.5,-159.5],[-2048.5,-156.25],[-2046.35,-156.25],[-2046.35,-152.35]],
+        [[-2063.55,-145.05],[-2063.55,-140.83],[-2061.24,-140.83],[-2061.24,-137.55],[-2049.13,-137.55],[-2049.13,-140.1],[-2046.35,-140.1],[-2046.35,-145.05]]],
+    371097838:[
+        [[-2185.56,-216.44],[-2181.43,-217.95],[-2180.13,-214.38],[-2184.26,-212.88]],
+        [[-2176.55,-219.74],[-2164.33,-224.19],[-2163.03,-220.62],[-2175.24,-216.17]],
+        [[-2157.95,-226.53],[-2145.83,-230.95],[-2144.53,-227.38],[-2156.64,-222.96]],
+        [[-2141.13,-232.66],[-2135.96,-234.55],[-2134.66,-230.98],[-2139.83,-229.09]]]}
+# Retain these OSM footprints as collision only. The landmark models own
+# the corresponding facades, domes and sculptures.
+BESPOKE={108972690,2299947266,306684986,306685006,728756106,2255254634,
+          2290349012,2290348996,2290348998,2290348948,2290348960,61468844,
+          307323618,738490816,298346918,307323566,579321048,307323582,580812000,
+          749890468,1109406404,1109406406,1109406408,1109406410}
+
 masks=[]
 def tower_bridge(x,z,half):
     u=.93156*(x-3173.07)+.36356*(z+615.04)
@@ -78,7 +96,11 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
         if river.contains(p.centroid) and not tower_bridge(p.centroid.x,p.centroid.y,19):continue
         cx,cz=p.centroid.coords[0]
         if tower_bridge(cx,cz,19):continue
+        if i in GATES:
+            collision['walls'].extend(GATES[i])
+            continue
         if low<2.6:collision['walls'].append(ring(p))
+        if i in BESPOKE or -312<cx<-292 and 57<cz<158:continue
         if not box.covers(p.centroid):continue
         # Retain physical walls for bespoke architecture. Mask areas agreed against OSM.
         if -500<cx<-340 and 120<cz<175 or -432<cx<-398 and 174<=cz<192:continue

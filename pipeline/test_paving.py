@@ -138,3 +138,27 @@ def test_dressed_spans_exclude_osm_deck_and_tower_side_walks():
         pave(near,mid,sh.box(x,z,x+250,z+250),[road],[],lambda x,z: 3.,
              ground,sh.Polygon(),sh.Polygon())
         assert not near.i and not mid.i
+
+
+def test_path_bridges_preserve_shared_nodes_and_keep_roof_returns_off_the_deck():
+    from paving import walking_profiles
+    class Scan:
+        def deck(self,x,z):
+            return 16.7 if x==12 else 4.2+.01*x
+    roads=[street([(0,1),(6,1),(12,1)],2,3),
+           street([(12,1),(15,1),(20,1),(26,1)],2,3)]
+    a=walking_profiles(roads,Scan())
+    b=walking_profiles(roads[::-1],Scan())
+    for key,(dist,y,samples) in a.items():
+        assert list(y)==list(b[key][1])
+        for i in range(1,len(y)):
+            assert abs(y[i]-y[i-1]) < .17*(dist[i]-dist[i-1])
+    assert a[roads[0][0].wkb][1][-1]==a[roads[1][0].wkb][1][0]
+    blue=bridge_height([street([(-978.75,-172.73),(-963.07,-129.97)],2,3)],Scan())
+    assert 2.18<blue(-978.75,-172.73)<2.28
+    assert 3.5<blue(-970.91,-151.35)<3.58
+    assert 2.7<blue(-963.07,-129.97)<2.84
+    porch=bridge_height([street([(-321,84.74),(-310,138.13)],2,3)],Scan())
+    assert math.isclose(porch(-310,138.13),3.52)
+    assert math.isclose(porch(-321,84.74),5.)
+

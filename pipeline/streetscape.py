@@ -69,6 +69,8 @@ class Layout:
                   'bollard','bin','planter','cycle','works','cafe']:
             for p,t,i in self.candidates[k]:self.from_source(k,p,t,i)
         for g,t,i in lines:
+            # Palace ornamental railings and pool walls are in the royal kit.
+            if i==153405712 or 374945229<=i<=374945232:continue
             if t.get('barrier') not in ('fence','railing','guard_rail') or not area.intersects(g):continue
             for line in sh.get_parts(g):
                 if line.length<1.7:continue

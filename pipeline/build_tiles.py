@@ -10,6 +10,7 @@ from extract import features
 from heights import building_height,metres
 from mesh import Mesh,polys
 from tile import tile, masks
+from paving import walking_profiles
 from architecture import carve,corner_lots
 from streetscape import Layout
 from horizon import skyline as horizon
@@ -135,6 +136,7 @@ def main():
         cut.append((p,i,y,low,h,t))
     towers=list(corner_lots(cut,roads))
     roads=list(fit_widths(roads,towers))
+    ground.walks=walking_profiles(roads,ground)
     if not pilot:
         graph_data=graph(fit_widths(routed,towers))
         print('graph',len(graph_data['nodes']),flush=True)

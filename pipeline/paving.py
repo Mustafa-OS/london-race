@@ -525,6 +525,46 @@ def _profile(g, ground):
     return distance, corrected, samples
 
 
+def walking_profiles(roads,ground):
+    """Fit footway spans as a network, once, before any tile clipping.
+
+    On a short footbridge a single rooftop or railing return can affect the
+    entire way, especially its end shared with another way. Relax only steep
+    pairs, using common vertex indices across ways. Long, gently graded runs
+    retain their observed heights. Carriageway samples stay independent.
+    """
+    ids={}
+    heights=[]
+    links=[]
+    paths={}
+    for g in sorted((r[0] for r in roads if r[2]==3 and r[0].length>0),key=lambda p:p.wkb):
+        distances,y,samples=_profile(g,ground)
+        chain=[]
+        for p,h in zip(samples,y):
+            key=tuple(np.round(p,3))
+            if key not in ids:
+                ids[key]=len(heights)
+                heights.append([])
+            j=ids[key]
+            heights[j].append(h)
+            chain.append(j)
+        paths[g.wkb]=(distances,chain,samples)
+        links.extend((a,b,d*.16) for a,b,d in zip(chain,chain[1:],np.diff(distances)) if a!=b)
+    level=[float(np.median(row)) for row in heights]
+    for _ in range(48):
+        peak=0.
+        for a,b,limit in links:
+            delta=level[b]-level[a]
+            excess=abs(delta)-limit
+            if excess<=.0001:continue
+            correction=math.copysign(excess*.5,delta)
+            level[a]+=correction
+            level[b]-=correction
+            peak=max(peak,excess)
+        if peak<.001:break
+    return {k:(d,np.array([level[j] for j in chain]),samples) for k,(d,chain,samples) in paths.items()}
+
+
 def bridge_height(roads, ground):
     """Shared collision and rendering profile. Sample complete OSM ways.
 
@@ -536,7 +576,16 @@ def bridge_height(roads, ground):
     if not spans:
         return ground.deck
     lines = [g for _,g in spans]
-    profiles = [_profile(g, ground) for g in lines]
+    fitted=getattr(ground,'walks',None)
+    if fitted is None:fitted=walking_profiles(roads,ground)
+    # Copy before the local alignment with the carriageway below. A shared
+    # profile must never acquire changes from the previously baked tile.
+    profiles=[]
+    for kind,g in spans:
+        if kind==3 and g.wkb in fitted:
+            d,y,samples=fitted[g.wkb]
+            profiles.append((d,y.copy(),samples))
+        else:profiles.append(_profile(g,ground))
     tree = sh.STRtree(lines)
     carriageways = [g for k,g in spans if k == 1]
     if carriageways:
@@ -559,6 +608,15 @@ def bridge_height(roads, ground):
                     values[i] = np.interp(s, *profiles[j][:2])
 
     def deck(x,z):
+        # At Westminster Hall the visitor ramp emerges under a roof.
+        # Continue the north landing grade down to St Stephen's Porch.
+        if -324<x<-307 and 82<z<141:
+            return 5.-1.48*min(1.,max(0.,(z-84.74)/53.39))
+        # The DSM over Blue Bridge picks up both the rails and tree crowns.
+        # Fit a shallow camber between the measured park path elevations.
+        if -984<x<-958 and -177<z<-126:
+            u=(x+970.91)*.3446+(z+151.35)*.9387
+            return 3.54+.0117*u-.002*u*u
         p = sh.Point(x,z)
         j = min(tree.query_nearest(p))
         return float(np.interp(lines[j].project(p), *profiles[j][:2]))

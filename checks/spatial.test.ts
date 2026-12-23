@@ -2,6 +2,7 @@ import {test,expect} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {unpack} from '../src/world/readTile'
 import {atRoads} from '../src/world/proximity'
+import {clearance} from '../src/world/clearance'
 import {TileWorld} from '../src/world/tiles'
 const json=(path:string)=>JSON.parse(readFileSync('public'+path,'utf8'))
 test('collision index retains every road whose kerb can reach the sample, in original order',()=>{
@@ -55,4 +56,19 @@ test('camera rays reject empty blocks without skipping corners or concave buildi
  expect(world.solid(70,30,.12)).toBe(true)
  world.loaded.set('0_0',{walls:[],roads:[],heights:[]})
  expect(world.solid(70,30,.12)).toBe(false)
+})
+
+test('Hyde Park Corner arches admit walkers between stone piers',async()=>{
+ const world=new TileWorld(json('/tiles/index.json'),json('/map/places.json'),async path=>json(path))
+ world.update({x:-2110,z:-180},{x:0,z:0})
+ await world.settled()
+ const {blocked}=clearance(world,()=>[])
+ for(const [x,z] of [[-2055,-155],[-2055,-142],[-2183,-215],[-2172,-220],[-2150,-227],[-2138,-232]]){
+  expect(world.solid(x,z,.25),[x,z].join()).toBe(true)
+  expect(blocked(x,world.heightAt(x,z),z,.27,1.76)).toBe(true)
+ }
+ for(const [x,z] of [[-2055,-148.6],[-2178.4,-217.1],[-2160.3,-223.6],[-2142.7,-230.2]]){
+  expect(world.solid(x,z,.25),[x,z].join()).toBe(false)
+  expect(blocked(x,world.heightAt(x,z),z,.27,1.76),[x,z].join()).toBe(false)
+ }
 })
