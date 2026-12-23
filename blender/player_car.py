@@ -311,10 +311,14 @@ class Coach:
             h=s.height+.061;z=s.roof_a+.239
             g.block((0,h,z),(.598,.218,.24),'Trim',charcoal,.068)
             g.block((0,h,z-.118),(.516,.147,.027),'Amber','fff6c4',.012)
-            g.block((0,h,z+.12),(.512,.081,.023),'Amber','fff6c4',.01)
+            g.block((0,h,z+.12),(.492,.142,.024),'Amber','f8ba49',.01)
             for i,letter in enumerate(['111010010010010','010101111101101','101101010101101','111010010010111']):
                 for j,filled in enumerate(letter):
-                    if filled=='1':g.block(((1.5-i)*.103+(1-j%3)*.023,h+(2-j//3)*.022,z-.134),(.024,.023,.009),'Trim','131312',0)
+                    if filled!='1':continue
+                    dx=(1.5-i)*.106+(1-j%3)*.023
+                    dy=h+(2-j//3)*.022
+                    for face in (-1,1):
+                        g.block((-dx*face,dy,z+face*.136),(.024,.023,.009),'Trim','131312',0)
         else:
             x,y,z=self.roof(0,.78)
             g.block((x,y+.027,z),(.067,.087,.16),'Trim',rubber,.023,-.29)
@@ -390,6 +394,11 @@ class Coach:
                     for mat,r,d,col in [('Chrome',.068,.032,silver),('Trim',.059,.045,'781320'),('Tail' if i!=1 else 'Amber',.043,.051,'ff3933')]:
                         x,y,z=self.face(1,.877*side,y,d)
                         g.grid(lathe(x,y,z,[(-.011,r),(.002,r),(.007,.89*r),(.012,.001)],axis='z',sides=20),mat,col)
+                    if not self.low:
+                        # Recessed central reflector surrounded by the red lens.
+                        g.grid(lathe(x,y,z,[(.007,.029),(.013,.027),(.014,.001)],'z',20),'Trim','59121b')
+                        for a in seq(6,0,tau*5/6):
+                            g.block((x+.02*cos(a),y+.02*sin(a),z+.015),(.006,.006,.003),'Chrome','f5ba9a',0)
             elif self.fast:
                 for i in [-1,1]:line(1,side*(lo+.044),side*(hi-.047),mid+.022*i,.041,.009,'Tail','f42424',.037*side)
                 panel(1,.956*side,.988*side,mid-.05,mid+.047,'Tail',red,.027)
@@ -431,7 +440,8 @@ class Coach:
                 line(-1,.478*side,.951*side,front_y+.031,.035,.013,'Beam','fff6ed',tip*side)
                 for i in range(2 if self.suv else 3):
                     x,y,z=self.face(-1,(.606+i*.107)*side,front_y-.013+(i-.93)*.01,.042)
-                    g.grid(lathe(x,y,z,[(.016,.038),(-.004,.034),(-.009,.022),(-.012,.001)],'z',13),'Beam','fff8fa')
+                    g.grid(lathe(x,y,z,[(.016,.042),(-.007,.041),(-.012,.038),(-.012,.026)],'z',15),'Trim','191b21')
+                    g.grid(lathe(x,y,z,[(-.01,.029),(-.014,.025),(-.016,.001)],'z',15),'Beam','fff8fa')
                 line(-1,.946*side,.981*side,front_y+.013,.03,.011,'Amber','ef913f')
                 if self.suv:
                     panel(-1,.667*side,.911*side,.282,.572,'Trim',rubber,.023)

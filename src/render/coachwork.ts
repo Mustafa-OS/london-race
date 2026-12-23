@@ -102,7 +102,12 @@ export async function coachwork(name:Model){
     if(m.name==='Glass'){o.castShadow=false;o.renderOrder=2}
    }
    if(m.name==='Tail'){o.material=m.clone();lamp.push(o.material)}
-   if(m.name==='Beam')m.emissiveIntensity=2.59
+   if(m.name==='Beam'){
+    m.emissiveIntensity=1.097
+    m.color.setHex(0x9ba6ad)
+    m.roughness=.23
+   }
+   if(m.name==='Amber')m.emissiveIntensity=.687
    if(m.name==='Chrome'||m.name==='Rim')m.envMapIntensity=1.256
   })
  }

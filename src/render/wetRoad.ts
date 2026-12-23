@@ -98,7 +98,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  road.colorNode=slabs.select(slab.mul(table.select(1.52,1)).mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78))
  road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(slabs.select(.29,.19)))
  const streetSpec=output.rgb.mul(slabs.select(1.07,id.equal(31).select(1.34,.78))).div(output.rgb.mul(id.equal(31).select(.56,1.9)).add(1))
- const reflected=m.rgb.mul(gloss.mul(fade))
+ const reflected=m.rgb.mul(gloss.mul(fade)).mul(id.equal(30).select(.593,1))
  const contactShadow=ao.shade.mul(fade).mul(.915).oneMinus()
  const soil=ao.bed.mul(fade).mul(slabs.select(.897,0))
  const grate=sin(p.x.mul(54)).mul(sin(p.z.mul(54))).mul(.42).add(.571)
@@ -162,7 +162,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const haze=mix(.59,packed.b,ready)
  const metal=is(9).or(is(10))
  const boost=is(11).or(is(12)).select(.55,1)
- const roughness=paving.select(haze.mul(.51).add(.11),haze.mul(.86).add(.06))
+ const roughness=is(16).select(haze.mul(.17).add(.78),paving.select(haze.mul(.51).add(.11),haze.mul(.86).add(.06)))
  tile.maskNode=id.greaterThanEqual(13).and(id.lessThanEqual(16)).and(p.y.greaterThan(cameraPosition.y)).and(normal.y.lessThan(0)).not()
  tile.aoNode=film.select(.74,ground.select(.5,.61))
  const hazeStain=texture(rough,wallUV.mul(vec2(.113,.021))).r

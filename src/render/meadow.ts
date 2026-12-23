@@ -16,18 +16,22 @@ export function parkGround(base:Colour,detail:Colour,tone:Colour,ready:Scalar,
  const distance=cameraPosition.sub(positionWorld).length()
  const near=smoothstep(38,53,distance).oneMinus()
  const moisture=exposure.mul(.73).add(damp.mul(.27))
- const patches=smoothstep(.29,.645,moisture)
- const turf=mix(vec3(.524,.738,.798),vec3(1.54,1.32,.956),patches)
+ const patches=smoothstep(.346,.547,moisture)
+ const turf=mix(vec3(.569,.671,.683),vec3(1.73,1.248,.841),patches)
  // Adjacent passes of the mower catch light differently. Fade the bands
  // through dry grass and in the shadow cast by the outer branches.
  const stripe=sin(x.mul(1.24).add(z.mul(.74)).add(sin(z.mul(.065)).mul(.65)))
- const cut=stripe.mul(.103).mul(patches).add(.997)
+ const cut=stripe.mul(.154).mul(patches).add(.997)
+ // Leave long, warm seams of uncut grass in the shade of grouped trees.
+ // Variation follows the stationary world-space damp map, including at LOD changes.
+ const edge=smoothstep(.064,.38,canopy).mul(damp.mul(1.36).add(.203))
+ const straw=smoothstep(.467,.732,moisture.add(edge.mul(.167)))
  const shade=canopy.mul(smoothstep(100,162,distance).oneMinus())
  const grass=mix(detail,vec3(1),.352).mul(tone).mul(turf).mul(cut)
  const fleck=detail.r.sub(1).clamp(-1,1)
  const mulch=smoothstep(.054,.265,bed.mul(near).mul(fleck.mul(.49).add(damp).add(.52)))
  const earth=vec3(.135,.082,.044).mul(fleck.mul(.49).add(1))
- const surface=mix(grass,earth,mulch)
+ const surface=mix(mix(grass,vec3(.194,.152,.048).mul(detail),straw.mul(.391)),earth,mulch)
  return mix(base,surface,ready).mul(shade.mul(.93).oneMinus())
 }
 
@@ -169,8 +173,8 @@ export function meadow(scene:T.Scene,s:Ground,rootShade:(x:number,z:number)=>num
      const seed=Math.sin(x*18.514+z*39.82)*47
      const shade=rootShade(x,z)
      const scatter=Math.sin(seed*7.13)
-     const vigor=(.981+.252*Math.cos(x*.853+z*.52)+.21*scatter)*(1-.93*shade)
-     const flowers=shade<.14&&scatter+.44*Math.cos(x*.5-z*.37)>1.11
+     const vigor=(1.113+.33*Math.cos(x*.853+z*.52)+.263*scatter)*(1-.946*shade)
+     const flowers=shade<.21&&scatter+.57*Math.cos(x*.5-z*.37)>.986
      const litter=shade>.03||Math.cos(seed*3.164)>.981
      features.setXY(count,flowers?vigor:0,litter?1:0)
      roots.setXYZW(count,x,place.y,z,vigor)

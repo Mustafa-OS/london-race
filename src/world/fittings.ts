@@ -306,6 +306,28 @@ function phonebox(p:Parts){
  p.box(0,.008,0,.927,.188,.927,iron)
  p.box(0,.178,0,.902,.17,.902,red)
  p.box(0,1.151,-.417,.819,1.78,.043,dark)
+ // The rear is a solid casting with recessed service doors, hinge straps
+ // and ventilation slots. Never place a fourth pane through the telephone.
+ for(const x of [-.321,.321])p.box(x,1.151,-.448,.041,1.712,.031,red)
+ for(const y of [.338,.881,1.964])p.box(0,y,-.448,.654,.044,.031,red)
+ for(const [y,h] of [[.61,.438],[1.427,.96]]){
+  p.box(0,y,-.447,.545,h,.028,red)
+  if(p.close){
+   for(const s of [-1,1]){
+    p.box(.239*s,y,-.462,.018,h-.066,.009,dark)
+    p.box(0,y+s*(h*.5-.039),-.462,.484,.018,.009,dark)
+    p.box(.272,y+s*(h*.5-.081),-.47,.078,.026,.021,dark)
+   }
+  }
+ }
+ if(p.close){
+  for(let i=0;i<5;i++){
+   p.box(0,.511+i*.052,-.462,.339,.019,.012,0x59161a)
+   p.box(0,.521+i*.052,-.471,.356,.011,.023,red)
+  }
+  p.box(0,1.278,-.464,.285,.129,.021,dark)
+  p.box(0,1.278,-.478,.22,.089,.009,brass,alloy)
+ }
  for(const x of [-.412,.412])for(const z of [-.412,.412]){
   p.box(x,1.15,z,.09,1.782,.09,red)
   if(p.close)p.box(x,2.033,z,.106,.074,.106,dark)
