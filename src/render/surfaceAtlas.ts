@@ -24,7 +24,10 @@ function layers(colour:boolean){
  return map
 }
 
-export function streetMaps(){
+let shared:ReturnType<typeof streetMaps>|undefined
+export function cityMaps(){return shared??=streetMaps()}
+
+function streetMaps(){
  const albedo=layers(true),detail=layers(false)
  const info=finishes.map(([,metres,mean])=>new T.Vector4(1/metres,1/mean,0,0))
  const lookup=uniformArray<'vec4'>(info,'vec4')

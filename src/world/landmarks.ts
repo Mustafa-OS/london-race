@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {roadFinish} from '../render/wetRoad'
+import {patina} from '../render/patina'
 import {loader} from '../render/westminster'
 import type {TileWorld} from './tiles'
 export const landmarks:Record<string,[string,number,number]>={
@@ -24,7 +26,13 @@ export async function icons(scene:T.Scene,world:TileWorld){
    const d=Math.hypot(x-p.x,z-p.z)
    const wanted=initial?d<520:d<(id==='shard'?3300:1750)
    if(wanted&&!loaded.has(id))loaded.set(id,model(id).then(m=>{
+    if(!['hyde','james'].includes(id))patina(m)
     m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
+    if(id==='towerbridge'&&world.road)m.traverse(o=>{
+     if(!(o instanceof T.Mesh))return
+     if(o.material.name==='45414a')roadFinish(o,world.road!,0x0b1c1c21)
+     if(o.material.name==='a59584')roadFinish(o,world.road!,0x0d46413c)
+    })
     scene.add(m);displayed.set(id,m);return m
    }))
    const mesh=displayed.get(id)

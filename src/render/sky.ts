@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
+import {vec3,positionWorld,cameraPosition,smoothstep,mix,fog} from 'three/tsl'
 import {request} from '../world/tiles'
 // West-southwest sun, bearing 256°, elevation 4.3°, mirrored by blender/bake.py.
 export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
@@ -8,10 +9,16 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  scene.background=scene.environment=sky
  scene.environmentIntensity=.84
  scene.backgroundIntensity=.48
- scene.fog=new T.FogExp2(0xbe9295,.00108)
+ // Cool haze across the river with a warmer scattering lobe toward the sun.
+ const ray=positionWorld.sub(cameraPosition)
+ const low=smoothstep(14,118,positionWorld.y).oneMinus()
+ const lit=ray.normalize().dot(vec3(-.968,.075,.24)).max(0).pow(4)
+ const tint=mix(vec3(.234,.245,.327),vec3(.695,.37,.229),lit)
+ const density=ray.length().mul(low.mul(.00026).add(.00093))
+ scene.fogNode=fog(tint,density.pow(2).negate().exp().oneMinus())
  const sun=new T.DirectionalLight(0xffbd8a,2.26)
  sun.position.set(-97,7.51,24)
- const hemi=new T.HemisphereLight(0xc5dcff,0xe0b4a5,1.08)
+ const hemi=new T.HemisphereLight(0xbad5ff,0xc9a897,.94)
  scene.add(sun,hemi,sun.target)
  r.shadowMap.enabled=true
  sun.castShadow=true

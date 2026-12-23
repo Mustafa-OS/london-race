@@ -133,7 +133,7 @@ export class TileWorld{
      .catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{this.pending.delete(id)}))
    }else if(d>1000)this.loaded.delete(id)
    if(!this.visual)continue
-   const level=d<500?'near':d<1500?'mid':d<5000&&this.expanded?'far':''
+   const level=d<500?'near':d<1500?'mid':d<2580&&this.expanded?'far':''
    this.desired.set(id,level)
    if(!level)this.release(id)
    else if(this.drawn.get(id)?.level!==level&&!this.inflight.has(id))this.queue.push(id)
@@ -173,6 +173,7 @@ export class TileWorld{
     }
     const mesh=new T.Mesh(geo,this.road&&geo.groups.length?[this.material,this.road]:this.material)
     const [i,j]=id.split('_').map(Number)
+    if(level==='far')mesh.layers.set(1)
     mesh.castShadow=mesh.receiveShadow=level==='near'
     mesh.position.set(250*i,0,250*j)
     mesh.updateMatrix()

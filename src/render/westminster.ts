@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {patina} from './patina'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 export const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
@@ -61,6 +62,7 @@ export async function westminster(scene:T.Scene){
   loading.add(i)
   try{
    const m=(await loader.loadAsync('/art/westminster-'+i+'.glb')).scene
+   patina(m,'minster')
    m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
    m.visible=false;scene.add(m);levels[i]=m
   }finally{loading.delete(i)}

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {deck,type TileWorld} from '../world/tiles'
+import {patina} from './patina'
 import {loader} from './westminster'
 export function radial(){
  const c=document.createElement('canvas');c.width=c.height=128
@@ -10,7 +11,7 @@ export function radial(){
 }
 export async function surroundings(scene:T.Scene,w:TileWorld){
  const {scene:banks}=await loader.loadAsync('/art/banks.glb')
- scene.add(banks)
+ scene.add(patina(banks,'pier'))
  const glow=new T.SpriteMaterial({map:radial(),color:0xffb459,transparent:true,depthWrite:false,opacity:.62,blending:T.AdditiveBlending})
  for(const s of [-1,1])for(let i=0;i<14;i++){
   const x=-35+(i-6.5)*125/7

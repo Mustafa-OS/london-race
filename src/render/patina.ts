@@ -1,0 +1,58 @@
+import * as T from 'three/webgpu'
+import {attribute,positionWorld as p,normalWorldGeometry as normal,cameraViewMatrix,texture,smoothstep,mix,float,vec2,vec3} from 'three/tsl'
+import {cityMaps} from './surfaceAtlas'
+import {depthField} from './puddles'
+
+const treatments=new Map<string,T.MeshStandardNodeMaterial>()
+const stains=depthField()
+function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
+ const key=[theme,source.roughness,source.metalness,source.side,flat].join('/')
+ const previous=treatments.get(key)
+ if(previous)return previous
+ const maps=cityMaps()
+ const paint=attribute('color','vec3')
+ const metal=paint.g.greaterThan(paint.r.mul(1.3)).and(paint.g.greaterThan(.038))
+ const dark=paint.b.greaterThan(paint.r.mul(1.2)).and(paint.b.lessThan(.25))
+ const gold=paint.g.greaterThan(.26).and(paint.b.lessThan(.1)).and(paint.r.greaterThan(.64))
+ const trim=gold.or(metal)
+ const facing=normal.y.abs().greaterThan(.645)
+ const side=normal.x.abs().greaterThan(.707)
+ const uv=facing.select(vec2(p.x,p.z.negate()),vec2(side.select(p.z,p.x),p.y))
+ const id=trim.select(10,dark.select(9,theme==='pier'?5:3)).toInt()
+ const info=maps.lookup.element(id)
+ const texcoord=uv.mul(info.x)
+ const pattern=texture(maps.albedo,texcoord).depth(id).rgb.mul(info.y)
+ const grain=texture(maps.detail,texcoord).depth(id).rgb
+ const damp=texture(stains,uv.mul(vec2(.132,.054))).r
+ const flake=texture(stains,uv.mul(vec2(1.15,.94))).r
+ const chips=smoothstep(.68,.845,flake.mul(.78).add(damp.mul(.32)))
+ const worn=trim.select(mix(paint,vec3(.127,.061,.026),chips.mul(.71)),paint)
+ const stone=mix(vec3(1),pattern,info.z.mul(.81))
+ const soot=mix(.7,1.03,damp)
+ const tide=theme==='pier'?smoothstep(1.1,3.8,p.y.add(damp.mul(.49))).mul(.68).add(.32):float(1)
+ const shade=theme==='minster'?mix(worn,worn.mul(vec3(.85,.98,1.33)),.8):worn
+ const wetLead=dark.select(mix(shade,vec3(.063,.07,.075),.36),shade)
+ const bump=grain.rg.mul(2).sub(1).mul(info.z)
+ const du=facing.select(vec3(1,0,0),side.select(vec3(0,0,1),vec3(1,0,0)))
+ const dv=facing.select(vec3(0,0,-1),vec3(0,1,0))
+ const mat=new T.MeshStandardNodeMaterial({side:source.side,flatShading:flat})
+ mat.name=key
+ mat.colorNode=wetLead.mul(stone).mul(soot).mul(tide)
+ mat.normalNode=normal.add(du.mul(bump.x).add(dv.mul(bump.y)).mul(.74)).transformDirection(cameraViewMatrix)
+ mat.roughnessNode=mix(source.roughness,grain.b,info.z.mul(.45)).mul(trim.select(.8,1))
+ mat.metalnessNode=gold.select(.62,metal.select(.28,source.metalness))
+ mat.aoNode=mix(.72,1,damp)
+ treatments.set(key,mat)
+ return mat
+}
+
+// Keep authored glass, signage, light sources and custom shaders intact.
+export function patina(root:T.Object3D,theme='stone'){
+ root.traverse(obj=>{
+  if(!(obj instanceof T.Mesh)||!obj.geometry.hasAttribute('color'))return
+  const m=obj.material
+  if(!m.isMeshStandardMaterial||m.emissive.getHex()||m.map||m.transparent)return
+  obj.material=treatment(m,theme,!obj.geometry.hasAttribute('normal'))
+ })
+ return root
+}

@@ -7,6 +7,7 @@ export async function base(scene:T.Scene,world:TileWorld){
  skyline.forEach(([x,y,z,h,w]:number[],i:number)=>{
   distant.setMatrixAt(i,new T.Matrix4().makeScale(w,h,w).setPosition(x,z+h/2,y))
  })
+ distant.layers.set(1)
  scene.add(distant)
  for(const poly of world.places.river){
   const shape=new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)))

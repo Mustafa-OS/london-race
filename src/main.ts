@@ -1,3 +1,4 @@
+import {mirrors} from './render/materials'
 import {finish} from './render/finish'
 import {events} from './game/events'
 import {icons} from './world/landmarks'
@@ -67,6 +68,10 @@ async function start(){
  }
  applyQuality(prefs.quality)
  let uiTime=0
+ // Layer 1 is distant skyline detail. Keep it in the main view without
+ // submitting thousands of fogged silhouettes into each shallow puddle.
+ camera.layers.enable(1)
+ for(const m of mirrors)m.reflector.getVirtualCamera(camera).layers.set(0)
  const present=finish(r,scene,camera)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined

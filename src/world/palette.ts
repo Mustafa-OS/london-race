@@ -24,7 +24,7 @@ export function palette(colors:Uint8Array,index:Uint32Array,near:boolean){
  let dry=index.length
  for(let i=0;i<dry;){
   const id=colors[4*index[i]+3]
-  if(id!==11&&id!==12&&id!==28&&id!==29){i+=3;continue}
+  if(id!==11&&id!==12&&id!==13&&id!==14&&id!==28&&id!==29){i+=3;continue}
   dry-=3
   for(let k=0;k<3;k++){
    const v=index[i+k];index[i+k]=index[dry+k];index[dry+k]=v

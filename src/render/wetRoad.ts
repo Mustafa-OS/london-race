@@ -6,13 +6,21 @@ import {deck,bridge,type TileWorld} from '../world/tiles'
 import {mirror,tex} from './materials'
 import {ramps} from '../world/ramps'
 import {water} from './water'
-import {streetMaps} from './surfaceAtlas'
+import {cityMaps} from './surfaceAtlas'
 import {streetLight} from './spill'
+
+export function roadFinish(mesh:T.Mesh,mat:T.Material,col:number){
+ const g=mesh.geometry,n=g.attributes.position.count
+ const colors=new Uint8Array(4*n)
+ for(let i=0;i<4*n;i+=4)colors.set([col>>16&255,col>>8&255,col&255,col>>>24],i)
+ g.setAttribute('color',new T.BufferAttribute(colors,4,true))
+ mesh.material=mat
+}
 
 export async function surfaces(scene:T.Scene,world:TileWorld){
  const [grit,colour,rough]=await Promise.all([tex('asphalt_02-nor_gl'),tex('asphalt_02-diff',true),tex('asphalt_02-rough')])
- const lakeLevel=water(scene,grit)
- const maps=streetMaps(),spill=streetLight(world)
+ const lakeLevel=water(scene,grit,world)
+ const maps=cityMaps(),spill=streetLight(world)
  const rgb=attribute('color','vec4')
  const id=rgb.a.mul(255).round()
  const layer=id.equal(28).select(11,min(id,17)).toInt()
@@ -43,25 +51,28 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const m=mirror(scene,10.46)
  // Water accumulates in traffic grooves and low portions of the asphalt. Small
  // aggregates disturb broad reflections much more strongly on the drier bits.
+ const slabs=id.equal(13).or(id.equal(14))
  const onDeck=id.equal(28)
  const cross=p.z.add(11.8).sub(p.x.add(35).mul(.019)).abs()
  const tracks=onDeck.select(sin(cross.mul(3)).mul(.116).add(smoothstep(6.8,9,cross).mul(.23)),float(0))
  const pool=smoothstep(.5,.73,waterfilm.add(wear.mul(.49)).add(tracks).sub(.38))
  const smooth=mix(.46,.11,pool)
- const normalMap=mix(coarse.mul(1.5),pn,ready).add(coarse.mul(1.17))
+ const normalMap=mix(coarse.mul(1.5),pn,ready).add(coarse.mul(slabs.select(.56,1.17)))
  const broken=normalMap.mul(vec2(.061,.47)).mul(pool.mul(-.88).add(1))
  m.uvNode=screenUV.flipX().add(broken).clamp(.002,.998)
  const grazing=view.y.abs().oneMinus().pow(3)
  const noise=texture(rough,p.xz.mul(.61)).r
  const wet=smoothstep(.65,.86,noise).mul(-.46).add(1.12)
- const gloss=grazing.mul(.287).add(.081).mul(pool.mul(.85).add(.174)).mul(wet)
+ const joints=smoothstep(.08,.19,sample.r).mul(ready).add(ready.oneMinus())
+ const gloss=grazing.mul(.287).add(.081).mul(pool.mul(.85).add(.205)).mul(wet).mul(slabs.select(joints.mul(.74),1))
  const gritColour=texture(colour,p.xz.mul(.186)).rgb
  const asphalt=mix(gritColour.mul(.56),sample.mul(gritColour.mul(7).add(.28)),ready)
  const fade=smoothstep(45,225,cameraPosition.sub(p).length()).oneMinus()
  road.normalNode=normal.add(vec3(normalMap.x,0,normalMap.y.negate()).mul(smooth).mul(.69)).transformDirection(cameraViewMatrix)
- road.colorNode=asphalt.mul(mix(.89,.38,pool)).mul(wear.mul(.43).add(.78))
- road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(.19))
- const streetSpec=output.rgb.mul(.64).div(output.rgb.mul(1.9).add(1))
+ const slab=mix(rgb.rgb,sample.mul(info.y).mul(rgb.rgb),ready)
+ road.colorNode=slabs.select(slab.mul(mix(.94,.56,pool)),asphalt.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78))
+ road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(slabs.select(.29,.19)))
+ const streetSpec=output.rgb.mul(slabs.select(1.07,.78)).div(output.rgb.mul(1.9).add(1))
  const reflected=m.rgb.mul(gloss.mul(fade))
  road.outputNode=vec4(streetSpec.add(reflected).add(lamp.mul(.18).mul(asphalt.mul(5).add(.75))),1)
 
@@ -104,20 +115,13 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
   const mesh=t as T.Mesh
   mesh.material=mesh.geometry.groups.length?[tile,road]:tile
  }
- function assign(mesh:T.Mesh,mat:T.Material,col:number){
-  const g=mesh.geometry,n=g.attributes.position.count
-  const colors=new Uint8Array(4*n)
-  for(let i=0;i<4*n;i+=4)colors.set([col>>16&255,col>>8&255,col&255,col>>>24],i)
-  g.setAttribute('color',new T.BufferAttribute(colors,4,true))
-  mesh.material=mat
- }
- assign(scene.getObjectByName('Deck') as T.Mesh,road,0x1c1c1c21)
+ roadFinish(scene.getObjectByName('Deck') as T.Mesh,road,0x1c1c1c21)
  for(const side of [-1,1]){
   const g=new T.PlaneGeometry(250,2.97,128).rotateX(-Math.PI/2)
   const a=g.attributes.position
   for(let i=0;i<a.count;i++)a.setY(i,deck(a.getX(i)-35)+.24)
   const slabs=new T.Mesh(g,tile)
-  assign(slabs,tile,0x0d46413c)
+  roadFinish(slabs,road,0x0d46413c)
   slabs.receiveShadow=true
   slabs.position.set(-35-side*.21,0,-11.8+side*11.04);slabs.rotation.y=-.019
   scene.add(slabs)
