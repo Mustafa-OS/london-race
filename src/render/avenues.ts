@@ -185,11 +185,13 @@ export function avenues(scene:T.Scene,w:TileWorld){
  let time=0
  return {
   glassSample:fixtures.glassSample,
+  reset(){time=0},
   async ready(){await Promise.all([grove.start(),fixtures.ready()])},
   update(p:T.Vector3,dt:number){
    embankment(p)
    grove.update(p)
    if(w.expanded){fixtures.update(p,time+=dt);turf(p,dt)}
+   return time
   }
  }
 }

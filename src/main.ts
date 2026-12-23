@@ -10,7 +10,8 @@ import {names} from './move/options'
 import {mapUI} from './ui/worldMap'
 import {settings,state,hud,show} from './ui/settings'
 import {prefs,applyQuality} from './render/quality'
-import {mixSound} from './ui/audio'
+import {mixSound,mixStreet} from './ui/audio'
+import {neighbourhood} from './world/life'
 import {traffic} from './world/traffic'
 import {surroundings} from './render/post'
 import {surfaces} from './render/wetRoad'
@@ -52,7 +53,7 @@ async function start(){
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
  const driver={testInputs,pace:1,stats:()=>({gpu:r.info.memory.total,geometries:r.info.memory.geometries,triangles:r.info.render.triangles})}
  if(scripted)Object.assign(game,driver)
- const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready()])
+ const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready(),life.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
  const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
@@ -60,13 +61,18 @@ async function start(){
  const bays=parking(scene,world,player)
  const transport=switching(scene,player,map,bays)
  const rail=tube(scene,player,transport)
- const race=events(scene,player,map,rail,bus)
+ const life=neighbourhood(scene,player,bus,bays,camera)
+ const race=events(scene,player,map,rail,{
+  ready:()=>life.ready().catch(e=>console.warn('Traffic omitted',e)),
+  reset(path){life.reset(path);lamps.reset()},
+  open:life.open
+ })
  async function prepareVehicles(){
   if(game.backend!=='webgpu')return
-  const [pier]=await Promise.all([transport.jet.sample(),lamps.ready()])
+  const [pier]=await Promise.all([transport.jet.sample(),lamps.ready(),life.ready()])
   try{
-   const plants=scene.children.filter(o=>o.name==='shrub')
-   await warm(r,scene,[player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root])
+   const plants=scene.children.filter(o=>o.name==='shrub'||o.name==='Wet grass')
+   await warm(r,scene,[player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
   }finally{pier.geometry.dispose()}
  }
  const photos=location.search.includes('shots=1')
@@ -84,12 +90,16 @@ async function start(){
  // Layer 1 is distant skyline detail. Keep it in the main view without
  // submitting thousands of fogged silhouettes into each shallow puddle.
  camera.layers.enable(1)
- for(const m of mirrors)m.reflector.getVirtualCamera(camera).layers.set(0)
+ for(const m of mirrors){
+  const layers=m.reflector.getVirtualCamera(camera).layers
+  layers.set(0);layers.enable(2)
+ }
  const present=finish(r,scene,camera)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
  if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,reviewReady:streamed,async pose(p:number[],interior?:()=>void){
   show('photo')
+  if(!view||Math.hypot(view[0]-p[0],view[2]-p[2])>55)life.reset()
   interiorShot=interior;view=p
   if(!interior){
    world.expand()
@@ -97,7 +107,7 @@ async function start(){
    await Promise.all([world.settled(),monuments.stream(new T.Vector3().fromArray(p))])
   }
  }})
- Object.assign(game,{world,player,map,transport,rail,bus,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
+ Object.assign(game,{world,player,map,transport,rail,bus,life,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
   if(String(name)==='menu')show('title')
   else if(photos)show('photo')
   view=cameras[name]
@@ -111,6 +121,7 @@ async function start(){
   if(state.started||photos)world.expand()
   if(state.started&&!startedAssets){
    startedAssets=true
+   void life.ready().catch(e=>console.warn('Street life unavailable',e))
    void prepareVehicles().catch(e=>console.warn('Deferred pipeline preparation',e))
    void player.ready().catch(e=>console.warn('Rider unavailable',e))
   }
@@ -132,7 +143,7 @@ async function start(){
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
   }else if(active)player.update(countdown?0:dt*driver.pace)
-  bus.update(player.car.position,active&&!countdown?dt:0)
+  if(bus.bus.visible)bus.update(player.car.position,0)
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
    const car=player.car
@@ -146,9 +157,12 @@ async function start(){
     hud(car.speed,player.walking?'On foot':names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
    }
    mixSound(player.walking&&player.foot.grounded?player.foot.pace:car.speed,player.walking?'foot':player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
+   if(active&&prefs.sound)mixStreet(car,life.cars,!player.walking&&car.kind==='car',camera)
   }
   if(world.expanded&&!active)bays.update(camera.position)
-  lamps.update(camera.position,active&&!countdown?dt:0)
+  const step=active&&!countdown?Math.min(.12,dt):0
+  const time=lamps.update(camera.position,step)
+  if(state.started)life.update(step,time,view?camera.position:undefined)
   wet.update(camera.position)
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)

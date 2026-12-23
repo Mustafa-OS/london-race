@@ -1,3 +1,4 @@
+import {attribute,cameraProjectionMatrix,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
 import {avenues} from './avenues'
 import * as T from 'three/webgpu'
 import {deck,type TileWorld} from '../world/tiles'
@@ -13,13 +14,24 @@ export function radial(){
 export async function surroundings(scene:T.Scene,w:TileWorld){
  const {scene:banks}=await loader.loadAsync('/art/banks.glb')
  scene.add(patina(banks,'pier'))
- const glow=new T.SpriteMaterial({map:radial(),color:0xffb459,transparent:true,depthWrite:false,opacity:.62,blending:T.AdditiveBlending})
+ // Transform the lamp centres in each view, including planar mirrors,
+ // then expand the halo in camera space. One draw for all 28 lamps.
+ const glow=new T.MeshBasicNodeMaterial({map:radial(),color:0xffb459,transparent:true,depthWrite:false,opacity:.62,blending:T.AdditiveBlending})
+ const halos=new T.InstancedBufferGeometry()
+ halos.copy(new T.PlaneGeometry(5,4) as unknown as T.InstancedBufferGeometry)
+ const bulbs:number[]=[]
+ const eye=cameraViewMatrix.mul(vec4(attribute('bulb','vec3'),1))
+ glow.vertexNode=cameraProjectionMatrix.mul(eye.add(vec4(positionGeometry,0)))
  for(const s of [-1,1])for(let i=0;i<14;i++){
   const x=-35+(i-6.5)*125/7
-  const sp=new T.Sprite(glow)
-  sp.position.set(x,deck(x)+5.12,-11.8+.019*(x+35)+s*11.88)
-  sp.scale.set(5,4,1);scene.add(sp)
+  bulbs.push(x,deck(x)+5.12,-11.8+.019*(x+35)+s*11.88)
  }
+ halos.setAttribute('bulb',new T.InstancedBufferAttribute(new Float32Array(bulbs),3))
+ halos.instanceCount=bulbs.length/3
+ halos.boundingSphere=new T.Sphere(new T.Vector3(-35,14,-11.8),133)
+ const haze=new T.Mesh(halos,glow)
+ haze.name='Bridge lamp halos'
+ scene.add(haze)
  const floor=new T.Mesh(new T.PlaneGeometry(15000,15000),new T.MeshLambertMaterial({color:0x524f46}))
  floor.rotation.x=-Math.PI/2;floor.position.y=-1.1;scene.add(floor)
  return avenues(scene,w)

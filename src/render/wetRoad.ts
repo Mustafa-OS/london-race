@@ -12,6 +12,16 @@ import {streetLight} from './spill'
 
 export function roadFinish(mesh:T.Mesh,mat:T.Material,col:number){
  const g=mesh.geometry,n=g.attributes.position.count
+ // A few hundred quantised bridge vertices do not justify an extra
+ // pipeline for the city-wide reflective material. Match a road tile's
+ // layout at load time. The flat-shaded material uses geometric normals.
+ if(g.attributes.position.normalized){
+  const a=g.attributes.position,pos=new T.BufferAttribute(new Float32Array(3*n),3)
+  for(let i=0;i<n;i++)pos.setXYZ(i,a.getX(i),a.getY(i),a.getZ(i))
+  g.setAttribute('position',pos)
+  g.deleteAttribute('normal')
+  g.setAttribute('uv',new T.BufferAttribute(new Uint8Array(2*n),2,true))
+ }
  const colors=new Uint8Array(4*n)
  for(let i=0;i<4*n;i+=4)colors.set([col>>16&255,col>>8&255,col&255,col>>>24],i)
  g.setAttribute('color',new T.BufferAttribute(colors,4,true))

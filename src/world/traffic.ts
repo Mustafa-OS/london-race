@@ -32,7 +32,7 @@ export async function traffic(scene:T.Scene){
  bus.rotation.order='YXZ'
  bus.rotation.y=-Math.PI/2-.019
  let x=-44
- return {reset(){x=-44},update(p:T.Vector3,dt:number){
+ return {bus,reset(){x=-44},update(p:T.Vector3,dt:number){
   const z=-15.5+.019*(x+35)
   if(x>142)x=-190
   const near=p.x>x&&Math.abs(p.z-z)<2.9

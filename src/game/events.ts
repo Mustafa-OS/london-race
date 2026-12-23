@@ -16,7 +16,7 @@ function button(label:string,action:()=>void){
  b.textContent=label;b.onclick=action
  return b
 }
-export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,rail:ReturnType<typeof tube>,bus:{reset:()=>void}){
+export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,rail:ReturnType<typeof tube>,traffic:{reset:(path:Point[])=>void,ready:()=>Promise<void>,open:()=>void}){
  const c=player.car,w=c.world
  const here=():Point=>[c.position.x,c.position.z]
  const list=$('courseList')
@@ -45,7 +45,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
   $('count').textContent=''
  }
  function end(){
-  contest=undefined;unlock();show('drive')
+  traffic.open();contest=undefined;unlock();show('drive')
  }
  const key=(r:Course)=>'lr.race.1.'+r.from
  async function start(r:Course,retry=false){
@@ -56,13 +56,14 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
   const [x,z]=r.start
   try{
    w.update({x,z},{x:0,z:0})
-   ;[roads]=await Promise.all([map.getRoads(),w.settled()])
+   ;[roads]=await Promise.all([map.getRoads(),w.settled(),traffic.ready()])
+   roads=roads.surface()
    path=roads.route(r.start,r.end)
    const ahead=path.find(p=>distance(p,r.start)>7)??r.end
    c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0);c.vista=0
    c.angle=direction(r.start,ahead)
    player.use(mode);player.update(0)
-   bus.reset();rail.reset();elapsed=-3;track=[];at=next=0
+   traffic.reset([r.start,...path,r.end]);rail.reset();elapsed=-3;track=[];at=next=0
    const stored=JSON.parse(localStorage.getItem(key(r))??'{}')
    best=stored.time??Infinity;record=stored.track??[]
    map.pin(r.end)

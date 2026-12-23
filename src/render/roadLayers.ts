@@ -20,11 +20,12 @@ export const size={
 // coordinates and change continuously, so a cached bounding sphere is invalid.
 export class RoadLayers{
  private meshes:T.InstancedMesh[]=[]
- constructor(private parent:T.Group){}
+ constructor(private parent:T.Group,private reflection=false){}
  add(name:string,g:T.BufferGeometry,m:T.Material,n=1,far=false){
   const batch=new T.InstancedMesh(g,m,n*limit)
-  batch.name=name
-  if(far)batch.layers.set(1)
+  batch.name=this.reflection?'Reflected '+name:name
+  if(this.reflection)batch.layers.set(2)
+  else if(far||name==='Traffic contact'||name==='Traffic spill')batch.layers.set(1)
   batch.frustumCulled=false
   batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
   const finish=g.getAttribute('roadFinish') as T.InstancedBufferAttribute|undefined

@@ -10,7 +10,7 @@ import type {TrafficBody} from '../src/world/lanes'
 
 const road=new T.Scene(),origin=new T.Vector3()
 const camera=new T.PerspectiveCamera(62,16/9,.1,500)
-let bus:T.Group
+let bus:T.Group,driver:Player
 const byName=(name:string)=>road.getObjectByName(name)!
 const batch=(name:string)=>byName(name) as T.InstancedMesh
 let pool:ReturnType<typeof motorPool>
@@ -39,7 +39,8 @@ beforeAll(async()=>{
  bus.visible=false;bus.position.set(123,61,-8)
  road.add(bus)
  camera.lookAt(1,0,0)
- pool=motorPool(road,{rigs} as unknown as Player,bus,camera)
+ driver={rigs} as unknown as Player
+ pool=motorPool(road,driver,bus,camera)
  expect(GLTFLoader.prototype.loadAsync).toHaveBeenCalledTimes(4)
  pool.update([actor('hatch',8,5)],origin,0)
  expect(byName('Road users')).toBeUndefined()
@@ -179,4 +180,36 @@ test('distant road users keep the driver behind the right side of the windscreen
   expect(driver).toBeGreaterThan(3)
   expect(cabin.size).toBeGreaterThanOrEqual(mode==='van'?3:4)
  }
+})
+
+test('a renderer with planar mirrors draws the full model and the reflection on separate layers',async()=>{
+ const scene=new T.Scene(),view=new T.PerspectiveCamera(63,16/9,.1,500)
+ view.layers.enable(1)
+ const mirror=new T.Layers()
+ mirror.enable(2)
+ const traffic=motorPool(scene,driver,bus,view,true)
+ await traffic.ready()
+ const row=actor('van',67,3)
+ traffic.update([row],origin,.01)
+ const reflection=scene.getObjectByName('Reflected Distant van') as T.InstancedMesh
+ expect(reflection.count).toBe(1)
+ expect(reflection.layers.test(mirror)).toBe(true)
+ expect(reflection.layers.test(view.layers)).toBe(false)
+ const wheels=scene.getObjectByName('Reflected Distant wheels') as T.InstancedMesh
+ expect(wheels.count).toBe(4)
+ const van=scene.getObjectByName('Traffic van')!
+ const ray=new T.Raycaster(new T.Vector3(row.x+.468,1.555,-4),new T.Vector3(0,0,1))
+ ray.layers.mask=view.layers.mask
+ scene.updateMatrixWorld(true)
+ const hits=ray.intersectObject(van)
+ expect((hits[0].object as T.Mesh<T.BufferGeometry,T.Material>).material.name).toBe('Glass')
+ expect(hits.some(h=>h.object.name==='Person')).toBe(true)
+ van.traverse(o=>{
+  if(o instanceof T.Mesh){
+   expect(o.layers.test(mirror)).toBe(false)
+   expect(o.layers.test(view.layers)).toBe(true)
+  }
+ })
+ traffic.update([],origin,.01)
+ expect(reflection.visible).toBe(false)
 })

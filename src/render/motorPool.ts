@@ -261,10 +261,16 @@ function pause(){
  })
 }
 
-export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Camera){
+export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Camera,useReflections=false){
  const group=new T.Group()
  group.name='Road users'
  const layers=new RoadLayers(group)
+ // The puddle pass only needs an exterior, glass, tyres and lights.
+ // Share one draw per model there instead of resubmitting every cabin,
+ // wheel, registration, hand, crank and steering wheel twice more.
+ const reflection=new RoadLayers(group,true)
+ const reflected=new Map<Mode,ReturnType<typeof distantBody>>()
+ let reflectedWheels:ReturnType<typeof rollingWheels>,reflectedCycles:ReturnType<typeof distantCycles>
  const detail=new Map<Mode,Detail[]>()
  const distant=new Map<Mode,ReturnType<typeof distantBody>>()
  const tyres=new Map<Motor,ReturnType<typeof rollingWheels>>()
@@ -278,22 +284,28 @@ export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Came
   const van=panelVan()
   await pause()
   cycles=distantCycles(layers)
+  reflectedCycles=distantCycles(reflection)
   function reserve(mode:Mode,slot:Detail){
    const pool=detail.get(mode)??[]
    slot.root.name='Traffic '+mode;slot.root.visible=false
+   if(useReflections)slot.root.traverse(o=>o.layers.set(1))
    pool.push(slot);detail.set(mode,pool)
   }
   for(const mode of models){
    await pause()
    const rig=player.rigs[mode==='van'?'taxi':mode]
    const right=rig.wheels.find(m=>m.position.x>0)!
-   if(mode==='taxi')wheels=rollingWheels(layers,right,true)
+   if(mode==='taxi'){
+    wheels=rollingWheels(layers,right,true)
+    reflectedWheels=rollingWheels(reflection,right,true)
+   }
    if(mode!=='van')tyres.set(mode,rollingWheels(layers,right))
    const body=mode==='van'?van:trafficShell(rig.body)
    // Preserve ParkShell's translation and quantisation scale while baking
    // it into an instanced mesh. The tyres turn in a separate draw.
    const low=mode==='van'?van:new T.Group().add(rig.low.getObjectByName('ParkShell')!.clone())
    distant.set(mode,distantBody(layers,low,mode))
+   reflected.set(mode,distantBody(reflection,low,mode))
    for(let i=0;i<2;i++){
     await pause()
     reserve(mode,await automobile(body,mode,plates))
@@ -301,6 +313,7 @@ export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Came
   }
   tyres.set('van',tyres.get('taxi')!)
   distant.set('bus',distantBody(layers,bus,'bus'))
+  reflected.set('bus',distantBody(reflection,bus,'bus'))
   for(let i=0;i<3;i++)reserve('bus',doubleDecker(bus))
   for(let i=0;i<2;i++){await pause();reserve('bike',await bicycle())}
   scene.add(group)
@@ -313,7 +326,7 @@ export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Came
  let frame=0
  function update(vehicles:readonly TrafficBody[],position:T.Vector3,dt:number){
   if(!loaded)return
-  layers.clear()
+  layers.clear();reflection.clear()
   for(const slots of detail.values())for(const slot of slots)slot.used=false
   frame++
   if(camera){
@@ -367,6 +380,11 @@ export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Came
     root.visible=true;root.userData.trafficId=v.id
     root.position.copy(at.position);root.quaternion.copy(at.quaternion)
     close.draw(v,t,dt)
+    if(useReflections&&mode==='bike')reflectedCycles(at.matrix,t.phase)
+    else if(useReflections){
+     reflected.get(mode)!(at.matrix,t.paint,v.braking)
+     if(mode!=='bus')reflectedWheels(v,at.matrix,t.spin)
+    }
    }else if(mode==='bike')cycles(at.matrix,t.phase)
    else distant.get(mode)!(at.matrix,t.paint,v.braking)
    if(mode!=='bus'&&mode!=='bike')(close?tyres.get(mode)!:wheels)(v,at.matrix,t.spin)
@@ -376,7 +394,7 @@ export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Came
    slot.root.visible=false;slot.root.removeFromParent();slot.owner=undefined
   }
   for(const [id,s] of state)if(s.serial!==frame)state.delete(id)
-  layers.flush()
+  layers.flush();reflection.flush()
  }
  function samples():T.Object3D[]{
   if(!loaded)return []

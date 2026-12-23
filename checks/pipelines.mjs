@@ -4,17 +4,18 @@ import {writeFile} from 'node:fs/promises'
 import {summarise} from './speed.ts'
 const [label='pipelines',begin='67',end='102']=process.argv.slice(2)
 const server=await createServer({server:{middlewareMode:true,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}})
-let initial,inputs=[]
+let initial,inputs=[],course
 try{
  const {driveCourse}=await server.ssrLoadModule('/checks/drivers/driver.ts')
  const {courses}=await server.ssrLoadModule('/src/game/race.ts')
  const samples=driveCourse(courses[2],'hatch',inputs)
+ if(process.argv.includes('--course'))course=courses[2]
  initial=samples[10*Number(begin)]
  initial.push(Math.hypot(...[1,3].map(i=>(initial[i]-samples[10*Number(begin)-1][i])*10)))
  inputs=inputs.slice(+begin*60,+end*60)
 }finally{await server.close()}
 await visit(label,async({page,dir})=>{
- const result=await page.evaluate(async({initial,inputs})=>{
+ const result=await page.evaluate(async({initial,inputs,course})=>{
   const g=window.__game,p=g.player,c=p.car,w=g.world,r=g.r
   const [,x,y,z,a,,speed]=initial
   const spikes=[],jobs=[],frames=[],b=r.backend
@@ -24,6 +25,10 @@ await visit(label,async({page,dir})=>{
    const {object:o,material:m,context}=args[0]
    jobs.push([Math.round(performance.now()-start),Math.round(c.position.x),o.name,o.parent?.name,m.name,m.type,context?.sampleCount,!!args[1]])
    return pipeline.apply(this,args)
+  }
+  if(course){
+   const roads=(await g.map.getRoads()).surface()
+   g.life.reset([course.start,...roads.route(course.start,course.end),course.end])
   }
   p.use('hatch')
   c.position.set(x,y,z);c.angle=a;c.speed=speed
@@ -42,7 +47,7 @@ await visit(label,async({page,dir})=>{
    frames.push(dt);prev=now
   }
   return {jobs,spikes,frames,end:c.position.toArray()}
- },{initial,inputs})
+ },{initial,inputs,course})
  await writeFile(dir+'/trace.json',JSON.stringify(result))
  console.log(summarise(result.frames.slice(50)),result.end,result.spikes.slice(-15))
  console.log(result.jobs.filter(j=>j[1]!==Math.round(initial[1])).slice(-20))
