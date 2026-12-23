@@ -1,4 +1,5 @@
 import {CAR_TUNING,type Car} from './car'
+import {shipClearance} from '../world/moored'
 import {pierDistance} from '../world/crossings'
 import {distance} from '../game/places'
 import {inside,type Point} from '../world/tiles'
@@ -26,6 +27,6 @@ export function boatStep(c:Car,input:DriveInput){
  else if(!input.throttle&&!input.brake)c.speed*=.996
  c.velocity.set(-Math.sin(c.angle)*c.speed,0,-Math.cos(c.angle)*c.speed)
  const x=p.x+c.velocity.x/60,z=p.z+c.velocity.z/60
- if(w.wet(x,z)&&inside(x,z,w.places.bounds)&&pierDistance(x,z)>1.56)p.set(x,w.index.water,z)
+ if(w.wet(x,z)&&inside(x,z,w.places.bounds)&&pierDistance(x,z)>1.56&&shipClearance(x,z)>1.82)p.set(x,w.index.water,z)
  else c.speed=Math.max(-t.reverse,-c.speed*.38)
 }

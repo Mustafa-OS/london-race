@@ -99,7 +99,7 @@ class Layout:
         if k=='railing':w=span
         shape=bounds(x,z,angle,w,d)
         if self.water.intersects(shape):return False
-        if self.buildings.query(shape,predicate='dwithin',distance=.11 if k=='scaffold' else .34).size:return False
+        if self.buildings.query(shape,predicate='dwithin',distance=.11 if k=='scaffold' else 1.24 if k=='tree' else .34).size:return False
         for name,b,c,q in self.neighbours(x,z,6.2):
             if k=='railing' and name=='railing':
                 # Neighbouring panels meet at posts. Test the interior run,

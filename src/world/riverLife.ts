@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {inside,type Point,type TileWorld} from './tiles'
+import {shipClearance} from './moored'
 import {pierDistance} from './crossings'
 import {riverFleet} from '../render/riverFleet'
 
@@ -52,7 +53,8 @@ export function fairway(){
  // before reaching a caisson so that ferries hold a smooth heading.
  for(const p of points){
   for(const sign of [-1,1]){
-   const distance=pierDistance(p.x-p.fz*p.lane*sign,p.z+p.fx*p.lane*sign)
+   const x=p.x-p.fz*p.lane*sign,z=p.z+p.fx*p.lane*sign
+   const distance=Math.min(pierDistance(x,z),shipClearance(x,z))
    p.limit=Math.min(p.limit,Math.max(0,(distance-4.6)*.46))
   }
  }

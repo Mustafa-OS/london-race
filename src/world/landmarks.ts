@@ -22,6 +22,8 @@ export async function icons(scene:T.Scene,world:TileWorld){
  const displayed=new Map<string,T.Group>()
  const rows=Object.entries(landmarks).filter(([id])=>id!=='eye')
  rows.push(['arch',['Wellington Arch',-2054.95,-148.59]])
+ rows.push(['moored-east',['Belfast',2757,-722]])
+ rows.push(['moored-west',['Embankment',235,-745]])
  for(const {id,x,z,u,v} of crossings)rows.push(['span-'+id,[id,(x+u)/2,(z+v)/2]])
  function stream(p:T.Vector3,initial=false){
   const pending:Promise<unknown>[]=[]
@@ -37,7 +39,7 @@ export async function icons(scene:T.Scene,world:TileWorld){
       o.material.envMapIntensity=1.13
      }
     })
-    else if(!['hyde','james'].includes(id))patina(m,span?'pier':id==='millennium'?'steel':id==='tate'?'bankside':id==='fortress'?'tudor':'stone')
+    else if(!['hyde','james'].includes(id))patina(m,id.startsWith('moored-')?'steel':span?'pier':id==='millennium'?'steel':id==='tate'?'bankside':id==='fortress'?'tudor':'stone')
     m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
     if(id==='towerbridge'&&world.road)m.traverse(o=>{
      if(!(o instanceof T.Mesh))return

@@ -10,6 +10,7 @@ from extract import features
 from heights import building_height,metres
 from mesh import Mesh,polys
 from tile import tile, masks
+import waterfront
 from paving import walking_profiles, Frame
 from architecture import carve,corner_lots
 from streetscape import Layout
@@ -68,6 +69,7 @@ def main():
             for piece in lines(g.intersection(area)):
                 row=road(t,piece)
                 if row:routed.append(row)
+            if i in waterfront.pontoons or i in waterfront.originals:continue
             for piece in lines(g.intersection(extent)):
                 row=road(t,piece)
                 if row:roads.append(row)
@@ -94,6 +96,8 @@ def main():
             shape=geom.buffer(1)
             sh.prepare(shape)
             masks.append(shape)
+    ground.churches=sh.STRtree([g for g,t,_ in groups['outline']
+        if t.get('building') in ('church','cathedral','chapel')])
     pieces=sh.STRtree([g for g,t,i in groups['part']])
     skyline=[]
     named={}
@@ -136,7 +140,9 @@ def main():
         cut.append((p,i,y,low,h,t))
     towers=list(corner_lots(cut,roads))
     roads=list(fit_widths(roads,towers))
+    docks=waterfront.walks(roads,ground)
     ground.walks=walking_profiles(roads,ground)
+    ground.walks.update(docks)
     if not pilot:
         graph_data=graph(fit_widths(routed,towers))
         print('graph',len(graph_data['nodes']),flush=True)

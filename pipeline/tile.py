@@ -1,5 +1,6 @@
 import math,json
 from architecture import building
+from steeples import lantern
 from streetscape import drape
 from paving import pave,bridge_height,overpasses
 from mesh import Mesh,polys
@@ -114,12 +115,14 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
         if 74<cx<134 and -368<cz<-221:continue
         if -293<cx<-208 and -90<cz<-29:continue
         if i in (3579933,1433652200) or 108<cx<230 and -218<cz<-40:continue
+        if ('roof:shape' in t and t.get('building:part') and
+            ground.churches.query(p.centroid,predicate='within').size and lantern(meshes,p,base,low,h,t)):continue
         building(meshes,p,base,low,h,t,ground,neighbours,drives,shops,river,names)
     for face in near.faces:
         a,b,u,v,*rest=face
         if rest[10] and rest[14]>2.04 and len(ground.bays.query(
                 sh.LineString([(a,b),(u,v)]),predicate='dwithin',distance=1.78)):
-            face[18]=2
+            face[18]=.8
         if not rest[8]:continue
         length=math.dist((a,b),(u,v))
         for n in range(math.ceil(length/7)):

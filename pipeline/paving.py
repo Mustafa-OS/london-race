@@ -166,7 +166,7 @@ def _cycle(frame):
                [(.42,-.28), (.42,-.11)], [(.31,.19), (.47,.1), (.47,.26)]]
     for r in (-.43,.43):
         strokes.append([(.29*math.sin(t), r+.195*math.cos(t)) for t in np.linspace(0,2*math.pi,11)])
-    return _stroke(sh.MultiLineString([[frame.at(s,r*.782) for s,r in line] for line in strokes]), .061)
+    return _stroke(sh.MultiLineString([[frame.at(s,r*.686) for s,r in line] for line in strokes]), .061)
 
 
 def _drain(paint, frame):
@@ -198,7 +198,10 @@ def _lanes(paint, line, width, tags, one, protected):
     half = width/2
     count = int(metres(tags.get('lanes')) or (metres(tags.get('lanes:forward'))+
                                              metres(tags.get('lanes:backward'))))
-    count = min(8, count or (1 if one or width < 5.75 else 2))
+    # A wide unmarked mews or short cul-de-sac is still a single
+    # shared way. Keep the measured lane count when one is available.
+    local=tags.get('highway') in ('residential','unclassified','living_street')
+    count = min(8, count or (1 if one or width < 5.75 or local and (width<7.3 or line.length<48) else 2))
     edges = [-half, half]
     buses = set()
     for side in (-1, 1):
@@ -215,7 +218,7 @@ def _lanes(paint, line, width, tags, one, protected):
             paint[CYCLE].append(_strip(line, *sorted((side*half, r))))
             paint[WHITE].append(_strip(line, r-.057, r+.057))
             for s in np.arange(min(12., line.length*.5), line.length-.75, 38.):
-                symbol = _cycle(_frame(line, s).move(0, r+w*.5*side, -side))
+                symbol = _cycle(_frame(line, s).move(0, r+(w-.43)*.5*side, -side))
                 if not protected.intersects(symbol):
                     paint[WHITE].append(symbol)
             edges[0 if side < 0 else 1] = r
@@ -552,6 +555,21 @@ def walking_profiles(roads,ground):
         paths[g.wkb]=(distances,chain,samples)
         links.extend((a,b,d*.16) for a,b,d in zip(chain,chain[1:],np.diff(distances)) if a!=b)
     level=[float(np.median(row)) for row in heights]
+    # Some samples fall through the grating to the road below or hit a
+    # vehicle roof. Keep a bus envelope above major roads, including the
+    # slab and the clear space at the edge of the live carriageway.
+    lanes=[(g,w) for g,w,k,_,_,tags in roads if k==0 and
+           tags.get('highway','').removesuffix('_link') in ('primary','secondary','trunk')]
+    under=sh.STRtree([g for g,_ in lanes])
+    lower=[-math.inf]*len(level)
+    for key,(_,chain,samples) in paths.items():
+        g=sh.from_wkb(key)
+        for i in under.query(g,predicate='crosses'):
+            lane,width=lanes[i]
+            for j,(x,z) in zip(chain,samples):
+                if lane.distance(sh.Point(x,z))<width*.5+3.6:
+                    lower[j]=ground.grid(x,z)+5.6
+                    level[j]=max(lower[j],level[j])
     for _ in range(48):
         peak=0.
         for a,b,limit in links:
@@ -559,8 +577,8 @@ def walking_profiles(roads,ground):
             excess=abs(delta)-limit
             if excess<=.0001:continue
             correction=math.copysign(excess*.5,delta)
-            level[a]+=correction
-            level[b]-=correction
+            level[a]=max(lower[a],level[a]+correction)
+            level[b]=max(lower[b],level[b]-correction)
             peak=max(peak,excess)
         if peak<.001:break
     return {k:(d,np.array([level[j] for j in chain]),samples) for k,(d,chain,samples) in paths.items()}
@@ -817,10 +835,9 @@ def pave(near, mid, box, roads, points, height, ground, river, parks):
 
 def overpasses(near, mid, box, roads, ground, deck, river):
     """Separate footbridges over ordinary roads, away from landmark bridges."""
-    walks=[(g,w) for g,w,k,*_ in roads if k==3 and g.length>3 and g.intersects(box)]
+    walks=[(g,w,t.get('gangway')) for g,w,k,_,_,t in roads if k==3 and g.length>3 and g.intersects(box)]
     if not walks:return
     lanes=[g.buffer(w*.5+.28) for g,w,k,*_ in roads if not k]
-    if not lanes:return
     traffic=_merge(lanes)
     avoid=_bespoke(box,True).union(_merge([s.mask for s in crossings.spans]))
     foot=[g.buffer(w*.5) for g,w,k,*_ in roads if k in (1,3)]
@@ -839,12 +856,29 @@ def overpasses(near, mid, box, roads, ground, deck, river):
         left,right=corners(x,y,z),corners(u,t,v)
         for i in range(4):
             m.quad(left[i-1],left[i],right[i],right[i-1],col)
-    for g,w in walks:
-        if not g.intersects(traffic) or g.intersects(avoid) or g.intersects(river):continue
+    for g,w,ship in walks:
+        if not ship and (not g.intersects(traffic) or g.intersects(avoid) or g.intersects(river)):continue
+        if ship:
+            # A gate at the deck end stops the public walk at the vessel.
+            f=_frame(g,g.length)
+            if box.covers(sh.Point(f.x,f.z)):
+                y=deck(f.x,f.z)
+                solid(near,f.box(0,0,.085,w),y,y+1.14,beam)
+                solid(near,f.box(0,0,.135,w),y+1.14,y+1.2,edge)
+                near.guards.extend([*f.at(0,-w*.5),*f.at(0,w*.5),y,y,.07])
+            if g.length>44:
+                for s in range(13,int(g.length)-6,18):
+                    f=_frame(g,s)
+                    if not box.covers(sh.Point(f.x,f.z)):continue
+                    y=deck(f.x,f.z)
+                    for m in (near,mid):
+                        solid(m,f.box(0,0,1.15,w+.3),y-.82,y-.42,beam)
+                        for sign in (-1,1):
+                            solid(m,f.box(0,.58*sign,.412,.412),-.65,y-.81,dark)
         # Columns go on the two kerbs, never in a live lane. Try going
         # out towards the rounded landing before searching further in.
         used=[]
-        for end in (False,True):
+        for end in (() if ship else (False,True)):
             for s in [-.38,.06,.55,1,1.6,2.3,3.1]:
                 d=max(0,min(g.length,g.length-s if end else s))
                 f=_frame(g,d)
@@ -862,6 +896,29 @@ def overpasses(near, mid, box, roads, ground, deck, river):
                     solid(m,f.box(0,0,1.28,w*.91),cap-.48,cap+.21,beam)
                 solid(near,f.box(0,0,1.04,min(w*.87,1.72)),y-.13,y+.56,beam)
                 solid(near,f.box(0,0,1.12,min(w*.89,1.78)),y+.56,y+.67,edge)
+                if cap-y>2.67 and w>=1.45:
+                    # The stair or lift lobby at the end of a high-level
+                    # walk often meets a facade above a completely different
+                    # bay spacing. Frame the landing above the pier, leaving
+                    # the pavement through-route at the foot of the building.
+                    t=cap+.42
+                    sign=1 if end else -1
+                    for m in (near,mid):
+                        solid(m,f.box(0,0,1.76,w+.38),t-.37,t+.057,stone)
+                        solid(m,f.box(0,0,1.87,w+.45),t+2.62,t+2.83,beam)
+                        solid(m,f.box(0,0,1.94,w+.53),t+2.83,t+2.94,edge)
+                        solid(m,f.box(.182*sign,0,1.24,w+.17),t,t+2.68,0x09142023)
+                        for side in (-1,1):
+                            for along in (-.7,.76):
+                                solid(m,f.box(along,side*(w/2+.072),.169,.183),t,t+2.74,beam)
+                    for side in (-1,1):
+                        for i in range(3):
+                            solid(near,f.box(-.28+i*.35,side*(w/2+.097),.046,.063),t,t+2.67,edge)
+                        solid(near,f.box(-sign*.469,side*.384,.074,.738),t,t+2.23,0x092c3438)
+                        solid(near,f.box(-sign*.514,side*.384,.049,.536),t+.889,t+2.086,dark)
+                    for h in (.22,2.34,2.57):
+                        solid(near,f.box(0,0,1.58,w+.224),t+h,t+h+.046,edge)
+                    near.guards.extend([*f.at(0,-w/2),*f.at(0,w/2),t,t,.59])
                 near.guards.extend([*f.at(0,-min(.37*w,.77)),*f.at(0,min(.37*w,.77)),y,y,.48])
                 break
         n=max(1,math.ceil(g.length/1.69))

@@ -85,3 +85,22 @@ test('every rebuilt Thames bridge carries walkers on the pavement rather than li
   }
  }
 })
+
+import {shipClearance} from '../src/world/moored'
+import ships from '../src/world/moored.json'
+test('the moored vessels have definite hulls and leave room for the river services',()=>{
+ for(const h of ships){
+  expect(shipClearance(h.x,h.z)).toBe(0)
+  for(const side of [-1,1]){
+   expect(shipClearance(h.x-side*h.dz*h.width,h.z+side*h.dx*h.width)).toBeGreaterThan(.65)
+  }
+ }
+ const path=fairway()
+ for(const dir of [-1,1])for(const shift of [-17,0,17])for(let d=5;d<path.length-5;d+=3){
+  const p=path.sample(d,dir,shift)
+  for(const offset of [-13,0,13]){
+   const x=p.x+p.fx*offset,z=p.z+p.fz*offset
+   if(shipClearance(x,z)<4.15)throw Error('Close pass at '+[x,z])
+  }
+ }
+})

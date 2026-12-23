@@ -1,5 +1,7 @@
 import * as T from 'three/webgpu'
 import {towerCoords,type TileWorld,type Spot} from './tiles'
+import {pierGate} from './quay'
+import {shipClearance} from './moored'
 import type {Parked} from './parking'
 
 // Pier-local X runs along the quay and +Z points out into the river.
@@ -84,21 +86,21 @@ function fit(w:TileWorld,a:Berth):Pier|undefined{
   for(let u=-r;u<=r+.01;u+=v<length?half:1.5){
    const px=X(u,v),pz=Z(u,v),p=w.contact(px,pz)
    const tower=towerCoords(px,pz)
-   if(p&&p.y<height(pier,v)+2.65||Math.abs(tower.u)<24&&Math.abs(tower.s)<170)return
+   if(shipClearance(px,pz)<.62||p&&p.y<height(pier,v)+2.65||Math.abs(tower.u)<24&&Math.abs(tower.s)<170)return
   }
  }
  const berth=length+width+off
  for(const u of [-end,0,end]){
   for(const v of [length,berth]){
    const px=X(u,v),pz=Z(u,v)
-   if(!w.wet(px,pz)||w.solid(px,pz,1.2)||w.surface(px,pz).kind===1)return
+   if(shipClearance(px,pz)<1.45||!w.wet(px,pz)||w.solid(px,pz,1.2)||w.surface(px,pz).kind===1)return
   }
  }
  for(const sign of [1,-1]){
   let clear=true
   for(let k=-3;k<=13;k+=2){
    const px=X(k*sign,berth),pz=Z(k*sign,berth)
-   if(!w.wet(px,pz)||w.solid(px,pz,1.3)||w.surface(px,pz).kind===1){
+   if(shipClearance(px,pz)<1.84||!w.wet(px,pz)||w.solid(px,pz,1.3)||w.surface(px,pz).kind===1){
     clear=false;break
    }
   }
@@ -141,6 +143,7 @@ export function jetty(scene:T.Scene,w:TileWorld){
   scene.add(mesh)
   meshes.push(mesh)
   piers.push(pier)
+  pierGate(w,pier.x,pier.z)
   const position=point(pier,0,pier.length+width+off,w.index.water)
   const angle=Math.atan2(-pier.c*pier.heading,-pier.s*pier.heading)
   boats.push({id:'boat@'+x+'/'+z,position,mode:'boat',angle})
