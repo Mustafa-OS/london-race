@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 const label=process.argv[2]||'ride'
 const old=process.argv.includes('--old'),manual=process.argv.includes('--manual')
 const profile=process.argv.includes('--profile')
-await visit(label,async({page,press,snap,dir})=>{
+await visit(label,async({page,press,snap,dir,cdp})=>{
  assert.deepEqual(await page.evaluate(()=>{
   const seen=new Set(),duplicates=[]
   for(const {id} of document.querySelectorAll('[id]')){
@@ -85,7 +85,26 @@ await visit(label,async({page,press,snap,dir})=>{
  await shot('up')
  await wait(()=>window.__game.rail.journey?.x>26)
  await shot('gates-back')
+ if(profile){
+  await cdp.send('Profiler.enable')
+  await cdp.send('Profiler.setSamplingInterval',{interval:333})
+  await page.evaluate(()=>{
+   const backend=window.__game.r.backend,original=backend.createRenderPipeline
+   window.__programs=[]
+   backend.createRenderPipeline=function(job,promises){
+    window.__programs.push([performance.now(),job.material.name||job.material.type,job.context?.sampleCount])
+    return original.call(this,job,promises)
+   }
+  })
+  await cdp.send('Profiler.start')
+ }
  await wait(()=>window.__game.state.screen==='drive')
+ if(profile){
+  const {profile:cpu}=await cdp.send('Profiler.stop')
+  await cdp.send('Profiler.disable')
+  const programs=await page.evaluate(()=>window.__programs)
+  await writeFile(dir+'/exit.json',JSON.stringify({cpu,programs}))
+ }
  const s=await page.evaluate(n=>{
   const g=window.__game,c=g.player.car,p=c.position,entry=g.rail.entrances.find(e=>e.name===n)
   const {frames,events}=window.railFrames
@@ -97,4 +116,4 @@ await visit(label,async({page,press,snap,dir})=>{
  console.log(JSON.stringify(s));await writeFile(dir+'/journey.json',JSON.stringify(s,null,2))
  assert.ok(s.walking&&s.error<3.55)
  await shot('street',600)
-})
+},{query:profile?'profile=1':''})

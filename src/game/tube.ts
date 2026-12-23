@@ -1,4 +1,5 @@
 import type * as T from 'three/webgpu'
+import {prepareDistrict} from '../render/arrival'
 import {Threshold} from './threshold'
 import {Journey,type Trip} from './journey'
 import {entrances,exitFor,type Entrance} from '../world/stations'
@@ -73,7 +74,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
  function reset(){
   ticket++
   if(crossing){crossing=undefined;arrive(true)}
-  journey=undefined;preparing='';clock.seconds=0
+  journey=undefined;preparing='';upload=undefined;clock.seconds=0
   pause(false)
  }
  function station(name:string){
@@ -118,11 +119,19 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   }
  }
  const portal=(name:string)=>source?.name===name?source:exitFor(name)
+ let upload:ReturnType<typeof prepareDistrict>
  function warmSurface(name:string){
   if(name===preparing)return
   preparing=name
   const [x,z]=portal(name).exit
+  upload=undefined
   w.update({x,z},{x:0,z:0})
+  const current=journey
+  void w.settled().then(()=>{
+   if(current!==journey||preparing!==name||!current||current.street)return
+   w.detail({x,z})
+   upload=prepareDistrict(renderer,w.group,x,z)
+  }).catch(error=>console.warn('Street preloading deferred',error))
  }
  async function outside(j:Journey){
   const key=++ticket
@@ -140,6 +149,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
    transport.onFoot()
    transport.update()
    markers(car.position)
+   upload=undefined
    await cross(e,false)
    if(ticket!==key)return
    player.update(0)
@@ -209,6 +219,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   if(j.street){void outside(j);return true}
   if(j.chooseLine){station(j.station);return true}
   if(j.moving&&j.destination)warmSurface(j.destination)
+  if(upload&&!upload())upload=undefined
   if(j.time>=nextPaint){nextPaint=j.time+.1;ui.trip(j)}
   if(j.time>=audio){audio=j.time+.034;railSound(j,prefs.sound)}
   stage.draw(j,r)
