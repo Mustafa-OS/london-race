@@ -257,10 +257,14 @@ function monuments(grid:Grid){
  grid.at(-228.2,4.67,9.12,-.099).box(0,-2,0,12.55,69,12.55)
  const wheel=grid.at(104.08,0,-293.24,-.104)
  wheel.box(4,10,0,13,.38,55)
- for(let i=-9;i<=9;i++)wheel.box(10,6,3*i,.22,4,.21)
+ wheel.box(9.68,-1.62,0,12,5.36,68.8)
+ wheel.box(11.67,3.71,0,13.96,.31,65.7)
+ for(let i=-13;i<=13;i+=2)wheel.post(14.3,4.02,2.35*i,.137,4.47)
+ for(let i=0;i<6;i++)wheel.box(6.34+i*2,9.19-i*.2,0,2,.34,61.7)
  for(const side of [-1,1]){
-  wheel.box(24,3,31*side,11,3,9)
-  for(let i=1;i<16;i+=2)wheel.post(26-i*24/66,4+i,side*(31-i*31/66),2.5,2)
+  wheel.box(24,0,27.8*side,6.15,5.74,6.86)
+  wheel.box(9,-1.55,33.5*side,20,5.77,4.15)
+  for(let i=1;i<16;i+=2)wheel.post(24.2-i*16.78/66,4+i,side*(27.8-i*27.8/66),2.02,2)
  }
  const piccadilly=grid.at(-930,20.1,-1000)
  for(let i=0;i<7;i++)piccadilly.post(0,.17*i-.23,0,6.8-.55*i,.29)

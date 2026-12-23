@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {capsules} from './capsules'
 import {roadFinish} from '../render/wetRoad'
 import {patina} from '../render/patina'
 import {loader} from '../render/westminster'
@@ -14,9 +15,8 @@ export async function icons(scene:T.Scene,world:TileWorld){
  const centre=new T.Group()
  centre.position.set(104.08,71,-293.24);centre.rotation.y=-.104
  const [rim,pod,support]=await Promise.all(['rim','capsule','eye'].map(model))
- centre.add(rim);scene.add(centre,support)
- const pods=Array.from({length:32},()=>pod.clone())
- centre.add(...pods)
+ centre.add(rim);scene.add(centre,patina(support,'wheel'))
+ const movePods=capsules(centre,pod)
  const loaded=new Map<string,Promise<T.Group>>()
  const displayed=new Map<string,T.Group>()
  const rows=Object.entries(landmarks).filter(([id])=>id!=='eye')
@@ -55,9 +55,6 @@ export async function icons(scene:T.Scene,world:TileWorld){
   if(!centre.visible)return
   spin+=dt*Math.PI/900
   rim.rotation.x=spin
-  for(let i=0;i<pods.length;i++){
-   const a=i*Math.PI/16+spin
-   pods[i].position.set(0,65.75*Math.cos(a),65.75*Math.sin(a))
-  }
+  movePods(spin)
  }}
 }

@@ -18,7 +18,9 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  const facing=normal.y.abs().greaterThan(.645)
  const side=normal.x.abs().greaterThan(.707)
  const uv=facing.select(vec2(p.x,p.z.negate()),vec2(side.select(p.z,p.x),p.y))
- const id=trim.select(10,dark.select(9,theme==='pier'?5:3)).toInt()
+ const coating=theme==='steel'||theme==='wheel'
+ const mineral=theme==='wheel'?p.y.lessThan(4.12).select(5,10):theme==='steel'?10:theme==='pier'?5:3
+ const id=trim.select(10,dark.select(9,mineral)).toInt()
  const info=maps.lookup.element(id)
  const texcoord=uv.mul(info.x)
  const pattern=texture(maps.albedo,texcoord).depth(id).rgb.mul(info.y)
@@ -29,7 +31,7 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  const worn=trim.select(mix(paint,vec3(.127,.061,.026),chips.mul(.71)),paint)
  const stone=mix(vec3(1),pattern,info.z.mul(.81))
  const soot=mix(.7,1.03,damp)
- const tide=theme==='pier'?smoothstep(1.1,3.8,p.y.add(damp.mul(.49))).mul(.68).add(.32):float(1)
+ const tide=theme==='pier'||theme==='wheel'?smoothstep(1.1,3.8,p.y.add(damp.mul(.49))).mul(.68).add(.32):float(1)
  const shade=theme==='minster'?mix(worn,worn.mul(vec3(.85,.98,1.33)),.8):worn
  const wetLead=dark.select(mix(shade,vec3(.063,.07,.075),.36),shade)
  const bump=grain.rg.mul(2).sub(1).mul(info.z)
@@ -39,8 +41,8 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  mat.name=key
  mat.colorNode=wetLead.mul(stone).mul(soot).mul(tide)
  mat.normalNode=normal.add(du.mul(bump.x).add(dv.mul(bump.y)).mul(.74)).transformDirection(cameraViewMatrix)
- mat.roughnessNode=mix(source.roughness,grain.b,info.z.mul(.45)).mul(trim.select(.8,1))
- mat.metalnessNode=gold.select(.62,metal.select(.28,source.metalness))
+ mat.roughnessNode=mix(coating?.36:source.roughness,grain.b,info.z.mul(coating?.24:.45)).mul(trim.select(.8,1))
+ mat.metalnessNode=gold.select(.62,metal.select(.28,coating?.36:source.metalness))
  mat.aoNode=mix(.72,1,damp)
  treatments.set(key,mat)
  return mat
