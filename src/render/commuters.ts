@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {walkCycle} from './pedestrianStride'
 import {crowd,type CrowdMember} from './crowd'
 import {exchangeDoors} from '../game/passengerFlow'
 import {escalator} from '../game/journey'
@@ -22,8 +23,9 @@ export function commuters(root:T.Group){
    // number so the same commuter keeps their clothes behind the player.
    const pattern=[0,1,4,5,2,3,12,13,14,15]
    const slot=(style+seed*7)%pattern.length
-   const phase=(seconds*(pace?pace/1.67:.079)+style*.23)%1
-   members.push({x,y,z,yaw,pace,style:pattern[slot]+24*((Math.floor(style*1.419)+seed)%10)+(style%7===0&&!seated?288:0),phase,scale:.883+.014*(style%8),pose:seated?'seated':undefined})
+   const scale=.883+.014*(style%8)
+   const phase=(seconds*(pace?pace/(walkCycle*scale):.079)+style*.23)%1
+   members.push({x,y,z,yaw,pace,style:pattern[slot]+24*((Math.floor(style*1.419)+seed)%10)+(style%7===0&&!seated?288:0),phase,scale,pose:seated?'seated':undefined})
   }
   if(eye.x>3.5){
    person(3,33.1,-2.5,PI);person(20,32,6.62,0)

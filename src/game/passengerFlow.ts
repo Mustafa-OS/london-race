@@ -1,5 +1,6 @@
 import type {Journey} from './journey'
 import type {CrowdMember} from '../render/crowd'
+import {walkCycle} from '../render/pedestrianStride'
 
 const {PI,min,max,hypot}=Math
 const outfits=[0,1,4,5,2,3,12,13,14,15]
@@ -35,8 +36,9 @@ export function exchange(j:Journey,members:CrowdMember[]){
    }
    const role=seed+7*i+3*id
    const style=outfits[role%10]+24*((seed+i+7*id+10)%10)
-   const phase=pace>.1?step/1.57:j.time*.086
-   members.push({x,y:0,z,yaw,pace,phase:phase+.33*i,scale:.895+.009*(style%9),style})
+   const scale=.895+.009*(style%9)
+   const phase=pace>.1?step/(walkCycle*scale):j.time*.086
+   members.push({x,y:0,z,yaw,pace,phase:phase+.33*i,scale,style})
   }
   // Keep the same clothes when crossing between the moving train's
   // coordinate frame and the platform, including the next approach.

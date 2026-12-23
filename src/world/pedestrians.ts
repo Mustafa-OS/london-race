@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {walkCycle} from '../render/pedestrianStride'
 import {crowd,luggage,rigOf,type CrowdMember} from '../render/crowd'
 import {bridge,deck,type TileWorld} from './tiles'
 import {crossings as spans} from './crossings'
@@ -317,7 +318,7 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
   return p
  }
  function gait(a:Member,dt:number,yaw:number,speed:number){
-  a.phase=(a.phase+dt*speed/((speed>2?2.5:1.72)*a.scale))%1
+  a.phase=(a.phase+dt*speed/((speed>2?2.5:walkCycle)*a.scale))%1
   a.pace=damp(a.pace,speed,15,dt)
   a.yaw+=angle(yaw-a.yaw)*(1-Math.exp(-dt*(speed>2?19:10)))
  }

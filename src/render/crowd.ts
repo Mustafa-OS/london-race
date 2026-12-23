@@ -339,23 +339,35 @@ function footfalls(mesh:T.InstancedMesh,p:CrowdMember,width:number,c:number,s:nu
   mesh.setMatrixAt(mesh.count++,shadowMatrix)
  }
  const scale=p.scale
- stamp(0,p.pose==='seated'?.42*scale:0,.98*scale,1.13*scale)
+ // The broad penumbra sits beneath the pelvis and the space between
+ // the feet. Long strides move it towards the supporting shoe. Keep
+ // the two sharper shoe contacts separate for heel strike and toe-off.
+ const idle=p.pace<.12
+ let lead=0
+ if(!p.pose&&!idle){
+  const a=6*one,b=6*two
+  const support=soles[a+1]<soles[a+4]?2:5,next=soles[b+1]<soles[b+4]?2:5
+  lead=.22*(soles[a+support]*(1-t)+soles[b+next]*t)
+ }
+ stamp(0,p.pose==='seated'?.42*scale:lead*scale,1.13*scale,(idle?1.28:1.72)*scale)
  if(!near)return
  for(let side=0;side<2;side++){
   const a=6*one+side*3,b=6*two+side*3
   const y=soles[a+1]*(1-t)+soles[b+1]*t
-  const weight=scale*(1-T.MathUtils.smoothstep(y,.008,.122))
+  const weight=scale*(1-T.MathUtils.smoothstep(y,.006,.074))
   if(weight<.04)continue
   const x=(soles[a]*(1-t)+soles[b]*t)*scale*width
   const z=(soles[a+2]*(1-t)+soles[b+2]*t)*scale
-  stamp(x,z,.37*weight,.54*weight)
+  stamp(x,z,.456*weight,.664*weight)
  }
 }
 function shadows(capacity:number){
  const g=new T.PlaneGeometry(1.08,1.27,8,8).rotateX(-Math.PI/2)
  const p=g.attributes.position,c=new T.BufferAttribute(new Float32Array(4*p.count),4)
  for(let i=0;i<p.count;i++){
-  c.setXYZW(i,1,1,1,.54*Math.exp(-19*p.getX(i)**2-12*p.getZ(i)**2))
+  const r=17*p.getX(i)**2+11*p.getZ(i)**2
+  const penumbra=.29*Math.exp(-r*.57)+.35*Math.exp(-r*1.43)
+  c.setXYZW(i,1,1,1,penumbra*(1-T.MathUtils.smoothstep(r,2.85,4.32)))
  }
  g.setAttribute('color',c)
  const m=new T.MeshBasicMaterial({vertexColors:true,color:0x100f1b,transparent:true,depthWrite:false})

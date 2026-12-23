@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {walkCycle} from './pedestrianStride'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -123,6 +124,72 @@ function settleFoot(skeleton:T.Skeleton,side:string,dx:number,dz:number,turn:num
  ankle.rotateOnWorldAxis(new T.Vector3(0,1,0),turn)
 }
 
+// Two 74 cm steps. The foot controls on these rigs are siblings of the
+// pelvis. Solve each knee against the stance foot, preserving the thigh
+// and lower leg lengths, instead of stretching a shin to move a shoe.
+function walkingPose(skeleton:T.Skeleton,frame:number,support:number[][],accent:number){
+ const body=skeleton.getBoneByName('Body')!
+ // Keep the high point at mid-stance without the exaggerated vertical
+ // excursion of the source clip. Support alternates every eight samples.
+ const lift=[.017,.024,.032,.024,.005,-.011,-.009,.003]
+ body.position.y+=lift[frame%8]
+ const forward=new T.Vector3(0,0,1)
+ const direction=(joint:T.Bone,original:T.Vector3,target:T.Vector3)=>{
+  const rotation=new T.Quaternion().setFromUnitVectors(original.normalize(),target.normalize())
+  rotation.multiply(joint.getWorldQuaternion(new T.Quaternion()))
+  joint.quaternion.copy(joint.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation))
+ }
+ for(const [i,side] of ['R','L'].entries()){
+  const sign=i?1:-1,j=(frame+(i?0:8))%16
+  const foot=skeleton.getBoneByName('Foot'+side)!,shin=skeleton.getBoneByName('LowerLeg'+side)!
+  const thigh=shin.parent! as T.Bone
+  const at=(b:T.Bone)=>b.getWorldPosition(new T.Vector3())
+  const hip=at(thigh),knee=at(shin)
+  const ankle=new T.Vector3().setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.indexOf(foot)].clone().invert())
+  const restKnee=new T.Vector3().setFromMatrixPosition(skeleton.boneInverses[skeleton.bones.indexOf(shin)].clone().invert())
+  const leg=ankle.distanceTo(restKnee)
+  const d=hip.distanceTo(knee)
+  const pitch=[-.205,-.05,0,0,0,0,.097,.31,.576,.797,.815,.68,.426,.129,-.108,-.22][j]
+  const clear=[0,0,0,0,0,0,0,0,0,.032,.052,.05,.036,.03,.034,.025][j]
+  const reach=j<=8?.375-j*walkCycle/16:[-.37,-.32,-.21,-.08,.079,.241,.38][j-9]
+  const toe=.081+accent*.045
+  const yaw=sign*toe
+  const roll=new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,0,'YXZ'))
+  // The heel and the toe have different pivots. Transform the actual
+  // outsole contour to keep the low edge fixed while the ankle rolls.
+  let lowest=Infinity,pivot=0
+  for(let k=0;k<support[i].length;k+=2){
+   const y=support[i][k]-ankle.y,z=support[i][k+1]-ankle.z
+   const height=y*Math.cos(pitch)-z*Math.sin(pitch)
+   if(height<lowest){lowest=height;pivot=y*Math.sin(pitch)+z*(Math.cos(pitch)-1)}
+  }
+  const target=new T.Vector3(sign*(Math.abs(ankle.x)*.72+.003+.022*Math.sin(Math.PI*Math.max(0,j-8)/8)),
+   clear-lowest,reach-pivot)
+  const axis=target.clone().sub(hip),r=axis.length()
+  axis.normalize()
+  const along=Math.min(d-.0006,(d*d-leg*leg+r*r)/(2*r))
+  const bend=Math.sqrt(d*d-along*along)
+  const outward=forward.clone().setX(sign*.083)
+  outward.addScaledVector(axis,-axis.dot(outward)).normalize()
+  const joint=hip.clone().addScaledVector(axis,along).addScaledVector(outward,bend)
+  const local=ankle.clone().sub(restKnee)
+  const bind=skeleton.boneInverses[skeleton.bones.indexOf(shin)]
+  local.transformDirection(bind)
+  direction(thigh,knee.sub(hip),joint.clone().sub(hip))
+  direction(shin,local.applyQuaternion(shin.getWorldQuaternion(new T.Quaternion())),target.clone().sub(joint))
+  foot.position.copy(foot.parent!.worldToLocal(target))
+  const sole=skeleton.boneInverses[skeleton.bones.indexOf(foot)]
+  foot.quaternion.setFromRotationMatrix(sole).invert().premultiply(roll)
+  foot.quaternion.premultiply(foot.parent!.getWorldQuaternion(new T.Quaternion()).invert())
+  // Relax the expansive arm swing and keep hands clear of the hips.
+  const arm=skeleton.getBoneByName('UpperArm'+side)!
+  const swing=Math.cos(j*Math.PI/8)
+  const shoulder=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),swing*(-.16-accent*.065))
+  shoulder.multiply(arm.getWorldQuaternion(new T.Quaternion()))
+  arm.quaternion.copy(arm.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(shoulder))
+ }
+}
+
 // Gaze, inclination and wrist landmarks for each costume. Let the palms
 // rest independently, across each other or on the fabric over the knee.
 const seatedPose:Record<string,[number,number,number[],number[]]>={
@@ -222,10 +289,11 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
  // Soften hard splits between the sculpted locks with the curvature of
  // the whole haircut. Leave the tips, hats and shorter facial hair alone.
  const radial=new T.Vector3(),base=new T.Vector3()
- const feet:number[][]=[[],[]]
+ const feet:number[][]=[[],[]],support:number[][]=[[],[]]
  for(let i=0;i<position.count;i++){
   const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
   if(y<.11)feet[Number(x>0)].push(i)
+  if(y<.032)support[Number(x>0)].push(y,z)
   if(colour[4*i+3]===skinTone&&y>1.56&&Math.abs(x)<.11&&z>.085){
    // Smooth the split normals on the bridge of the nose and chin while
    // retaining the strong angle beneath the jaw.
@@ -271,8 +339,8 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
  const half=T.DataUtils.toHalfFloat
  const hands=p.skeleton.bones.filter(b=>b.name.startsWith('Wrist'))
  const head=p.skeleton.getBoneByName('Head')!,neck=p.skeleton.getBoneByName('Neck')!,chest=p.skeleton.getBoneByName('Chest')!
- const legs=p.skeleton.bones.filter(b=>/^(Foot|LowerLeg)/.test(b.name))
- const jointsToRestore=[head,neck,chest,...legs,...hands,...hands.map(wrist=>wrist.parent!)]
+ const limbs=p.skeleton.bones.filter(b=>/^(Body|Foot|UpperLeg|LowerLeg|UpperArm)/.test(b.name))
+ const jointsToRestore=[head,neck,chest,...limbs,...hands,...hands.map(wrist=>wrist.parent!)]
  const rest=jointsToRestore.map(()=>new T.Matrix4())
  const fingers=p.skeleton.bones.filter(b=>/^(Index|Middle|Ring|Pinky)[234]/.test(b.name))
  const original=fingers.map(()=>new T.Quaternion())
@@ -305,6 +373,32 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
     }else hand(p.skeleton,'R',new T.Vector3(-.198,1.354,.476),true)
    }else{
     const idle=clip==='Idle'
+    if(clip==='Walk')walkingPose(p.skeleton,frame,support,yaw)
+    if(idle){
+     // Rest one foot slightly behind the other, keeping both soles down.
+     // A slow transfer of weight and asymmetric arms break up the row of
+     // matching neutral poses on platforms and at traffic lights.
+     const transfer=Math.sin(t*2*Math.PI)*.012
+     const weight=Math.sign(yaw)*.016+transfer
+     p.skeleton.getBoneByName('Body')!.position.x+=weight
+     settleFoot(p.skeleton,'L',-.014,yaw*.135,.09+.15*Math.abs(yaw))
+     settleFoot(p.skeleton,'R',.014,-yaw*.135,-.11-.24*Math.abs(pitch))
+     chest.rotateZ(weight*.65)
+     chest.rotateY(yaw*.14)
+     for(const wrist of hands){
+      const side=wrist.name.endsWith('L')?1:-1
+      const elbow=wrist.parent!
+      const angle=(side*yaw>0?.24+Math.abs(yaw)*.62:.11)+transfer*side
+      const bend=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-angle)
+      bend.multiply(elbow.getWorldQuaternion(new T.Quaternion()))
+      elbow.quaternion.copy(elbow.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(bend))
+     }
+    }else if(clip==='Walk'){
+     const turn=Math.sin(2*Math.PI*t)
+     chest.rotateX(.052+pitch*.083)
+     chest.rotateZ(turn*.026)
+     head.rotateY(turn*.064)
+    }
     head.rotateY(yaw*(idle?.69:.22)+(idle?.17*Math.sin(t*2*Math.PI):0))
     neck.rotateX(pitch*(idle?.46:.22))
    }
