@@ -4,6 +4,9 @@ import * as T from 'three/webgpu'
 import {createRenderer,info} from './render/renderer'
 import {loadError} from './ui/loadError'
 import {game,run} from './debug'
+import cameras from '../checks/cameras.json'
+import {drive} from './move/drive'
+performance.setResourceTimingBufferSize(20000)
 async function start(){
  try{
  const config=await (await fetch('/start.json')).json()
@@ -28,8 +31,28 @@ async function start(){
  camera.lookAt(-228,35,5)
  world.update(camera.position,{x:0,z:0})
  await Promise.all([base(scene,world),world.settled()])
- Object.assign(game,{world})
- run(r,()=>r.render(scene,camera))
+ const player=drive(scene,camera,world)
+ let view:number[]|undefined
+ Object.assign(game,{world,player,setCamera:async(name:keyof typeof cameras)=>{
+  view=cameras[name]
+  if(view){
+   world.update({x:view[0],z:view[2]},{x:0,z:0})
+   await world.settled()
+  }
+ }} )
+ run(r,(dt,at)=>{
+  if(at!==undefined){
+   const x=-35+102*Math.cos(at*.286)
+   player.car.position.set(x,world.heightAt(x,-8),-8+(x+35)*.019)
+   player.car.angle=(Math.sin(at*.286)>0?1:-1)*Math.PI/2-.019
+  }
+  if(view){
+   camera.position.fromArray(view)
+   camera.lookAt(view[3],view[4],view[5])
+   camera.fov=view[6];camera.updateProjectionMatrix()
+  }else player.update(dt)
+  r.render(scene,camera)
+ })
  game.ready=true
  document.querySelector('#load')!.remove()
  }catch(e){loadError(e,start)}

@@ -106,6 +106,8 @@ export class TileWorld{
     mesh.position.set(250*i,0,250*j)
     mesh.updateMatrix()
     mesh.matrixAutoUpdate=false
+    mesh.updateMatrixWorld()
+    mesh.matrixWorldAutoUpdate=false
     this.release(id)
     this.group.add(mesh)
     this.drawn.set(id,{level,mesh})

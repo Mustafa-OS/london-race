@@ -24,7 +24,10 @@ async function check(browser,backend){
  const cdp=await page.context().newCDPSession(page)
  const resize=(width,height)=>cdp.send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
  await resize(1920,1080)
- page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
+ page.on('console',m=>{if(m.type()==='error'){
+  errors.push(m.text())
+  if(errors.length===10)void page.close()
+ }})
  page.on('pageerror',e=>errors.push(e.stack))
  page.on('requestfailed',r=>errors.push(r.url()+' '+r.failure().errorText))
  page.on('response',r=>{if(r.status()>=400)errors.push(r.url()+' '+r.status())})
@@ -53,7 +56,8 @@ async function check(browser,backend){
  } finally{await page.close()}
 }
 try{
- const browser=await chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:6000})
+ const connect=()=>chromium.connectOverCDP('http://127.0.0.1:9222',{timeout:6000})
+ const browser=await connect().catch(e=>{console.warn(e.message);return connect()})
  try{
  await check(browser,'webgl2')
  await check(browser,'webgpu')
@@ -63,7 +67,7 @@ try{
  assert.ok(reports[1].fps>=budgets.fps && reports[1].low1>budgets.low1,'PC frame budget')
  }finally{await browser.close()}
 }finally{
- console.log(dir,reports,errors)
+ console.log(dir,reports,errors.length,errors.slice(0,3))
  await writeFile(dir+'/report.json',JSON.stringify({reports,errors},null,2))
  await server.close()
 }
