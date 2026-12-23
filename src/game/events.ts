@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {courses,finished,direction,timeString,medals,title,type Course} from './race'
+import {courses,finished,launchHeading,timeString,medals,title,type Course} from './race'
 import type {Sample} from './ghost'
 import {recording} from './recording'
 import {type Roads,distance} from './places'
@@ -59,9 +59,8 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
    ;[roads]=await Promise.all([map.getRoads(),w.settled(),traffic.ready()])
    roads=roads.surface()
    path=roads.route(r.start,r.end)
-   const ahead=path.find(p=>distance(p,r.start)>7)??r.end
    c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0);c.vista=0
-   c.angle=direction(r.start,ahead)
+   c.angle=launchHeading(r,path)
    player.use(mode);player.update(0)
    traffic.reset([r.start,...path,r.end]);rail.reset();elapsed=-3;track=[];at=next=0
    const stored=JSON.parse(localStorage.getItem(key(r))??'{}')
