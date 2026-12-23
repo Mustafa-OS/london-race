@@ -76,6 +76,20 @@ export async function seatedDriver(parent:T.Group,wheel:T.Group,position:T.Vecto
  scene.updateMatrixWorld(true)
  const chest=joint('Chest'),head=joint('Head'),torso=joint('Torso')
  if(withVest)chest.add(vest())
+ // A cabin has pedals in front of the seat. The donated rig parents its
+ // shoes to Root, so reapply the ankle offset after bending both knees.
+ else for(const side of ['L','R']){
+  const knee=joint('LowerLeg'+side),shoe=joint('Foot'+side)
+  const heel=knee.worldToLocal(shoe.getWorldPosition(new T.Vector3()))
+  function pitch(bone:T.Object3D,radians:number){
+   const axis=new T.Vector3(1,0,0).applyQuaternion(bone.parent!.getWorldQuaternion(new T.Quaternion()).invert())
+   bone.quaternion.premultiply(new T.Quaternion().setFromAxisAngle(axis,radians))
+  }
+  pitch(joint('UpperLeg'+side),-.209)
+  pitch(knee,side==='L'?-.652:-.698)
+  pitch(shoe,-.49)
+  shoe.position.copy(shoe.parent!.worldToLocal(knee.localToWorld(heel)))
+ }
  const spine=torso.parent!.matrixWorld.clone(),shoulders=new T.Matrix4()
  const torsoRest=torso.quaternion.clone(),headRest=head.quaternion.clone()
  const lean=new T.Quaternion(),euler=new T.Euler()

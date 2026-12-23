@@ -340,3 +340,5 @@ Start 09:07:45 UTC. Choose Jermyn Street and its Regent Street junction against 
 16:34 UTC. Vegetation pass inspected at 1080p in checks/out/highstreet-detail, including Hyde, Eye and street 01. Six new trees at two resolutions are 1.05 MB smaller in total. Revised grass, worn soil, flowers and grates. 35 focused Vitest checks, TypeScript, 2 Python art checks and 13 GLB checks passed. Leaves still look thin edge-on and distant tree profiles repeat.
 
 16:34 UTC. Reviewed commuters at 1080p in three street views, two carriages, Trafalgar and the bike close-up. Fixed duplicate clothing and bag pairings, seated posture, shoe contact on slopes, and excess instance uploads. TypeScript and 44 focused tests passed. Angular hands and hair remain. Driver shoes appear below the car at Trafalgar, a separate model.
+
+16:42 UTC. Matched the shoe bones to each knee after posing the driver. New fleet tests measure the actual lowest posed vertex, both ankles and both hand grips through full steering. All four body styles passed. Reviewed at Trafalgar and from under the Lower Thames Street footbridge in checks/out/overpasses. No more orange feet on the road.

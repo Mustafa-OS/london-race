@@ -52,6 +52,14 @@ for(const [mode,d] of Object.entries(dimensions)){
   for(const steer of [0,1,-1,0]){
    pilot.turn(steer,17)
    frame.updateMatrixWorld(true)
+   const driver=rider.getObjectByName('Person') as T.SkinnedMesh
+   const bounds=new T.Box3().setFromObject(driver,true)
+   expect(bounds.min.y).toBeGreaterThan(.195)
+   for(const foot of ['FootL','FootR']){
+    const ankle=rider.getObjectByName(foot)!.getWorldPosition(new T.Vector3())
+    expect(ankle.z).toBeLessThan(-.67)
+    expect(ankle.y).toBeLessThan(.5)
+   }
    for(const side of ['L','R']){
     const finger=wheel.worldToLocal(rider.getObjectByName('Index2'+side)!.getWorldPosition(new T.Vector3()))
     expect(Math.abs(finger.z)).toBeLessThan(.072)
