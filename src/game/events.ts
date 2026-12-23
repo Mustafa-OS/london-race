@@ -66,7 +66,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
    traffic.reset([r.start,...path,r.end]);rail.reset();elapsed=-3;track=[];at=next=0
    const stored=JSON.parse(localStorage.getItem(key(r))??'{}')
    best=stored.time??Infinity;record=stored.track??[]
-   map.pin(r.end)
+   map.pin(r.end,[r.start,...path,r.end],r.to)
    $('nearRace').textContent='';$('timing').hidden=quit.hidden=false
    $('towards').textContent='Finish  /  '+r.to
    $('count').textContent='3'
