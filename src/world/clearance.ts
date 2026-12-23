@@ -1,3 +1,4 @@
+import {guardAt} from './quay'
 import {key} from './origin'
 import {deck,type Places,type Point,type TileWorld} from './tiles'
 import type {Parked} from './parking'
@@ -333,7 +334,7 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
   if(stock!==previous||stock.length!==count){
    previous=stock;count=stock.length;parked=fleet(stock)
   }
-  if(parked.hits(x,y,z,radius,height,ignore)||fixed.hits(x,y,z,radius,height))return true
+  if(guardAt(w,x,y,z,radius,height)||parked.hits(x,y,z,radius,height,ignore)||fixed.hits(x,y,z,radius,height))return true
   // A tree crown can extend 10.1 m past its owner's tile. Read the actual
   // resident objects, not loaded.size, so an equal-size swap evicts old bins.
   const reach=radius+11

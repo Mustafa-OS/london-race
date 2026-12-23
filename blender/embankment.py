@@ -40,15 +40,7 @@ def bank():
         if j%2==0:pin(5,4.85,j*3.2,.14,1.22,black)
     box(5,4.95,0,2,.24,273,'bcad94')
     box(5,6,0,.17,.1,272,black)
-    at(-173,0,-179,.097)
-    box(0,0,0,12,5.3,289,'716961')
-    for j in range(-44,45):
-        pin(5.5,5.25,j*3.2,.085,1.12,black)
-        if j%4==0:
-            pin(5,5.25,j*3.2,.125,4.6,black)
-            pin(5,9.85,j*3.2,.31,.81,lit)
-            pin(5,10.66,j*3.2,.43,.42,black,8,.01)
-    box(5.5,6.3,0,.14,.16,284,black)
+    # North of the bridge, quay.ts follows the actual terrain and pier approach.
 if __name__=='__main__':
     halls()
     portcullis()

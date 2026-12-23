@@ -142,7 +142,7 @@ function finish(){
 
 // Append parts directly into one indexed mesh per fitting. Flat faces keep
 // their own normals. Turned profiles have smooth normals around each ring.
-class Parts{
+export class Parts{
  private positions:number[]=[]
  private normals:number[]=[]
  private colors:number[]=[]
@@ -875,6 +875,6 @@ export function fittings(scene:T.Scene,w:TileWorld){
    if(changed)rebuild()
    lights(seconds,changed)
   },
-  async ready(){}
+  paint,async ready(){}
  }
 }

@@ -5,6 +5,7 @@ import {cityMaps} from './surfaceAtlas'
 import {outerCrown,outerLeaves} from './grove'
 import type {TileWorld} from '../world/tiles'
 import {loader} from './westminster'
+import {quay} from '../world/quay'
 import {fittings} from '../world/fittings'
 import {radial} from './post'
 
@@ -180,10 +181,12 @@ export function avenues(scene:T.Scene,w:TileWorld){
  const grove:Batch=trees(scene,w)
  const turf=meadow(scene,w)
  const fixtures=fittings(scene,w)
+ const embankment=quay(scene,w,fixtures.paint)
  let time=0
  return {
   async ready(){await Promise.all([grove.start(),fixtures.ready()])},
   update(p:T.Vector3,dt:number){
+   embankment(p)
    grove.update(p)
    if(w.expanded){fixtures.update(p,time+=dt);turf(p,dt)}
   }
