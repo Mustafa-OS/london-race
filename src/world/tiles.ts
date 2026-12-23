@@ -68,6 +68,15 @@ export function tileReader(){
  }
 }
 
+// Use the full forward-predicted range on approach. Release 90 m later on
+// departure so a change of heading won't repeatedly swap the same blocks.
+export function detailLevel(d:number,previous?:string){
+ if(d<500||d<590&&previous==='near')return 'near'
+ if(d<1500||d<1590&&(previous==='near'||previous==='mid'))return 'mid'
+ if(d<2580||d<2670&&previous)return 'far'
+ return ''
+}
+
 export class TileWorld{
  loaded=new Map<string,Data>()
  private pending=new Map<string,Promise<void>>()
@@ -149,7 +158,7 @@ export class TileWorld{
    }else if(d>1000)this.loaded.delete(id)
    if(!this.visual)continue
    // The title camera is fixed. Stage the full drive envelope after Play.
-   const level=this.expanded?(d<500?'near':d<1500?'mid':d<2580?'far':''):
+   const level=this.expanded?detailLevel(d,this.desired.get(id)):
     d<322?'near':d<732?'mid':d<1270?'far':''
    this.desired.set(id,level)
    if(!level)this.release(id)
