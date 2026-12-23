@@ -67,3 +67,24 @@ def test_connected_railings_leave_only_real_gaps():
     assert abs(sum(p[5] for p in props)-line.length)<.01
     for a,b in zip(props,props[1:]):
         assert abs((a[2]+.5*a[6])-(b[2]-.5*b[6]))<.002
+
+def test_furniture_near_facades_survives_without_displacing_existing_sites():
+    road=sh.LineString([(0,25),(130,25)])
+    roads=[(road,6,0,'',0,{'highway':'residential'})]
+    wall=sh.box(5,41,125,55)
+    lots=[(wall,1,0,0,15,{})]
+    points=[(sh.Point(35,40.88),{'natural':'tree'},2),
+            (sh.Point(35,40.88),{'natural':'tree'},3),
+            (sh.Point(64,40.88),{'amenity':'bench'},4),
+            (sh.Point(80,40.88),{'highway':'street_lamp'},5),
+            (sh.Point(112,40.88),{'amenity':'waste_basket'},6)]
+    water=sh.box(108,33,124,41)
+    world=Layout(roads,lots,points,[],sh.box(0,0,125,60),water,sh.Polygon())
+    assert world.count=={'tree':1,'lamp':1,'bench':1}
+    for k,x,_,z,a,_ in world.items[0,0]:
+        p=points[{'tree':0,'bench':2,'lamp':3}[k]][0]
+        shape=bounds(x,z,a,*DIM[k])
+        assert 0<p.distance(sh.Point(x,z))<2.29
+        assert shape.distance(wall)>=(1.24 if k=='tree' else .34)
+        assert not shape.intersects(water)
+        assert shape.distance(road)>3

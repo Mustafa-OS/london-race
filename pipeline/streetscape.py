@@ -65,9 +65,14 @@ class Layout:
             if t.get('man_made') in ('planter','street_cabinet'):k='planter' if t['man_made']=='planter' else 'works'
             if t.get('amenity') in ('bar','cafe','restaurant','pub'):k='cafe'
             if k:self.candidates[k].append((p,t,i))
+        deferred=[]
         for k in ['signal','stop','shelter','dock','tree','postbox','phonebox','lamp','bench',
                   'bollard','bin','planter','cycle','works','cafe']:
-            for p,t,i in self.candidates[k]:self.from_source(k,p,t,i)
+            for p,t,i in self.candidates[k]:
+                old=self.count[k]
+                self.from_source(k,p,t,i)
+                if self.count[k]==old and k in ('tree','lamp','bench','bin'):
+                    deferred.append((k,p))
         for g,t,i in lines:
             # Palace ornamental railings and pool walls are in the royal kit.
             if i==153405712 or 374945229<=i<=374945232:continue
@@ -83,6 +88,33 @@ class Layout:
                     self.place('railing',.5*(a+u),.5*(b+v),math.atan2(b-v,u-a),span)
         self.enrich()
         self.street_signs()
+        # A recorded fixture can clip a facade or another object even on
+        # an open square. Restore it close to the surveyed point only after
+        # the road, signs, bays and railings have reserved their footprints.
+        self.recover(deferred)
+
+    def recover(self,deferred):
+        for k,p in deferred:
+            j=self.ways.nearest(p)
+            if j is None:continue
+            g=self.roads[j][0]
+            f=_frame(g,g.project(p))
+            side=1 if (p.x-f.x)*f.dz-(p.y-f.z)*f.dx>=0 else -1
+            angle=math.atan2(-side*f.dz,side*f.dx)
+            radius={'tree':3.45,'lamp':6.1,'bench':2.52,'bin':2.1}[k]
+            if self.same(k,p.x,p.y,radius):continue
+            for r in (.83,1.59,2.28):
+                placed=False
+                for n in range(8):
+                    turn=angle+n*math.pi/4
+                    x,z=p.x+r*math.cos(turn),p.y-r*math.sin(turn)
+                    q=sh.Point(x,z)
+                    if self.same(k,x,z,radius) or self.blockers.query(q,predicate='dwithin',distance=4).size:continue
+                    if WELLS.distance(q)<2:continue
+                    if self.place(k,x,z,angle):
+                        placed=True
+                        break
+                if placed:break
 
     def neighbours(self,x,z,r):
         for i in range(math.floor((x-r)/9),math.floor((x+r)/9)+1):
