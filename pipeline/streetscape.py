@@ -5,7 +5,7 @@ import math
 from collections import Counter,defaultdict
 import shapely as sh
 import numpy as np
-from paving import _frame
+from paving import _frame,WELLS
 
 KIND={'post_box':'postbox','telephone':'phonebox','waste_basket':'bin','bench':'bench','bicycle_rental':'dock',
       'bicycle_parking':'cycle','shelter':'shelter','recycling':'bin'}
@@ -317,6 +317,9 @@ def drape(rows,mesh,ground,places):
         elif k=='lamp':
             places['lamps'].append([x,z,'',round(y,3)])
         elif k=='railing':
+            # The station model follows the mapped stair enclosure and
+            # provides its own rails. Suppress the duplicate panels.
+            if WELLS.distance(sh.Point(x,z))<.57:continue
             dx,dz=math.cos(angle)*span*.5,-math.sin(angle)*span*.5
             # Store a rise over run, shearing only the panel rails. Upright
             # pickets meet the adjacent panel even on a graded street.

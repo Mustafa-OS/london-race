@@ -111,7 +111,10 @@ def build():
     screens()
     at(-903,20.4,-1028.4,.01)
     victorian(11,15.4,sand)
-    at(-918,19.33,-987,pi-.507)
+    # Follow the Criterion edge rather than extending into the square.
+    at(-917.24,19.33,-985.14,pi-.483)
     victorian(6,19.67,'cfb189')
     shaftesbury()
     export('piccadilly')
+
+if __name__=='__main__':build()

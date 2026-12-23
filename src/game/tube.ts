@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
 import {lines,itineraries,departIn,minutesToSeconds} from './transit'
-import {carriage,sign} from '../render/interior'
+import {carriage} from '../render/interior'
+import {entrances} from '../world/stations'
+import {stationEntrances} from '../render/entrances'
 import {show,state,tip,$} from '../ui/settings'
 import {mixSound} from '../ui/audio'
 import {prefs} from '../render/quality'
@@ -14,23 +16,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
  const {car}=player,w=car.world,p=w.places
  const stations=p.stations.filter(s=>lines.some(l=>l.stops.includes(s[2])))
  const coords=(stop:string)=>stations.find(s=>s[2]===stop)!.slice(0,2) as Point
- const entrances=p.entrances.map(([x,z])=>{
-  const pt:Point=[x,z]
-  const name=stations.map(s=>s[2]).sort((a,b)=>distance(coords(a),pt)-distance(coords(b),pt))[0]
-  return {pt,name}
- }).filter(e=>distance(e.pt,coords(e.name))<128)
- const markers=new T.Group()
- const meshMat=new T.MeshStandardMaterial({color:0x263048})
- for(const {pt,name} of entrances){
-  const group=new T.Group()
-  const pole=new T.Mesh(new T.BoxGeometry(.13,3.4,.13),meshMat)
-  pole.position.y=1.7
-  const board=new T.Mesh(new T.PlaneGeometry(3.65,.48),sign('↘  '+name,'#222d62','#ffffff'))
-  board.material.side=T.DoubleSide
-  board.position.y=3.48
-  group.position.set(pt[0],5,pt[1]);group.add(board,pole);markers.add(group)
- }
- scene.add(markers)
+ const markers=stationEntrances(scene,w)
  const panel=document.createElement('section')
  panel.dataset.view='station';panel.hidden=true;panel.className='sheet'
  panel.innerHTML='<div class="panel"><div class="kicker"><span class="bars"></span>Choose direction</div><h2 id="stationName"></h2><div class="choices" id="departures"></div><button id="leaveStation">Back to street</button><button id="other">Switch ride</button></div>'
@@ -128,14 +114,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   return true
  }
  return {clock,entrances,reset(){route=undefined;clock.seconds=0},tick,update(){
-  markers.children.forEach((group,i)=>{
-   const {pt:[x,z]}=entrances[i]
-   group.visible=Math.hypot(x-car.position.x,z-car.position.z)<180
-   if(group.visible){
-    group.position.y=w.heightAt(x,z)
-    group.lookAt(car.position.x,group.position.y,car.position.z)
-   }
-  })
+  markers(car.position)
   const e=nearest()
   if(e&&(player.walking||car.kind!=='boat'))$('nearby').textContent='E   '+e.name+' station'
  }}

@@ -628,6 +628,21 @@ def _emit(mesh, box, terrain, height, level, near):
         mesh.i.extend((i,j,skirts[v],i,skirts[v],skirts[u]))
 
 
+def station_wells():
+    """One shared plan drives the actual void, handrails and collision."""
+    from pathlib import Path
+    import json
+    from math import sin,cos
+    rows=json.loads((Path(__file__).parents[1]/'src/world/portals.json').read_text(encoding='utf-8-sig'))
+    return sh.union_all([sh.Polygon([(x+u*cos(a)+v*sin(a),z-u*sin(a)+v*cos(a))
+        for u,v in ((-1.32,0),(1.32,0),(1.32,-4.84),(-1.32,-4.84))])
+        for _,x,z,a,t in rows if t=='steps'])
+
+
+WELLS=station_wells()
+sh.prepare(WELLS)
+
+
 def _layer(near, mid, box, rows, points, height, ground, river, level):
     envelope = box.buffer(21, join_style='mitre')
     streets, paths, cycles = [], [], []
@@ -667,6 +682,8 @@ def _layer(near, mid, box, rows, points, height, ground, river, level):
     if level == 0 and river.intersects(box):
         land = land.difference(river)
     land = land.difference(_bespoke(box, level == 1))
+    if not level and WELLS.intersects(box):
+        land = land.difference(WELLS)
     if not land.area:
         return EMPTY
     if land.geom_type not in ('Polygon','MultiPolygon'):
@@ -689,4 +706,6 @@ def pave(near, mid, box, roads, points, height, ground, river, parks):
                                height, ground, river, level)
             if not level:
                 ground_plan = footprint
+    if WELLS.intersects(box):
+        ground_plan = ground_plan.union(WELLS.intersection(box))
     return ground_plan

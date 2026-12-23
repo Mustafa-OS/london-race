@@ -1,3 +1,4 @@
+import {entrances} from './stations'
 import {guardAt} from './quay'
 import {key} from './origin'
 import {deck,type Places,type Point,type TileWorld} from './tiles'
@@ -325,6 +326,22 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
  bridges(fixed)
  millennium(fixed)
  monuments(fixed)
+ // Surface and subway scenes meet at each threshold. No one should walk
+ // sideways through the railings, or drive onto the descending stair.
+ for(const {pt:[x,z],angle,type} of entrances){
+  const base=w.heightAt(x,z)
+  const portal=fixed.at(x,base, z,angle)
+  const low=base?-2:-4,h=base?5.6:36
+  if(type==='arcade'){
+   portal.box(0,low,-1.65,59.4,h,1.01)
+   for(let k=-6;k<=7;k++)portal.box(4.56*k-2.28,low,.71,.785,h,.801)
+  }
+  if(type==='steps')portal.box(0,low,-2.42,2.96,h,5)
+  else{
+   portal.box(0,low,type==='arcade'?-2.95:-.68,3.7,h,type==='arcade'?3.15:2.14)
+   for(const side of [-1,1])portal.box(side*1.67,low,0,.28,h,1.4)
+  }
+ }
  const plants=planting(w.places)
  const cache=new WeakMap<object,Grid>()
  let previous:readonly Parked[]|undefined,parked=new Grid(),count=0
