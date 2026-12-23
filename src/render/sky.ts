@@ -6,12 +6,12 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  const [sky,field]=await Promise.all([new HDRLoader().loadAsync('/art/dusk.hdr'),request('/art/lighting.json')])
  sky.mapping=T.EquirectangularReflectionMapping
  scene.background=scene.environment=sky
- scene.environmentIntensity=.67
+ scene.environmentIntensity=.84
  scene.backgroundIntensity=.48
  scene.fog=new T.FogExp2(0xbe9295,.00108)
- const sun=new T.DirectionalLight(0xffb374,2.6)
+ const sun=new T.DirectionalLight(0xffbd8a,2.26)
  sun.position.set(-97,7.51,24)
- const hemi=new T.HemisphereLight(0x9fc4ff,0xd69d8e,.66)
+ const hemi=new T.HemisphereLight(0xc5dcff,0xe0b4a5,1.08)
  scene.add(sun,hemi,sun.target)
  r.shadowMap.enabled=true
  sun.castShadow=true

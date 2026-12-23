@@ -2,7 +2,7 @@ import {mirrors} from './materials'
 export type Quality='low'|'normal'|'high'|'ultra'
 export const qualities:Quality[]=['low','normal','high','ultra']
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches
-export const prefs={quality:'normal' as Quality,blur:!reduce,camera:!reduce,spray:true,sound:true}
+export const prefs={quality:'normal' as Quality,camera:!reduce,spray:true,sound:true}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('lr.settings')||'{}'))}catch{}
 export function applyQuality(q:Quality){
  prefs.quality=q

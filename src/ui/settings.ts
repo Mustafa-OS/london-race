@@ -25,7 +25,7 @@ export function settings(){
  <section id="pause" class="sheet" data-view="pause">
  <div class="panel"><div class="kicker"><span class="bars"></span>London Race</div>
  <h2>Settings</h2><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
- ${(['sound','spray','camera','blur'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect','Motion blur'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
+ ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
  <p>WASD or arrows to drive · Space to drift<br>M for map and races · E to switch or ride the Tube<br>F near a race start · R to retry · Esc to pause<br>Gamepad steering and triggers supported</p>
  <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. Planned with Claude, built with Codex.</p></details>
  <button class="primary" id="resume">Back</button>
@@ -43,7 +43,7 @@ export function settings(){
  const quality=$('quality') as HTMLSelectElement
  quality.value=prefs.quality
  quality.onchange=()=>applyQuality(quality.value as Quality)
- for(const name of ['blur','camera','spray','sound'] as const){
+ for(const name of ['camera','spray','sound'] as const){
   const el=$(name) as HTMLInputElement
   el.checked=prefs[name]
   el.onchange=()=>{prefs[name]=el.checked;applyQuality(prefs.quality)}

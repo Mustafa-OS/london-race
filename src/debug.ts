@@ -29,9 +29,13 @@ export function run(r:WebGPURenderer,draw:(dt:number,driveAt?:number)=>void){
   r.setOutputRenderTarget(target)
   const queue=(r.backend as any).device.queue
   const frames:number[]=[],pending:Promise<void>[]=[]
+  // Each post-processing pass is cached for one Three frame. Explicitly step
+  // each offline draw too, otherwise the benchmark times copies of a cached scene.
+  r.frameAutoUpdate=false
   let t=performance.now(),start=t
   try{
    while(t-start<50000){
+    r.updateFrame()
     draw((frames.at(-1)??8)/1000,(t-start)/1000)
     pending.push(queue.onSubmittedWorkDone())
     if(pending.length<3)continue
@@ -41,7 +45,7 @@ export function run(r:WebGPURenderer,draw:(dt:number,driveAt?:number)=>void){
     if(t-start>5000)frames.push(now-t)
     t=now
    }
-  }finally{await Promise.all(pending);testing=false
+  }finally{r.frameAutoUpdate=true;await Promise.all(pending);testing=false
    r.setOutputRenderTarget(null)
    r.setRenderTarget(null)
    display=undefined

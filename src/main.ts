@@ -1,3 +1,4 @@
+import {finish} from './render/finish'
 import {events} from './game/events'
 import {icons} from './world/landmarks'
 import {tube} from './game/tube'
@@ -66,7 +67,7 @@ async function start(){
  }
  applyQuality(prefs.quality)
  let uiTime=0
- const canvas=document.querySelector<HTMLCanvasElement>('#game')!
+ const present=finish(r,scene,camera)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
  if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,async pose(p:number[],interior?:()=>void){
@@ -122,14 +123,13 @@ async function start(){
     hud(car.speed,names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
    }
    mixSound(car.speed,car.kind,prefs.sound&&active)
-   canvas.style.filter='contrast(1.12) saturate(1.18) blur('+(active&&prefs.blur?Math.max(0,Math.abs(car.speed)-19)*.052:0)+'px)'
   }
   lamps()
   wet(camera.position)
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)
   light(camera.position)
-  r.render(scene,camera)
+  present()
  })
  game.ready=true
  document.querySelector('#load')!.remove()
