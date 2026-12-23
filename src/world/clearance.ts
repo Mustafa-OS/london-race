@@ -1,4 +1,5 @@
 import {entrances} from './stations'
+import {crossings} from './crossings'
 import {guardAt} from './quay'
 import {key} from './origin'
 import {deck,type Places,type Point,type TileWorld} from './tiles'
@@ -401,6 +402,18 @@ function avenue(grid:Grid,w:TileWorld,{trees,lamps}:Planting){
 export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
  const fixed=new Grid()
  bridges(fixed)
+ for(const c of crossings){
+  const g=fixed.at(c.x,0,c.z,-Math.atan2(c.dz,c.dx))
+  for(const s of c.piers)g.box(s,-2,0,6.4,c.height(s)+1.13,c.w*2+2.1)
+  for(const side of [-1,1])for(let i=0;i<c.length;i+=20){
+   const a=Math.max(i,2),b=Math.min(i+20,c.length-2)
+   if(a>=b)continue
+   const slope=(c.height(b)-c.height(a))/(b-a)
+   for(const z of c.carriage?[c.w-.16]:[22.09,c.w-.16]){
+    g.box((a+b)*.5,c.height((a+b)*.5)-.18,side*z,b-a,1.61,.274,slope)
+   }
+  }
+ }
  millennium(fixed)
  monuments(fixed)
  // The Westminster arcade spans two collision tiles. Register the long
@@ -428,6 +441,21 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
  }
  const plants=planting(w.places)
  const cache=new WeakMap<object,Grid>()
+ const railCache=new WeakMap<Float32Array,Grid>()
+ function railings(rows:Float32Array){
+  let g=railCache.get(rows)
+  if(g)return g
+  g=new Grid()
+  for(let i=0;i<rows.length;i+=7){
+   const x=rows[i],z=rows[i+1],u=rows[i+2],v=rows[i+3],a=rows[i+4],b=rows[i+5],r=rows[i+6]
+   const d=Math.hypot(u-x,v-z)
+   if(d<.001)continue
+   g.at((x+u)/2,(a+b)/2,(z+v)/2,-Math.atan2(v-z,u-x))
+    .box(0,-.25,0,d,r>.3?1.47:3.17,2*r,(b-a)/d)
+  }
+  railCache.set(rows,g)
+  return g
+ }
  let previous:readonly Parked[]|undefined,parked=new Grid(),count=0
  function blocked(x:number,y:number,z:number,radius:number,height:number,ignore?:string){
   // parking.update publishes a new nearby array after pickups and returns.
@@ -454,6 +482,8 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
      cache.set(tile,grid)
     }
     if(grid.hits(x,y,z,radius,height))return true
+    const rails=w.pavement(i,j)?.railings
+    if(rails&&railings(rails).hits(x,y,z,radius,height))return true
    }
   }
   return false

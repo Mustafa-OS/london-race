@@ -1,4 +1,4 @@
-import {elevations} from './facades'
+import {elevations,frontRailings} from './facades'
 import {paving} from './pavement'
 import {palette} from './palette'
 // Only the single-primitive tile format emitted by pipeline/mesh.py is accepted.
@@ -16,6 +16,11 @@ export function unpack(data:ArrayBuffer,level:string){
  const {uv,dry}=palette(colors,index,level==='near')
  const fronts=level==='near'&&doc.extras?.facades?elevations(doc.extras.facades):[]
  const floor=level==='near'?paving(positions,index,colors):undefined
+ if(floor&&doc.extras){
+  const rows:number[]=doc.extras.guards??[]
+  frontRailings(doc.extras.facades??[],(x,z,u,v,a,b,r)=>{rows.push(x,z,u,v,a,b,r)})
+  if(rows.length)floor.railings=new Float32Array(rows)
+ }
  return {positions,colors,index,uv,dry,bounds,fronts,floor}
 }
 

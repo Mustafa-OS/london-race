@@ -12,6 +12,7 @@ import shapely as sh
 
 from heights import metres
 from mesh import polys
+import crossings
 
 
 ASPHALT, PATCH = 0x1c1c21, 0x0c1c1c21
@@ -165,7 +166,7 @@ def _cycle(frame):
                [(.42,-.28), (.42,-.11)], [(.31,.19), (.47,.1), (.47,.26)]]
     for r in (-.43,.43):
         strokes.append([(.29*math.sin(t), r+.195*math.cos(t)) for t in np.linspace(0,2*math.pi,11)])
-    return _stroke(sh.MultiLineString([[frame.at(s,r) for s,r in line] for line in strokes]), .061)
+    return _stroke(sh.MultiLineString([[frame.at(s,r*.782) for s,r in line] for line in strokes]), .061)
 
 
 def _drain(paint, frame):
@@ -214,7 +215,7 @@ def _lanes(paint, line, width, tags, one, protected):
             paint[CYCLE].append(_strip(line, *sorted((side*half, r))))
             paint[WHITE].append(_strip(line, r-.057, r+.057))
             for s in np.arange(min(12., line.length*.5), line.length-.75, 38.):
-                symbol = _cycle(_frame(line, s).move(0, r+(w-.22)*.5*side, -side))
+                symbol = _cycle(_frame(line, s).move(0, r+w*.5*side, -side))
                 if not protected.intersects(symbol):
                     paint[WHITE].append(symbol)
             edges[0 if side < 0 else 1] = r
@@ -617,6 +618,8 @@ def bridge_height(roads, ground):
         if -984<x<-958 and -177<z<-126:
             u=(x+970.91)*.3446+(z+151.35)*.9387
             return 3.54+.0117*u-.002*u*u
+        level=crossings.at(x,z)
+        if level is not None:return level
         p = sh.Point(x,z)
         j = min(tree.query_nearest(p))
         return float(np.interp(lines[j].project(p), *profiles[j][:2]))
@@ -635,7 +638,10 @@ def _emit(mesh, box, terrain, height, level, near):
     points = list(lookup)
     x,z = np.asarray(points).T
     if level == 1:
-        vehicle_y = foot_y = np.array([height(a,b) for a,b in points])
+        vehicle_y = np.array([height(a,b) for a,b in points])
+        foot_y = vehicle_y.copy()
+        if not walks.is_empty:
+            foot_y[_classify(walks.buffer(.003),x,z)] += .145
     else:
         base = np.array([height(a,b)+5*level for a,b in points])
         vehicle_y = base+.12
@@ -663,7 +669,7 @@ def _emit(mesh, box, terrain, height, level, near):
             other = boundary.pop(edge, None)
             if other is None:
                 boundary[edge] = street
-            elif other != street and level != 1:
+            elif other != street and (level!=1 or foot_y[u]!=vehicle_y[u] or foot_y[v]!=vehicle_y[v]):
                 # This edge has road on one side and the raised footway on
                 # the other. Reuse vertices along the length of the riser.
                 i = vertex(u, True, RISER)
@@ -675,14 +681,23 @@ def _emit(mesh, box, terrain, height, level, near):
     # Never close a tile boundary with a vertical face.
     xmin,zmin,xmax,zmax = box.bounds
     skirts = {}
+    edge_colour = RISER
+    if level == 1:
+        # The underside faces the road. Keep the whole fascia in concrete
+        # so that the pavement dither never cuts holes in an overhead slab.
+        edge_colour = 0x07463f38
+        for i, (a,y,b) in enumerate(positions[True]):
+            skirts[i]=mesh.vert(a,y-.54,b,0x07272321)
+        for a,b,c in indices:
+            mesh.i.extend((skirts[a],skirts[c],skirts[b]))
     for (u,v), street in boundary.items():
         if x[u] == x[v] and x[u] in (xmin,xmax) or z[u] == z[v] and z[u] in (zmin,zmax):
             continue
         for p in (u,v):
             if p not in skirts:
                 a, y, b = positions[street][p]
-                skirts[p] = mesh.vert(a,y-(.54 if level == 1 else .9),b,RISER)
-        i, j = vertex(u, street, RISER), vertex(v, street, RISER)
+                skirts[p] = mesh.vert(a,y-.9,b,RISER)
+        i, j = vertex(u, street, edge_colour), vertex(v, street, edge_colour)
         mesh.i.extend((i,j,skirts[v],i,skirts[v],skirts[u]))
 
 
@@ -736,6 +751,38 @@ def _layer(near, mid, box, rows, points, height, ground, river, level):
             kerb = ribbon(.232)
             if not islands.is_empty:
                 kerb = _clean(kerb.difference(islands.buffer(-.2)))
+    if level==1:
+        # The motor ways alone omit the median, the kerbs and the slab
+        # between each outer lane and its separately mapped footway.
+        for span in crossings.spans:
+            if not span.envelope.intersects(box):
+                continue
+            road=road.difference(span.mask)
+            paths=paths.difference(span.mask)
+            cycles=cycles.difference(span.mask)
+            paint=[(col,shape.difference(span.mask)) for col,shape in paint]
+            walks=walks.union(span.edge)
+            if not span.carriage:continue
+            road=road.union(span.street)
+            kerb=kerb.union(span.street.buffer(.225,cap_style='flat').intersection(span.edge))
+            white=[]
+            white.extend(_dashes(span.axis,.117,4.,2.73))
+            for sign in [-1,1]:
+                # Two through lanes per direction on London and Blackfriars,
+                # one on Southwark and the principal span of Waterloo.
+                dual=span.id in ('london','blackfriars')
+                if dual:
+                    white.extend(_dashes(sh.offset_curve(span.axis,sign*3.425),.109))
+                    if span.id=='london':
+                        paint.append((BUS,_strip(span.axis,*sorted((sign*3.425,sign*6.87)))))
+                edge=6.87 if dual else span.carriage-2.12
+                white.append(_stroke(sh.offset_curve(span.axis,sign*edge),.151))
+                paint.append((CYCLE,_strip(span.axis,*sorted([sign*edge,sign*span.carriage]))))
+                for d in range(18,int(span.axis.length)-4,42):
+                    white.append(_cycle(_frame(span.axis,d).move(0,sign*(edge+span.carriage-.31)/2,-sign)))
+                for edge in [.168,.358]:
+                    paint.append((RED,_stroke(sh.offset_curve(span.axis,sign*(span.carriage-edge)),.093)))
+            paint.append((WHITE,_merge(white)))
     land = _merge([road, walks, cycles, paths]).intersection(box)
     if level == 0 and river.intersects(box):
         land = land.difference(river)
@@ -767,3 +814,79 @@ def pave(near, mid, box, roads, points, height, ground, river, parks):
     if WELLS.intersects(box):
         ground_plan = ground_plan.union(WELLS.intersection(box))
     return ground_plan
+
+def overpasses(near, mid, box, roads, ground, deck, river):
+    """Separate footbridges over ordinary roads, away from landmark bridges."""
+    walks=[(g,w) for g,w,k,*_ in roads if k==3 and g.length>3 and g.intersects(box)]
+    if not walks:return
+    lanes=[g.buffer(w*.5+.28) for g,w,k,*_ in roads if not k]
+    if not lanes:return
+    traffic=_merge(lanes)
+    avoid=_bespoke(box,True).union(_merge([s.mask for s in crossings.spans]))
+    foot=[g.buffer(w*.5) for g,w,k,*_ in roads if k in (1,3)]
+    footprint=_merge(foot)
+    dark,edge,beam,stone=0x091b2021,0x09444035,0x092c3435,0x074c443e
+    def solid(m,p,lo,hi,col):
+        m.polygon(p,hi,col,lo,col)
+    def bar(m,a,b,r,h,col):
+        x,y,z=a
+        u,t,v=b
+        length=math.hypot(u-x,v-z)
+        if length<.001:return
+        dx,dz=(u-x)*r/length,(v-z)*r/length
+        def corners(x,y,z):
+            return [(x-dz,y-h,z+dx),(x-dz,y+h,z+dx),(x+dz,y+h,z-dx),(x+dz,y-h,z-dx)]
+        left,right=corners(x,y,z),corners(u,t,v)
+        for i in range(4):
+            m.quad(left[i-1],left[i],right[i],right[i-1],col)
+    for g,w in walks:
+        if not g.intersects(traffic) or g.intersects(avoid) or g.intersects(river):continue
+        # Columns go on the two kerbs, never in a live lane. Try going
+        # out towards the rounded landing before searching further in.
+        used=[]
+        for end in (False,True):
+            for s in [-.38,.06,.55,1,1.6,2.3,3.1]:
+                d=max(0,min(g.length,g.length-s if end else s))
+                f=_frame(g,d)
+                if s<0:f=f.move(-s if end else s,0)
+                x,z=f.x,f.z
+                p=f.box(0,0,.83,min(w*.74,1.54))
+                if not box.covers(sh.Point(x,z)) or traffic.intersects(p):continue
+                if any(math.hypot(x-a,z-b)<2.6 for a,b in used):break
+                y=ground.grid(x,z)
+                cap=deck(x,z)-.42
+                if cap-y<1.6:break
+                used.append((x,z))
+                for m in (near,mid):
+                    solid(m,p,y-.32,cap-.37,stone)
+                    solid(m,f.box(0,0,1.28,w*.91),cap-.48,cap+.21,beam)
+                solid(near,f.box(0,0,1.04,min(w*.87,1.72)),y-.13,y+.56,beam)
+                solid(near,f.box(0,0,1.12,min(w*.89,1.78)),y+.56,y+.67,edge)
+                near.guards.extend([*f.at(0,-min(.37*w,.77)),*f.at(0,min(.37*w,.77)),y,y,.48])
+                break
+        n=max(1,math.ceil(g.length/1.69))
+        frames=[_frame(g,d) for d in np.linspace(0,g.length,n+1)]
+        for sign in (-1,1):
+            for j,(a,b) in enumerate(zip(frames,frames[1:])):
+                u,v=a.at(0,sign*(w/2+.15))
+                x,z=b.at(0,sign*(w/2+.15))
+                if not box.covers(sh.Point((a.x+b.x)/2,(a.z+b.z)/2)):continue
+                if sh.contains_xy(footprint,(u+x)/2,(v+z)/2):continue
+                r=sign*(w/2-.074)
+                ax,az=a.at(0,r)
+                bx,bz=b.at(0,r)
+                ay,by=deck(ax,az),deck(bx,bz)
+                near.guards.extend([ax,az,bx,bz,ay,by,.076])
+                for h,half,thick,col in [(-.345,.145,.177,beam),(-.523,.18,.037,dark),
+                        (-.115,.163,.046,edge),(.113,.073,.069,dark),(.556,.022,.023,beam),
+                        (1.132,.059,.051,dark),(1.201,.053,.021,edge)]:
+                    bar(near,(ax,ay+h,az),(bx,by+h,bz),half,thick,col)
+                    if h==1.132:bar(mid,(ax,ay+h,az),(bx,by+h,bz),.063,.065,dark)
+                for f,y in ([(a,ay),(b,by)] if j==n-1 else [(a,ay)]):
+                    solid(near,f.box(0,r,.084,.087),y-.13,y+1.165,dark)
+                    solid(mid,f.box(0,r,.09,.09),y-.13,y+1.165,dark)
+                for i in range(1,8):
+                    t=i/8
+                    x,z=ax+(bx-ax)*t,az+(bz-az)*t
+                    y=ay+(by-ay)*t
+                    solid(near,sh.box(x-.015,z-.015,x+.015,z+.015),y+.162,y+1.116,dark)

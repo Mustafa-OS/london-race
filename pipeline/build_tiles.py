@@ -10,7 +10,7 @@ from extract import features
 from heights import building_height,metres
 from mesh import Mesh,polys
 from tile import tile, masks
-from paving import walking_profiles
+from paving import walking_profiles, Frame
 from architecture import carve,corner_lots
 from streetscape import Layout
 from horizon import skyline as horizon
@@ -150,6 +150,12 @@ def main():
         dump(maps/'blocks.json',[[round(coord*2) for a,b in list(p.simplify(.73).exterior.coords)[:-1] for coord in (a,b)] for p,i,y,m,h,t in towers if p.area>20 and m<2.6 and area.intersects(p)])
         dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
     layout=Layout(roads,towers,groups['point'],groups['line'],test if pilot else area,river,parks,None if pilot else scenery)
+    # Include both the bike and space to mount or return it. A facade may
+    # start in a neighbouring tile, so use one spatial index for the city.
+    ground.bays=sh.STRtree([Frame((x,z),math.cos(a),-math.sin(a)).box(
+        .15 if k=='cycle' else 0,.93,5.55 if k=='dock' else 2.35,2.4)
+        for rows in layout.items.values() for k,x,_,z,a,_ in rows
+        if k in ('dock','dock2','extension','cycle')])
     places['signals']=layout.signals
     if not pilot:
         places['docks']=layout.racks

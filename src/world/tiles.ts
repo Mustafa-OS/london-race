@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {onCrossing} from './crossings'
 import {approach} from './ramps'
 import {underfoot,type Pavement} from './pavement'
 import {atRoads,wallBounds} from './proximity'
@@ -287,7 +288,7 @@ export class TileWorld{
    })
   }
  }
- surface(x:number,z:number,previousY=Infinity){
+ surface(x:number,z:number,previousY=Infinity,motor=false){
   const data=this.loaded.get(key(x,z))
   if(!data)return {y:0,kind:9}
   if(bridge(x,z))return {y:deck(x),kind:1}
@@ -295,11 +296,13 @@ export class TileWorld{
   if(Math.abs(across)<8.7&&along>-163&&along<158)return {kind:1,y:13.64-.0137*Math.abs(along)-.0115*Math.max(0,along-46)}
   const ramp=approach(x,z,across,along)
   if(ramp!==undefined)return {kind:0,y:ramp}
-  if(z<=-840&&z>=-1250&&(z<=-916?Math.abs(x-1552.312+.0144*(z+916))<2.1:x>1545&&x<1558)){
+  if(!motor&&z<=-840&&z>=-1250&&(z<=-916?Math.abs(x-1552.312+.0144*(z+916))<2.1:x>1545&&x<1558)){
    const i=footbridge.findIndex(([s])=>s>=-z)
    const [s,h]=footbridge[i],[p,q]=footbridge[Math.max(0,i-1)]
    return {kind:3,y:q+(h-q)*(-z-p)/(s-p||1)}
   }
+  const deckLevel=onCrossing(x,z)
+  if(deckLevel&&previousY>deckLevel.y-2.45)return deckLevel
   let best=Infinity,y=0,kind=9
   for(const r of atRoads(x,z,data.roads)){
    if(x<Math.min(r[0],r[2])-r[4]||x>Math.max(r[0],r[2])+r[4]||
@@ -309,6 +312,10 @@ export class TileWorld{
     const level=r[6]+t*(r[7]-r[6])
     // A buried path often crosses a street. Only join from its own elevation.
     if(r[5]<0&&Math.abs(level-previousY)>1.8)continue
+    // A footbridge may be directly over the lane centre, even on a
+    // traffic actor's first frame when it has no previous altitude.
+    if(motor&&r[5]===3)continue
+    if((r[5]===1||r[5]===3)&&level>previousY+2.45)continue
     best=d/r[4];kind=r[5];y=level
    }
   }

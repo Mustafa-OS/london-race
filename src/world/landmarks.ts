@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {crossings} from './crossings'
 import {capsules} from './capsules'
 import {roadFinish} from '../render/wetRoad'
 import {patina} from '../render/patina'
@@ -21,11 +22,13 @@ export async function icons(scene:T.Scene,world:TileWorld){
  const displayed=new Map<string,T.Group>()
  const rows=Object.entries(landmarks).filter(([id])=>id!=='eye')
  rows.push(['arch',['Wellington Arch',-2054.95,-148.59]])
+ for(const {id,x,z,u,v} of crossings)rows.push(['span-'+id,[id,(x+u)/2,(z+v)/2]])
  function stream(p:T.Vector3,initial=false){
   const pending:Promise<unknown>[]=[]
   for(const [id,[,x,z]] of rows){
    const d=Math.hypot(x-p.x,z-p.z)
-   const wanted=initial?d<520:d<(id==='shard'?3300:1750)
+   const span=id.startsWith('span-')
+   const wanted=initial?d<520:d<(id==='shard'?3300:span?1530:1750)
    if(wanted&&!loaded.has(id))loaded.set(id,model(id).then(m=>{
     if(id==='shard')m.traverse(o=>{
      if(o instanceof T.Mesh&&!o.material.emissive.getHex()){
@@ -34,7 +37,7 @@ export async function icons(scene:T.Scene,world:TileWorld){
       o.material.envMapIntensity=1.13
      }
     })
-    else if(!['hyde','james'].includes(id))patina(m,id==='millennium'?'steel':id==='tate'?'bankside':id==='fortress'?'tudor':'stone')
+    else if(!['hyde','james'].includes(id))patina(m,span?'pier':id==='millennium'?'steel':id==='tate'?'bankside':id==='fortress'?'tudor':'stone')
     m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
     if(id==='towerbridge'&&world.road)m.traverse(o=>{
      if(!(o instanceof T.Mesh))return
@@ -44,7 +47,7 @@ export async function icons(scene:T.Scene,world:TileWorld){
     scene.add(m);displayed.set(id,m);return m
    }))
    const mesh=displayed.get(id)
-   if(mesh)mesh.visible=d<2300||id==='shard'
+   if(mesh)mesh.visible=d<(span?1580:2300)||id==='shard'
    if(wanted)pending.push(loaded.get(id)!)
   }
   return Promise.all(pending)

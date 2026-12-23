@@ -1,7 +1,7 @@
 import math,json
 from architecture import building
 from streetscape import drape
-from paving import pave,bridge_height
+from paving import pave,bridge_height,overpasses
 from mesh import Mesh,polys
 from geography import ring,point,lines
 import shapely as sh
@@ -87,6 +87,7 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
                 if bridge:index['bridges'].append(round(h,2))
                 collision['roads'].append([*point((a,b,u,v)),round(w/2,2),k,round(h,2),round(j,2)])
     collision['props']=drape(props,near,ground,places)
+    overpasses(near,mid,box,roads,ground,deck,river)
     def spatial(rows):return rows,sh.STRtree([r[0] for r in rows])
     neighbours=spatial(towers)
     drives=spatial([r for r in roads if r[2]==0])
@@ -114,7 +115,11 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
         if -293<cx<-208 and -90<cz<-29:continue
         if i in (3579933,1433652200) or 108<cx<230 and -218<cz<-40:continue
         building(meshes,p,base,low,h,t,ground,neighbours,drives,shops,river,names)
-    for a,b,u,v,*rest in near.faces:
+    for face in near.faces:
+        a,b,u,v,*rest=face
+        if rest[10] and rest[14]>2.04 and len(ground.bays.query(
+                sh.LineString([(a,b),(u,v)]),predicate='dwithin',distance=1.78)):
+            face[18]=2
         if not rest[8]:continue
         length=math.dist((a,b),(u,v))
         for n in range(math.ceil(length/7)):

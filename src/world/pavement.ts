@@ -2,7 +2,7 @@
 // distance use the actual paving and kerb triangles, including grade changes.
 // The index points into the original GLB buffers and dies with its near mesh.
 const n=64,unit=n/250
-export type Pavement={positions:Float32Array,index:Uint32Array,colors:Uint8Array,addresses:Uint32Array,grass:boolean}
+export type Pavement={positions:Float32Array,index:Uint32Array,colors:Uint8Array,addresses:Uint32Array,grass:boolean,railings?:Float32Array}
 export type Sample={y:number,finish:number,slopeX:number,slopeZ:number}
 const bin=(coordinate:number)=>Math.max(0,Math.min(n-1,Math.floor(coordinate*unit)))
 

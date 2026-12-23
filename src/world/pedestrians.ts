@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {crowd,luggage,rigOf,type CrowdMember} from '../render/crowd'
 import {bridge,deck,type TileWorld} from './tiles'
+import {crossings as spans} from './crossings'
 import {clearance} from './clearance'
 import {signalPhase} from './fittings'
 import {atRoads} from './proximity'
@@ -121,6 +122,23 @@ function candidates(w:TileWorld,blocked:Blocked,px:number,pz:number,inner:number
   const c=landings.get(id)
   if(c)offer(c.x,c.z,atan2(c.dx,c.dz),id,c)
  }
+ // Walk each actual pavement strip on the Thames, including both of
+ // the Jubilee paths either side of the railway. Alternate passing sides.
+ for(const c of spans){
+  const start=c.along(px,pz)
+  if(start< -reach||start>c.length+reach||abs(c.across(px,pz))>reach+c.w)continue
+  const from=c.carriage||21.95
+  for(let i=Math.max(0,Math.floor((start-reach)/12));i*12<min(c.length,start+reach);i++){
+   for(const side of [-1,1])for(const direction of [-1,1]){
+    const id=identity(c.x+i*3+direction,c.z+side*3)
+    const s=i*12+1.1+9.8*hash(id)
+    if(s>=c.length-1)continue
+    const r=side*((from+c.w)*.5+.17*(hash(id+1)-.5))+direction*min(.71,(c.w-from)*.156)
+    const x=c.x+c.dx*s-c.dz*r,z=c.z+c.dz*s+c.dx*r
+    offer(x,z,atan2(direction*c.dx,direction*c.dz),id)
+   }
+  }
+ }
  // On the bespoke bridge the two footways are part of the landmark,
  // independent of the terrain tiles. Keep both directions on each side.
  if(abs(pz+12)<reach+17&&abs(px+35)<reach+130){
@@ -169,6 +187,7 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
  const landings=new Map<number,Crossing|null>()
  const traffic:Volume[]=[]
  let px=Infinity,pz=Infinity,terrain=-1,count=0
+ let awaitingGround=false
  let speed=0,ux=0,uz=0,vx=0,vz=0,py=0,half=0,length=0,cosine=1,sine=0
  let time=0
  function proximity(screen:T.Vector3,velocity:T.Vector3,cars:readonly TrafficBody[],mode?:Mode,yaw?:number){
@@ -541,7 +560,13 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
    if(dt>0)travel(a,min(.1,dt),car)
    if(!rescue(a,car))agents.splice(i,1)
   }
-  if(moved>=9||changed&&agents.length<12)populate(moved>75||dt===0||!agents.length)
+  // After a teleport, a neighbouring tile can arrive first and use up
+  // the population threshold. Seed the central pavement when it arrives.
+  if(moved>75)awaitingGround=true
+  const i=Math.floor(ux/250),j=Math.floor(uz/250)
+  const arrived=awaitingGround&&w.loaded.has(i+'_'+j)&&!!w.pavement(i,j)
+  if(arrived)awaitingGround=false
+  if(moved>=9||arrived||changed&&agents.length<12)populate(moved>75||arrived||dt===0||!agents.length)
  }
  return {agents:agents as readonly Member[],update}
 }

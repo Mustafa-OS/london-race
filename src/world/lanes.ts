@@ -128,9 +128,9 @@ function grade(w:TileWorld,c:Actor,distance=0,near=true){
   c.y=q.y
   c.pitch=clamp(Math.atan(c.dx*q.slopeX+c.dz*q.slopeZ),-.18,.18)
  }else{
-  const s=w.surface(c.x,c.z,c.y||Infinity)
+  const s=w.surface(c.x,c.z,c.y||Infinity,true)
   c.y=s.y
-  c.pitch=clamp((w.surface(c.x+c.dx*1.48,c.z+c.dz*1.48,s.y).y-w.surface(c.x-c.dx*1.48,c.z-c.dz*1.48,s.y).y)/2.96,-.165,.165)
+  c.pitch=clamp((w.surface(c.x+c.dx*1.48,c.z+c.dz*1.48,s.y,true).y-w.surface(c.x-c.dx*1.48,c.z-c.dz*1.48,s.y,true).y)/2.96,-.165,.165)
  }
 }
 

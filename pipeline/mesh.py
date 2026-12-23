@@ -18,6 +18,7 @@ class Mesh:
         self.c=[]
         self.i=[]
         self.faces=[]
+        self.guards=[]
 
     def vert(self,x,y,z,col):
         self.v.append((x-self.x,y,z-self.z))
@@ -57,6 +58,7 @@ class Mesh:
             dict(bufferView=1,count=len(v),componentType=5121,type='VEC4',normalized=True),
             dict(bufferView=2,count=len(self.i),componentType=5125,type='SCALAR')])
         if self.faces:doc['extras']={'facades':self.faces,'origin':[self.x,self.z]}
+        if self.guards:doc.setdefault('extras',{})['guards']=[round(v,4) for v in self.guards]
         j=json.dumps(doc,separators=(',',':')).encode()
         j+=b' '*(-len(j)%4)
         file.write_bytes(struct.pack('<4sIII4s',b'glTF',2,len(blob)+len(j)+28,len(j),b'JSON')+j+struct.pack('<I4s',len(blob),b'BIN\0')+blob)

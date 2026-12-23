@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {inside,type Point,type TileWorld} from './tiles'
+import {pierDistance} from './crossings'
 import {riverFleet} from '../render/riverFleet'
 
 const {sin,cos,hypot,abs,PI}=Math
@@ -46,6 +47,14 @@ export function fairway(){
   const a=points[Math.max(0,i-2)],b=points[Math.min(count,i+2)]
   const ds=hypot(b.x-a.x,b.z-a.z)
   points[i].fx=(b.x-a.x)/ds;points[i].fz=(b.z-a.z)/ds
+ }
+ // Limit avoidance manoeuvres near bridge piers. Begin tapering well
+ // before reaching a caisson so that ferries hold a smooth heading.
+ for(const p of points){
+  for(const sign of [-1,1]){
+   const distance=pierDistance(p.x-p.fz*p.lane*sign,p.z+p.fx*p.lane*sign)
+   p.limit=Math.min(p.limit,Math.max(0,(distance-4.6)*.46))
+  }
  }
  function sample(d:number,dir:number,shift=0,out=samplePoint()){
   const t=clamp(d*count/length,0,count)
