@@ -10,6 +10,15 @@ const tiles=[0xa8a192,0x8b7b6d,0x716a63,0x60534b]
 // A terrace with several addresses is sometimes a single contiguous outline.
 export function houseDoors(n:number,style:number,seed:number,pitch:number,h:number){
  const terraced=style<2&&n>=6&&h<28&&pitch<3.35
+ // Multiple stair cores on mansion blocks, periodic lobbies in offices.
+ // Reserve a full bay either side of each doorway for the window reveals.
+ if(!terraced&&style<=4&&n>=10&&n*pitch>=32){
+  const spacing=style===2?17:style===4?13:23
+  const count=Math.min(Math.floor(n/4),Math.max(2,Math.round(n*pitch/spacing)))
+  const entries=new Set<number>()
+  for(let i=0;i<count;i++)entries.add(Math.floor((i+.5)*n/count))
+  return entries
+ }
  const regular=terraced?Math.max(1,Math.round(n/(style===1?3:3.36))):1
  const door=seed%3===1?0:seed%3===0?n-1:Math.floor(n/2)
  const entries=new Set<number>()
@@ -22,11 +31,19 @@ export function houseDoors(n:number,style:number,seed:number,pitch:number,h:numb
  return entries
 }
 
+// Shared with the worker's collision strips. Column centres must move with
+// the width of the doorway, particularly at the narrow end of a terrace.
+export function columnOffset(space:number,pitch:number,height:number,style:number,seed:number){
+ if(space<=2.04||pitch<=2.1||height<2.91)return 0
+ if(style!==0&&style!==3&&!(style===2&&seed%3===1))return 0
+ return Math.min(style===0?1.22:1.51,pitch*.592)*.5+.222
+}
+
 export function entrance(solid:Box,pane:Pane,x:number,ground:number,head:number,pitch:number,space:number,seed:number,
  style:number,trim:number,brass:number){
  const glazed=style===5||style===6
  const paint=glazed?0x0b171e:doors[seed%doors.length]
- const portico=space>2.04&&pitch>2.1&&head-ground>=2.91&&(style===0||style===3||style===2&&seed%3===1)
+ const portico=columnOffset(space,pitch,head-ground,style,seed)
  const w=Math.min(glazed?2.78:style===0?1.22:1.51,pitch*(glazed?.91:.592))
  const step=space>1.71&&!glazed?.174:0
  const floor=ground+step
@@ -36,7 +53,7 @@ export function entrance(solid:Box,pane:Pane,x:number,ground:number,head:number,
  const sill=tiles[seed%4]
  const reach=portico?1.181:Math.min(.479,space-.366)
  const center=floor+h*.5
- const transom=b-Math.min(.458,.196*h)
+ const transom=b-Math.min(.458,.196*h,Math.max(.156,h-2.01))
  const panelH=transom-floor
  const jamb=style===1?.101:glazed?.076:.164
  const side=w/2+jamb/2
@@ -48,11 +65,17 @@ export function entrance(solid:Box,pane:Pane,x:number,ground:number,head:number,
  }
  solid(false,x,center,w,h,.058,.023,paint)
  if(glazed){
+  // A single view through the paired leaves keeps the reception desk
+  // continuous. Glass doors should never inherit a closed office blind.
+  pane(x,floor+panelH*.52,w*.927,panelH*.914,.068,displayTint(0,panelH*.52,207),34)
+  solid(false,x,floor+.096,w,.156,.073,.052,0x504b44,IRON)
   for(const r of [-1,1]){
-   pane(x+r*w*.239,floor+panelH*.52,w*.442,panelH*.914,.068,paint,5+(seed%4===1?0:8))
    solid(false,x+r*.033,center,.049,h,.086,.096,paint,IRON)
    solid(true,x+r*.117,floor+1.079,.032,.582,.035,.219,brass,BRASS)
    for(const y of [.807,1.35])solid(true,x+r*.117,floor+y,.03,.035,.141,.154,brass,BRASS)
+   if(panelH>1.72)for(let k=0;k<5;k++){
+    solid(true,x+r*w*(.147+k*.064),floor+1.441,.038,.038,.009,.075,0x9d9d92)
+   }
   }
  }else{
   for(const r of [-1,1]){
@@ -74,9 +97,13 @@ export function entrance(solid:Box,pane:Pane,x:number,ground:number,head:number,
    solid(true,x+.062*Math.cos(t),floor+panelH*.73+.062*Math.sin(t),.023,.054,.025,.123,brass,BRASS,t)
   }
  }
- pane(x,(b+transom)*.5,w-.071,b-transom-.037,.057,paint,seed%3===0?12:4)
+ pane(x,(b+transom)*.5,w-.071,b-transom-.037,.057,glazed?displayTint(0,2.55,193):paint,glazed?33:seed%3===0?12:4)
  solid(false,x,transom,w,.077,.141,.071,paint)
- for(let i=1;i<4;i++)solid(true,x+(i/4-.5)*w,(b+transom)/2,.021,b-transom,.042,.092,paint)
+ for(const side of [-1,1])solid(true,x+side*w*.26,(b+transom)/2,.021,b-transom,.042,.092,paint)
+ if(!glazed&&w>.76&&b-transom>.185){
+  solid(false,x,(b+transom)*.5,.353,.175,.047,.084,paint)
+  pane(x,(b+transom)*.5,.306,.153,.114,brass,219+seed%32)
+ }
  for(const r of [-1,1]){
   const a=x+side*r
   solid(false,a,center,jamb,h+.104,glazed?.116:.32,glazed?.06:.139,glazed?paint:trim,glazed?IRON:STONE)
@@ -84,7 +111,7 @@ export function entrance(solid:Box,pane:Pane,x:number,ground:number,head:number,
   for(const y of [floor+.039,b-.079])solid(false,a,y,jamb+.074,.182,.422,.191,trim,STONE)
   if(portico){
    // Paired Tuscan columns with projecting bases, capitals and neck mouldings.
-   const u=x+r*(side+.14)
+   const u=x+r*portico
    solid(false,u,center,.247,h,.241,.899,trim,STONE)
    for(const a of [-.113,-.071,.071,.113])solid(true,u+a,center,.05,h-.568,.033,1.028,trim,STONE)
    for(const [rise,span,ht] of [[.033,.402,.176],[.171,.324,.098],[.24,.304,.038]]){
@@ -168,6 +195,54 @@ export function canopy(solid:Box,x:number,y:number,w:number,seed:number,paint:nu
   const s=x+r*(w/2-.046)
   solid(true,s,y-.209,.048,.083,.972,.641,paint,IRON)
   solid(true,s,y-.236,.052,.153,.116,1.099,paint,IRON)
+ }
+}
+
+// Coordinates refer to the 8.72 × 3.27 m capture plane of the display
+// camera. Break very wide shop windows at a pier, never within a pane.
+export function displayTint(centre:number,height:number,brightness:number){
+ const u=Math.max(.02,Math.min(.98,.5+centre/8.72))
+ const v=Math.max(.02,Math.min(.98,.5+(1.639-height)/3.27))
+ return Math.round(255*u)<<16|Math.round(255*v)<<8|brightness
+}
+
+export function shopDoor(solid:Box,pane:Pane,x:number,w:number,sill:number,top:number,
+ paint:number,brass:number,etching:number,code:number,brightness:number,pub:boolean){
+ const h=top-sill,centre=(top+sill)/2
+ const pair=w>1.62,span=pair?(w>2.06?1.98:w):(w>1.21?1.13:w),leaf=pair?span/2:span
+ const kick=Math.min(h*.38,pub?.753:code%3===1?.535:.302)
+ // Dark side lights, solid raised panels below the glass, exposed threshold.
+ // The view through the leaves looks into a lobby behind the display.
+ const side=(w-span)/2
+ for(const r of [-1,1]){
+  const end=x+r*span*.5
+  if(side>.04){
+   const c=end+r*side*.5
+   pane(c,centre,side,h,.029,displayTint(-r*(span+side)*.5,h/2,brightness),33)
+   solid(false,c,sill+kick/2,side,kick,.15,.072,paint)
+  }
+  solid(false,end-r*.033,centre,.078,h,.147,.069,paint)
+  solid(true,end-r*.086,centre,.018,h,.018,.135,brass,BRASS)
+ }
+ pane(x,centre,span,h,.024,displayTint((code%7-3)*.46,h/2,brightness),32)
+ solid(false,x,sill+kick/2,span,kick,.092,.041,paint)
+ solid(false,x,sill+kick,span,.073,.151,.073,paint)
+ solid(true,x,sill+.093,span-.151,.087,.022,.097,brass,BRASS)
+ if(pair)solid(false,x,centre,.121,h,.125,.065,paint)
+ for(let j=0;j<(pair?2:1);j++){
+  const c=x+(pair?j-.5:0)*leaf,grip=c+(j?-.5:.5)*(leaf-.26)
+  if(kick>.4){
+   solid(true,c,sill+kick*.581,leaf-.218,kick-.268,.038,.098,0x070807)
+   solid(true,c,sill+kick*.581,leaf-.277,kick-.333,.041,.106,paint)
+  }
+  const y=sill+Math.min(1.085,h*.564)
+  solid(true,grip,y,.062,.434,.03,.051,brass,BRASS)
+  solid(true,grip,y,.036,.412,.036,.173,brass,BRASS)
+  for(const lift of [-.179,.179])solid(true,grip,y+lift,.03,.035,.121,.118,brass,BRASS)
+  if(j===0&&h>1.82){
+   const width=Math.min(.438,leaf*.514)
+   pane(c,sill+1.528,width,width*.824,.039,0xeee4bd,etching)
+  }
  }
 }
 

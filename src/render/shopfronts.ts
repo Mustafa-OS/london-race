@@ -46,22 +46,25 @@ export function lettering(){
   g.font='22px '+font;g.fillText(label,u+128,v+182,198)
   g.fillRect(u+79,v+152,98,2)
  }
- // Reserve a strip next to the last row of emblems for door lettering.
+ // The last row has only four emblems. Use the remaining strip for
+ // brass numbers on domestic doors, then the shop opening hours.
  g.letterSpacing='0px'
+ g.font='bold 29px Georgia'
+ for(let j=0;j<32;j++)g.fillText(String(1+j),1024+j*64+32,1809,55)
  const titles=['CLOTHIERS','SHOEMAKERS','BOOKS','GALLERY','BAKERY','KITCHEN','PUBLIC HOUSE','STUDIO']
  for(let j=0;j<8;j++){
   const x=1024+j*256,y=1824
   g.strokeStyle=g.fillStyle='#fff'
-  g.lineWidth=2
+  g.lineWidth=4
   g.strokeRect(x+18,y+14,220,190)
   g.strokeRect(x+22,y+18,212,182)
-  g.font='bold 21px Georgia'
+  g.font='bold 24px Georgia'
   g.letterSpacing='2px'
   g.fillText(titles[j],x+128,y+53,193)
   g.fillRect(x+76,y+76,104,2)
-  g.font='16px Arial'
+  g.font='bold 17px Arial'
   g.fillText(j===6?'OPEN DAILY':'MONDAY – SATURDAY',x+128,y+109,195)
-  g.font='24px Georgia'
+  g.font='bold 25px Georgia'
   g.letterSpacing='0px'
   g.fillText(j===6?'Noon – 11 pm':j===4?'7 am – 5 pm':j===5?'Noon – 10 pm':'10 am – 7 pm',x+128,y+141,186)
   for(const dx of [-14,0,14]){
