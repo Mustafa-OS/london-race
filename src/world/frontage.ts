@@ -39,6 +39,37 @@ export function columnOffset(space:number,pitch:number,height:number,style:numbe
  return Math.min(style===0?1.22:1.51,pitch*.592)*.5+.222
 }
 
+// Join neighbouring bays into a reception area and consulting rooms.
+// In wall coordinates the texture's horizontal axis runs from right to left.
+// Leave the door on its own opening, centred on the same reception desk.
+export function officeFloor(n:number,pitch:number,entries:Set<number>|undefined,style:number,seed:number){
+ const rooms:{slot:number,offset:number,light:number}[]=[]
+ const count=Math.min(4,Math.max(1,Math.floor(6.6/pitch)))
+ let index=0
+ for(let j=0;j<n;j++){
+  if(entries?.has(j))continue
+  const side=entries?.has(j-1)?-1:entries?.has(j+1)?1:0
+  if(style===5&&side&&pitch<2.39){
+   rooms[j]={slot:56+style,offset:pitch*side,light:207}
+   continue
+  }
+  let end=j+1
+  while(end<n&&end-j<count&&!entries?.has(end)&&!(style===5&&entries?.has(end+1)))end++
+  // Vary a reading room, art-lined lounge and ordinary workstations along
+  // the street. Keep each run continuous in scale, light and perspective.
+  const suite=(seed+index)%5
+  const slot=suite===1?64+style:suite===4?72+style:0
+  const light=105+((seed+index*59)%114)
+  const roomToShift=Math.max(0,(6.73-(end-j)*pitch)*.5)
+  const shift=Math.min(roomToShift,1.19)*(((seed+index*19)%17)/8-1)
+  const centre=(end+j-1)*.5+shift/pitch
+  for(let k=j;k<end;k++)rooms[k]={slot,offset:(centre-k)*pitch,light}
+  j=end-1
+  index++
+ }
+ return rooms
+}
+
 export function entrance(solid:Box,pane:Pane,x:number,ground:number,head:number,pitch:number,space:number,seed:number,
  style:number,trim:number,brass:number){
  const glazed=style===5||style===6
@@ -125,6 +156,19 @@ export function entrance(solid:Box,pane:Pane,x:number,ground:number,head:number,
  solid(true,x,b+.174,topWidth+.062,.069,depth+.078,depth/2+.029,glazed?paint:trim,glazed?IRON:STONE)
  if(portico||glazed){
   solid(true,x,b-.021,glazed?topWidth*.82:.326,.038,.215,.639,0xffddb2,LIGHT)
+  if(glazed&&topWidth>.93){
+   // Deep bronze fascia, recessed address and a pair of lit door jambs.
+   const face=depth+.02
+   solid(false,x,b+.069,topWidth,.209,.079,face,paint,IRON)
+   solid(true,x,b+.168,topWidth,.019,.032,face+.041,brass,BRASS)
+   pane(x,b+.068,.357,.173,face+.045,0xffe5bc,219+seed%32)
+   for(const r of [-1,1]){
+    const s=x+r*side
+    solid(false,s,center,jamb+.039,h,.205,.098,paint,IRON)
+    solid(true,s,center,.018,h-.21,.016,.206,brass,BRASS)
+    solid(true,s,floor+1.54,.041,.232,.036,.223,0xe7c998,LIGHT)
+   }
+  }
   if(portico&&head-b>.357){
    const angle=.232
    for(const r of [-1,1]){
@@ -179,22 +223,27 @@ export function hopper(solid:Box,x:number,base:number,top:number,seed:number){
 }
 
 // Retractable fabric awnings and matching valances project over the counter.
-export function canopy(solid:Box,x:number,y:number,w:number,seed:number,paint:number){
+export function canopy(solid:Box,x:number,y:number,w:number,seed:number,paint:number,height=3.4){
  const stripe=seed%2===0
  const textile=[0x4a0c10,0x083522,0x18202d,0x664327,0x272326][seed%5]
  const n=stripe?Math.max(4,Math.round(w/.238)):1
- solid(false,x,y-.173,w,.063,.943,.664,textile)
+ const reach=Math.min(1.473,.941+(height-2.63)*.338)
+ const drop=Math.min(reach*(.497+seed%4*.069),height-2.502)
+ const pitch=drop/reach,centre=.21+reach*.5,rise=y-drop*.5
+ // Slot 26 shears a panel in the wall-normal direction. The valance
+ // stays plumb at the outer edge, with clearance on low shop fronts.
+ solid(false,x,rise,w,.048,reach,centre,textile,26,pitch)
  solid(false,x,y-.09,w,.163,.137,.218,paint,IRON)
  for(let j=0;j<n;j++){
   const s=x+((j+.5)/n-.5)*w
   const col=j%2===1?0xc49465:textile
-  solid(true,s,y-.238,w/n,.167,.054,1.131,col)
-  solid(true,s,y-.138,w/n,.02,.898,.674,col)
+  solid(true,s,y-drop-.074,w/n,.177,.054,.21+reach,col)
+  if(j%2===1)solid(true,s,rise,w/n,.057,reach,centre,col,26,pitch)
  }
  for(const r of [-1,1]){
   const s=x+r*(w/2-.046)
-  solid(true,s,y-.209,.048,.083,.972,.641,paint,IRON)
-  solid(true,s,y-.236,.052,.153,.116,1.099,paint,IRON)
+  solid(true,s,rise-.051,.048,.063,reach,centre,paint,26,pitch)
+  solid(true,s,y-drop-.071,.052,.139,.092,.171+reach,paint,IRON)
  }
 }
 

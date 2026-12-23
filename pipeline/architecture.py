@@ -107,7 +107,7 @@ def roof_profile(tags,p,h,style,ground):
     peak=min(peak or max(1.35,min(3.5,short*.22)),h*.33,8)
     return shape,peak,cx,cz,dx,dz,extent,half
 
-def crown(meshes,p,wall,h,profile,col):
+def crown(meshes,p,wall,h,profile,col,gables=None):
     if not profile:
         for m in meshes:m.polygon(p,h,col)
         return h
@@ -130,9 +130,21 @@ def crown(meshes,p,wall,h,profile,col):
         for m in meshes:m.polygon(q,roof,col)
     for loop in [p.exterior,*p.interiors]:
         pts=list(loop.segmentize(2.4).coords)
+        # A cropped hip or mansard can expose a full storey of wall above
+        # the nominal eave. Keep the exact piecewise linear top of each
+        # such wall, in centimetres above the eave at equal intervals.
+        corners=set(loop.coords)
+        heights=[]
         for a,b in zip(pts,pts[1:]):
             x,z=a;u,v=b
             left,right=roof(x,z),roof(u,v)
+            if gables is not None:
+                if a in corners:
+                    start=a
+                    heights=[round(100*(left-base))]
+                heights.append(round(100*(right-base)))
+                if b in corners and max(heights)>=190:
+                    gables[start,b]=heights
             if max(left,right)-base<.01:continue
             for m in meshes:m.quad((x,base,z),(x,left,z),(u,right,v),(u,base,v),wall)
     return base
@@ -311,7 +323,8 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
     roof=colour(1 if finish in ('tile','tiles','clay') else 9 if finish in ('metal','lead','zinc') else 8 if profile else 7,
                  0x513228 if finish in ('tile','tiles','clay') else 0x23262c if profile else 0x474642,t,True)
     stepped=None if low else surveyed_setback((near,mid),p,base,base+h,style,t,ground,roof)
-    top=stepped or crown((near,mid),p,wall,base+h,profile,roof)
+    gables={}
+    top=stepped or crown((near,mid),p,wall,base+h,profile,roof,gables)
     foot=base+low if low else base-4.5
     if h>12 and p.area>75:far.polygon(p.simplify(2.2),base+h,roof,foot,wall)
     if top<=foot:return
@@ -376,5 +389,6 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
             if low:frontage=0
             ya,yb=(base+low,base+low) if low else (ground.grid(x,z)+.21,ground.grid(u,v)+.21)
             if min(ya,yb)>top-(.55 if special else 1.9):continue
+            attic=gables.get((a,b),[]) if frontage and style<=VICTORIAN and length>4 else []
             near.faces.append([round(f,3) for f in (x,z,u,v,ya,yb,top,blocked)]+
-                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand,plate,room,special])
+                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand,plate,room,special]+attic)

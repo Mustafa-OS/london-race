@@ -1,7 +1,7 @@
 // Elevation schedules, in metres. Each run is derived from a measured exterior
 // edge. Both glass and architectural trim use a compact instance record.
 import {highStreet} from './trade'
-import {houseDoors,columnOffset,entrance,mansion,sillPlanter,canopy,hopper,shopDoor,displayTint} from './frontage'
+import {houseDoors,columnOffset,entrance,mansion,sillPlanter,canopy,hopper,shopDoor,displayTint,officeFloor} from './frontage'
 type Bank={matrix:number[],shade:number[],roll:number[],lo:number,hi:number}
 function bank():Bank{return {matrix:[],shade:[],roll:[],lo:Infinity,hi:-Infinity}}
 function pack({matrix,shade,roll,lo,hi}:Bank,x:number,z:number,range:number){
@@ -73,7 +73,8 @@ export function elevations(facades:Front[]){
   target.lo=Math.min(target.lo,y-h*.5)
   target.hi=Math.max(target.hi,y+h*.5)
  }
- for(const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0,plate=0,room=3,special=0] of facades){
+ for(const face of facades){
+  const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0,plate=0,room=3,special=0]=face
   const length=Math.hypot(u-x,v-z)
   const dx=(u-x)/length,dz=(v-z)/length
   const wall=finish&0xffffff,layer=finish>>>24===254?0:finish>>>24
@@ -200,6 +201,28 @@ export function elevations(facades:Front[]){
    band(top+.16,.38,.18,wall,layer)
    band(top+.36,.087,.27,trim,STONE)
   }
+  // Tile records can carry the actual upper edge of the masonry above
+  // the nominal eave. The profile is piecewise linear, in centimetres.
+  const count=face.length-21
+  const riseAt=(s:number)=>{
+   const t=Math.max(0,Math.min(count,s/length*count)),i=Math.min(count-1,Math.floor(t))
+   return (face[20+i]+(face[21+i]-face[20+i])*(t-i))*.01
+  }
+  if(count>0){
+   for(let i=0;i<count;){
+    let j=i+1
+    const slope=face[21+i]-face[20+i]
+    while(j<count&&Math.abs(face[21+j]-face[20+j]-slope)<=1&&(j-i+1)*length/count<16)j++
+    const a=face[20+i]*.01,b=face[20+j]*.01
+    if(Math.max(a,b)>.32){
+     const span=length*(j-i)/count,s=length*(j+i)/(2*count),y=top+(a+b)*.5
+     const angle=-Math.atan2(b-a,span),w=Math.hypot(span,b-a)
+     solid(false,s,y-.124,w,.182,.185,.083,brick?wall:trim,brick?layer:STONE,angle)
+     solid(false,s,y-.027,w,.077,.316,.145,brick?0x393a3b:trim,brick?SLATE:STONE,angle)
+    }
+    i=j
+   }
+  }
   if(classic&&floors>=4){
    band(top-step-.035,.18,.315)
    band(top-step-.248,.28,.145,wall,layer)
@@ -263,7 +286,8 @@ export function elevations(facades:Front[]){
     const c=(i+.5)*span,ground=wallHeight(c)-.11
     const bot=ground-.34,cap=head-.23,rail=cap-.626
     if(rail-ground<1.7)continue
-    const paint=timber[code%timber.length],brass=bright[code%4]
+    const paint=trade===2?[0x171009,0x07160e,0x1e0809,0x0a1017][code%4]:timber[code%timber.length]
+    const brass=trade===2?0xd8af64:bright[code%4]
     const {name,scene,etching}=select(x+c*dx,z+c*dz,trade,code)
     const boutique=shopStone||trade===1&&palace&&code%3!==0
     const count=span<3.8?1:Math.max(2,Math.round(span/(avenue?3.74:ashlar?2.92:2.37)))
@@ -276,6 +300,10 @@ export function elevations(facades:Front[]){
     solid(false,c,cap-.305,span-.02,.663,.229,.112,boutique?wall:paint,boutique?layer:PAINT)
     solid(true,c,cap-.06,span-.01,.055,.06,.24,boutique?trim:brass,boutique?STONE:BRASS)
     solid(false,c,rail,span,.094,.267,.127,paint)
+    if(trade===2){
+     solid(false,c,rail+.072,span-.024,.059,.285,.131,paint)
+     solid(true,c,rail+.108,span-.063,.018,.014,.277,brass,BRASS)
+    }
     pane(c,cap-.307,Math.min(4.5,span*.76),.459,.235,boutique?0x12100a:brass,80+name)
     for(let j=0;j<count;j++){
      const s=(i*span)+(j+.5)*bay,doorway=j===entrance,base=wallHeight(s)
@@ -295,8 +323,17 @@ export function elevations(facades:Front[]){
      const mid=s+(pier-right)/2,w=bay-pier-right
      const sill=doorway?base+.022:base+(trade===2?.592:boutique?.264:.384)
      const transom=Math.min(rail-.073,base+(boutique&&!doorway&&rail-base>3.81?3.092:transomHeight))
-     if(!doorway&&room>2.29&&rail-base>2.746&&w>1.42&&
-       (trade===3&&code%3!==0||trade===1&&code%7===0))canopy(solid,mid,rail-.043,w+.23,code,paint)
+     const blade=span>5&&cap-ground>3.17&&code%3===1&&j===0
+     const shade=trade===3?code%4!==0:trade===1&&(code%7===0||name%4===2)
+     if(!doorway&&!blade&&shade&&room>2.29&&rail-base>2.635&&w>1.42){
+      canopy(solid,mid,rail+.015,w+.103,code,paint,rail-base)
+     }else if(!doorway&&trade>1&&rail-base>2.463&&pier>.18){
+      const s=left+pier*.5
+      solid(false,s,rail-.112,.056,.074,.477,.281,paint,IRON)
+      solid(false,s,rail-.171,.178,.053,.179,.463,paint,IRON)
+      solid(false,s,rail-.291,.127,.187,.131,.463,0xe8b774,LIGHT)
+      solid(true,s,rail-.399,.153,.034,.155,.463,paint,IRON)
+     }
      // A separate display on either side of the entrance. A very tall
      // ground floor gets a glazed upper light rather than taller stock.
      const split=rail-transom>.18&&(doorway||rail-sill>2.94||trade===2)
@@ -360,6 +397,17 @@ export function elevations(facades:Front[]){
      if(trade===2){
       for(let k=1;k<=3;k++)solid(true,mid-w/2+w*k*.25,(sill+top)/2,.032,top-sill,.04,.054,paint)
       solid(true,mid,base+1.187,w,.045,.041,.058,paint)
+      // Gilded rails and inset timber panelling below the acid-etched glass.
+      solid(true,mid,base+1.148,w,.016,.019,.051,brass,BRASS)
+      const panels=Math.max(1,Math.round(w/.79))
+      for(let k=0;k<panels;k++){
+       const x=mid-w*.5+(k+.5)*w/panels
+       solid(true,x,base+.316,w/panels-.092,.398,.031,.145,0x060605)
+       solid(true,x,base+.316,w/panels-.148,.336,.044,.166,paint)
+      }
+      if(w>1.31&&j===(entrance<count-1?entrance+1:0)){
+       pane(mid,base+.886,Math.min(w*.782,2.19),.303,.034,0xe3bf74,80+name)
+      }
      }
     }
     if(span>5&&cap-ground>3.17&&code%3===1){
@@ -381,6 +429,16 @@ export function elevations(facades:Front[]){
   const groups=Math.max(1,Math.round(n/spacing))
   const steel=mullions[seed%mullions.length]
   const skin=cladding[(seed>>3)%cladding.length]
+  const offices=visibleBase&&!shop&&(modern||palace&&front&&n>3)?officeFloor(n,pitch,entries,style,seed):undefined
+  const longOffice=palace&&n>=5&&floors>=4
+  const pediment=longOffice&&pitch>2.3&&step>2.73&&seed%4!==0
+  if(longOffice&&floors>=6){
+   // A string course at the spring of the upper storeys, above the
+   // taller two- or three-storey base of the principal elevation.
+   const split=head+step*(pediment?2:1)
+   band(split-.046,.158,.323)
+   band(split+.082,.088,.417)
+  }
   for(let j=0;j<n;j++){
    const s=(j+.5)*pitch,y=wallHeight(s)
    const plot=Math.ceil((j+.5)*groups/n)-1
@@ -388,15 +446,26 @@ export function elevations(facades:Front[]){
    const middle=j===Math.floor((start+end)/2)
    const edge=j===start||j===end-1
    const code=seed+(terrace?plot*17:0)
-   const main=front&&n>=3&&(middle||entries?.has(j))
+   const main=(front||longOffice)&&n>=3&&(middle||entries?.has(j))
    const dark=classic&&!palace?sashes[code%8]:steel
    const plainBrick=style===GEORGIAN||style===MANSION&&seed%3===2
    const oriel=style===MANSION&&middle&&!entries?.has(j)&&pitch>2.25
+   // Accentuate the circulation core on long secondary office elevations.
+   // The vertical stair light spans the landings, framed by two stone piers.
+   const core=longOffice&&!front&&floors>=7&&j===Math.floor(n/2)&&pitch>2.11&&step>2.35
+   const clear=Math.min(pitch*.634,2.07)
+   const lower=Math.max(head+.18,blocked),upper=top-step-.36
+   if(core&&upper>lower){
+    solid(false,s,(upper+lower)/2,clear,upper-lower,.054,.019,skin,IRON)
+    for(const r of [-1,1]){
+     solid(false,s+r*(clear*.5+.108),(upper+lower)*.5,.214,upper-lower,.312,.148,trim,STONE)
+    }
+   }
    if(front&&classic&&j===start&&j&&terrace&&visibleBase&&h>6&&length>13){
     const low=shop?head+.17:y+.106
     if(top-low>3.7)hopper(solid,j*pitch,low,top-.46,code)
    }
-   if(palace&&pitch>2.06&&front&&(imperial||j===start||seed%4===0)){
+   if(palace&&pitch>2.06&&(front||longOffice)&&(imperial||j===start||front&&seed%4===0)){
     const width=imperial?.484:j===start?.472:.206
     const a=Math.max(head+(imperial?.48:.14),blocked),b=top-(floors>3?step+.35:.38)
     if(b>a+.6){
@@ -415,6 +484,7 @@ export function elevations(facades:Front[]){
      solid(true,shaft,a+.152,width+.112,.19,depth+.115,depth*.5+.042,trim,STONE)
     }
    }
+   let post=false
    for(let k=0;k<floors;k++){
     if(!k&&shop)continue
     const sill=k?head+(k-1)*step:y
@@ -424,14 +494,25 @@ export function elevations(facades:Front[]){
      entrance(solid,pane,s,y,head,pitch,room,seed+j*17,style,trim,metal)
      continue
     }
+    if(core&&k>0&&k<floors-1){
+     const a=Math.max(sill+.247,lower),b=Math.min(deck-.237,upper)
+     if(b-a>.48){
+      pane(s,(a+b)*.5,clear,b-a,.061,(steel&0xfffffc)|3,style+((k+seed)%4===1?8:0))
+      solid(false,s,a-.054,clear+.037,.108,.172,.077,steel,IRON)
+      solid(true,s,(a+b)*.5,.056,b-a,.087,.093,steel,IRON)
+     }
+     continue
+    }
     const attic=k===floors-1&&floors>3
     const principal=main&&k<=1
     const foot=modern?(k?.34:.158):slab?.97:principal?.442:k>1?.773:.626
-    const a=sill+Math.min(foot,(deck-sill)*.343)
-    const b=deck-(modern?.148:slab?.47:classic&&attic?.76:principal?.431:.54)
+    const lowStorey=classic&&k>1&&deck-sill<3.24
+    const a=sill+Math.min(foot,(deck-sill)*(lowStorey?.192:.343))
+    const lintel=modern?.148:slab?.47:classic&&attic?.76:principal?.431:.54
+    const b=deck-(lowStorey?Math.min(lintel,(deck-sill)*.201):lintel)
     if(b-a<.65)continue
     const c=(a+b)/2,ht=b-a
-    const fraction=avenue?.525:ashlar?.475+(seed%5)*.018:sash[style]
+    const fraction=avenue?.525:ashlar?.475+(seed%5)*.018:palace&&k>1?.488+(seed%4)*.013:sash[style]
     const aspect=classic?(principal?.093:main?.031:edge?-.033:0)+(code%5-2)*.014:0
     const wide=pitch*(fraction+aspect)*(attic&&classic?.833:1)
     const bay=oriel&&k<floors-1?.263+(seed%3)*.058:0
@@ -440,7 +521,9 @@ export function elevations(facades:Front[]){
      solid(false,s,(deck+sill)/2,width,deck-sill,bay,bay*.5,wall,layer)
      solid(false,s,deck-.065,width+.116,.127,bay+.173,bay*.5+.085,trim,STONE)
     }
-    const lit=((seed*3+j*19+k*31+(j+2)*(k+3)*11)%29)<(modern?6:3)
+    const pair=modern&&pitch<2.49&&(k>0||offices?.[j^1]?.slot===0)
+    const roomBay=pair?j-j%2:j
+    const lit=((seed*3+roomBay*19+k*31+(roomBay+2)*(k+3)*11)%29)<(modern?8:palace?5:3)
     const arch=(imperial&&k===1||mill&&k===floors-1||style===STUCCO&&!k&&front||
      palace&&principal&&k===1&&seed%2&&!imperial)&&ht>wide*.86
     const spring=b-wide*.5
@@ -449,13 +532,38 @@ export function elevations(facades:Front[]){
     // projecting sash members to the fine divisions drawn on the glass.
     const frame=palace?(main?3:seed%2?2:0):style===GEORGIAN?(main?0:2):
      terrace?(main?2:code%2):style===MANSION?(main?3:code%2):0
-    pane(s,c,wide,ht,bay+.019,(dark&0xfffffc)|frame,(lit?8:0)+style+(arch?40:0))
+    const suite=k===0&&offices?.[j]
+    if(suite&&suite.slot&&!arch){
+     // Stop the capture at the top light: the camera only covers 3.27 m.
+     const stop=Math.min(b,y+3.12),centre=(stop+a)*.5
+     pane(s,centre,wide,stop-a,.019,displayTint(suite.offset,centre-y,suite.light),suite.slot)
+     if(b-stop>.035){
+      pane(s,(b+stop)*.5,wide,b-stop,.019,displayTint(0,3,suite.light),33)
+      solid(false,s,stop,wide,.079,.102,.051,dark,IRON)
+     }
+    }else if(modern){
+     // Store the signed room offset in centimetres, plus a shared seed
+     // for furnishings and lamp brightness. Blue retains the metal tint.
+     const offset=pair&&roomBay+1<n?Math.round(pitch*50)*(j%2?-1:1):0
+     const key=(seed+roomBay*43+k*71+roomBay*k*9)&255
+     pane(s,c,wide,ht,.019,(128+offset)<<16|key<<8|(dark&252),style+(lit?8:0))
+    }else pane(s,c,wide,ht,bay+.019,(dark&0xfffffc)|frame,(lit?8:0)+style+(arch?40:0))
     if(modern||slab){
      const fin=modern&&j===end-1
      const depth=fin?.286:slab?.195:.103
      const spandrel=modern&&k?.482:.148
-     solid(false,s+pitch*.5-.04,(sill+deck)*.5,fin?.119:.074,deck-sill,depth,depth*.5-.003,fin?skin:dark,IRON)
-     solid(false,s,a-spandrel*.5,pitch,spandrel,.092,.042,slab?wall:skin,slab?layer:IRON)
+     // Mullions run uninterrupted to the eaves. At the slab edges only
+     // break the apron at the larger fins, keeping spans local for culling.
+     if(!post){
+      const stop=k||step>=1.56?top:deck
+      solid(false,s+pitch*.5-.04,(sill+stop)*.5,fin?.119:.074,stop-sill,depth,depth*.5-.003,fin?skin:dark,IRON)
+      post=true
+     }
+     const grouped=k>0&&(end-start)*pitch<18
+     if(!grouped||j===start){
+      const centre=grouped?(start+end)*pitch*.5:s,span=grouped?(end-start)*pitch:pitch
+      solid(false,centre,a-spandrel*.5,span,spandrel,.092,.042,slab?wall:skin,slab?layer:IRON)
+     }
      if(slab||seed%3===0||fin)solid(true,s,b-.373,wide,.052,.132,.061,dark,IRON)
      else solid(true,s,a-.058,pitch,.047,.184,.088,dark,IRON)
     }else{
@@ -471,7 +579,19 @@ export function elevations(facades:Front[]){
      // Outer reveal, upper moulding, drip and sash.
      solid(false,s,a-.072,wide+.38,.141,d+.097,bay+d*.5+.045,trim,STONE)
      if(!arch)solid(false,s,b+.086,wide+.265,.174,d+.01,bay+d*.5,plainBrick?0x463831:brick?trim:wall,plainBrick?layer:brick?STONE:layer)
-     if(palace&&!arch&&k<4&&(main||seed%2)){
+     if(pediment&&k===1&&middle&&floors>=5){
+      // Triangular hoods over the principal bays.
+      // Set the rake from the available space below the upper sill.
+      const w=Math.min(wide+.514,pitch-.334)
+      const start=b+.308,rise=Math.min(.205*w,deck+.251-start)
+      const angle=Math.atan2(rise,w*.5),rake=Math.hypot(w*.5,rise)
+      solid(false,s,start,w+.054,.103,.416,.196,trim,STONE)
+      for(const r of [-1,1]){
+       solid(false,s+r*w*.25,start+rise*.5,rake+.022,.092,.371,.177,trim,STONE,r*angle)
+       solid(true,s+r*w*.41,start-.128,.118,.173,.335,.153,trim,STONE)
+      }
+      solid(true,s,start+.108,.185,.123,.142,.119,wall,layer)
+     }else if(palace&&!arch&&k<4&&(main||seed%2)){
       solid(true,s,b+.198,wide+.491,.071,d+.122,bay+.137,trim,STONE)
       solid(true,s,b+.24,.233,.173,d+.162,bay+.143,trim,STONE)
      }
@@ -489,16 +609,33 @@ export function elevations(facades:Front[]){
      }
     }
    }
-   if(roof===1&&classic&&front&&pitch>2.11&&(n<3?j%2===seed%2:middle)){
+   const atticWidth=Math.min(1.53,pitch*(middle?.56:.467))
+   const margin=atticWidth*.5+.224
+   const ceiling=count>0?Math.min(riseAt(s-margin),riseAt(s+margin)):0
+   if(ceiling>1.89&&pitch>1.63){
+    const lower=top+Math.min(.667,.488+(ceiling-1.89)*.12)
+    const upper=Math.min(lower+1.91,top+ceiling-.461),height=upper-lower
+    const centre=(lower+upper)*.5
+    pane(s,centre,atticWidth,height,.019,(dark&0xfffffc)|2,style+((seed+j*3)%11<2?8:0))
+    for(const r of [-1,1]){
+     solid(false,s+r*(atticWidth*.5+.063),centre,.123,height,.171,.08,wall,layer)
+     solid(true,s+r*(atticWidth*.5-.026),centre,.052,height,.066,.049,dark)
+    }
+    solid(false,s,lower-.072,atticWidth+.388,.144,.271,.129,trim,STONE)
+    solid(false,s,upper+.078,atticWidth+.28,.155,.194,.091,trim,STONE)
+    solid(true,s,centre,atticWidth,.043,.044,.052,dark)
+    if(middle)solid(true,s,upper+.179,atticWidth+.433,.064,.31,.146,trim,STONE)
+   }else if(roof===1&&classic&&front&&pitch>2.11&&(n<3?j%2===seed%2:middle)){
     // At a hipped corner the surveyed roof can rise vertically from the
     // eave. The front of the dormer must clear this face as well as the slope.
     const w=Math.min(pitch*.481,palace?1.287:1.093)
-    solid(false,s,top+.766,w+.214,1.55,1.87,-.93,0x36383b,SLATE)
-    pane(s,top+.816,w,1.245,.027,(dark&0xfffffc)|2,style)
-    solid(false,s,top+.165,w+.259,.092,.207,.048,trim,STONE)
-    for(const r of [-1,1])solid(true,s+r*(w+.06)*.5,top+.814,.072,1.25,.122,.041,trim,STONE)
-    solid(false,s,top+1.519,w+.349,.128,2.04,-.884,0x26272b,SLATE)
-    solid(true,s,top+1.466,w+.302,.083,.182,.064,trim,STONE)
+    const out=count>0?.329:0
+    solid(false,s,top+.766,w+.214,1.55,1.87,out-.93,0x36383b,SLATE)
+    pane(s,top+.816,w,1.245,out+.027,(dark&0xfffffc)|2,style)
+    solid(false,s,top+.165,w+.259,.092,.207,out+.048,trim,STONE)
+    for(const r of [-1,1])solid(true,s+r*(w+.06)*.5,top+.814,.072,1.25,.122,out+.041,trim,STONE)
+    solid(false,s,top+1.519,w+.349,.128,2.04,out-.884,0x26272b,SLATE)
+    solid(true,s,top+1.466,w+.302,.083,.182,out+.064,trim,STONE)
    }else if((j===0||terrace&&j===start&&plot%2===0)&&front&&length>5){
     if(classic&&roof||brick){
      solid(false,s,top+1.23,1.29,2.57,.74,-.91,0x664032,1)

@@ -35,8 +35,9 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const id=tint.a.mul(255).round()
  const local=positionGeometry.mul(vec3(o.w,axis.z,axis.w))
  const turn=attribute('roll','float')
- const x=local.x.mul(cos(turn)).sub(local.y.mul(sin(turn)))
- const y=local.x.mul(sin(turn)).add(local.y.mul(cos(turn)))
+ const awning=id.equal(26)
+ const x=awning.select(local.x,local.x.mul(cos(turn)).sub(local.y.mul(sin(turn))))
+ const y=awning.select(local.y.sub(local.z.mul(turn)),local.x.mul(sin(turn)).add(local.y.mul(cos(turn))))
  const vertex=(x:typeof local.x,y:typeof local.y)=>o.xyz.add(vec3(axis.y.mul(local.z).sub(axis.x.mul(x)),y,axis.x.mul(local.z).add(axis.y.mul(x)).negate()))
  const boxes=new T.MeshStandardNodeMaterial({flatShading:true})
  boxes.positionNode=vertex(x,y)
@@ -58,8 +59,9 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  glazing.positionNode=vertex(local.x,local.y)
  const label=id.equal(210)
  const decal=id.greaterThanEqual(80),blade=id.greaterThanEqual(144)
- const shop=id.greaterThanEqual(16).and(id.lessThan(36))
- const door=id.equal(32),fanlight=id.equal(33),lobby=id.equal(34)
+ const groundOffice=id.greaterThanEqual(56).and(id.lessThan(80))
+ const shop=id.greaterThanEqual(16).and(id.lessThan(36)).or(groundOffice)
+ const door=id.equal(32),fanlight=id.equal(33),lobby=id.equal(34).or(groundOffice.and(id.lessThan(64)))
  const arch=id.greaterThanEqual(40).and(id.lessThan(56))
  const type=arch.select(id.sub(40),id)
  const district=type.mod(8)
@@ -79,7 +81,7 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const bars=width.sub(line).div(pixel).mul(.5).add(.5).clamp(0,1).mul(width.div(pixel).mul(1.28).min(1))
  const edge=uv1.sub(.5).abs()
  const dist=cameraPosition.sub(positionWorld)
- const fade=smoothstep(35,148,dist.length()).oneMinus()
+ const fade=smoothstep(48,205,dist.length()).oneMinus()
  const rise=float(.5).sub(uv1.y.mul(axis.z).div(o.w)).max(0)
  const arc=vec2(edge.x,rise).length()
  const frame=max(max(bars.x,bars.y).mul(.94),
@@ -87,18 +89,24 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const view=dist.normalize()
  const up=vec3(0,1,0)
  const across=up.cross(normal)
- // The baked display is 8.72 m wide at the opening. Project a shallow
- // display case behind the glass, leaving the doors on their own scene.
- const offset=vec2(view.dot(across).negate(),view.y).mul(vec2(.097,.251))
- const scene=id.sub(16).clamp(0,15)
+ // The baked display is 8.72 m wide at the opening, viewed from 13.08 m.
+ // The pub counter is deeper than the clothes rail in a shop window.
+ const pub=id.greaterThanEqual(28).and(id.lessThanEqual(30))
+ const publicRoom=groundOffice.or(lobby)
+ const displaySet=lobby.select(15,id.lessThan(72).select(8,5))
+ const scene=publicRoom.select(displaySet,id.sub(16).clamp(0,15))
  const film=uv1.sub(.5).mul(vec2(o.w,axis.z)).div(vec2(8.72,3.27)).add(tint.rg)
  const canopy=uv1.mul(vec2(.364,.341)).add(vec2(.318,.084))
- const sample=fanlight.select(canopy,film).add(offset).clamp(.009,.991)
+ const setback=pub.select(2.18,publicRoom.select(1.65,1.09))
+ const tangent=vec2(view.dot(across).negate(),view.y)
+ const offset=tangent.mul(vec2(.115,.306)).mul(setback.div(view.dot(normal).max(.83)))
+ const sample=fanlight.select(canopy,film).sub(.5).add(offset).div(setback.div(13.08).add(1)).add(.5).clamp(.009,.991)
  const roomUV=vec2(scene.mod(4),scene.div(4).floor()).add(sample).div(4)
  const stock=texture(display,roomUV).rgb
  const reed=sin(uv1.x.mul(o.w).mul(130)).mul(.019).add(.132)
  const reededGlass=vec3(.037,.043,.054).add(stock.mul(reed))
- const room=fanlight.select(reededGlass,stock.mul(door.select(.304,lobby.select(.93,.727)))).mul(tint.b.mul(.914).add(.052))
+ const balanced=stock.mul(publicRoom.select(mix(vec3(.61,.865,1.26),vec3(.955,.93,.94),tint.b),vec3(1)))
+ const room=fanlight.select(reededGlass,balanced.mul(door.select(.304,lobby.select(.93,groundOffice.select(.518,.727))))).mul(tint.b.mul(.914).add(.052))
  const index=id.sub(blade.select(144,80)).max(0)
  const square=vec2(index.mod(12),index.div(12).floor()).add(uv1).mul(256).add(vec2(0,512))
  const lineUV=vec2(index.mod(8),index.div(8).floor()).add(uv1).mul(vec2(384,64))
@@ -128,16 +136,29 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const incidence=view.dot(viewN).max(.08)
  // Ray from the actual eye through each pane into a 3.6 x 3.6 x 4.8 m
  // room. Transform the wall or ceiling hit to the Cycles camera at -1.8 m.
- const ray2=vec2(view.dot(across).negate(),view.y).div(incidence)
- const start=uv1.sub(.5).mul(vec2(o.w.min(3.45),axis.z.min(3.45)))
- const reach=vec2(1.8).sub(ray2.sign().mul(start)).div(ray2.abs().max(.001))
+ const ray2=tangent.div(incidence)
+ // Curtain walls have two panes per office. Scale both ray and origin
+ // when the clear width of the two panes exceeds the baked opening.
+ const lateral=curtain.select(tint.r.mul(255).round().sub(128).mul(.01),0)
+ const spread=vec2(float(1.775).div(lateral.abs().add(o.w.mul(.5))).min(1),1)
+ const roomRay=ray2.mul(spread)
+ const start=uv1.sub(.5).mul(vec2(o.w,axis.z.min(3.45))).add(vec2(lateral,0)).mul(spread)
+ const reach=vec2(1.8).sub(roomRay.sign().mul(start)).div(roomRay.abs().max(.001))
  const depth=min(min(reach.x,reach.y),4.8)
- const point=start.add(ray2.mul(depth))
- const projected=point.div(depth.add(1.8).mul(2)).add(.5).clamp(.009,.991)
+ const point=start.add(roomRay.mul(depth))
+ const furnishing=curtain.select(tint.g.mul(255).round(),varying(variation.mul(167.271).fract().mul(255).floor()).round())
+ const mirror=furnishing.mod(16).lessThan(8).select(-1,1)
  const office=curtain.or(metalGrid).or(district.equal(6))
- const suite=varying(variation.mul(167.271).fract().mul(7.997).floor()).round().add(office.select(8,0))
+ // The bake includes a close plant on the right of every office. Treat the
+ // side walls independently from the back wall and ceiling. Most offices
+ // use a clear return wall on both sides, preserving the desk at the back.
+ const sideWall=reach.x.lessThan(min(reach.y,4.8)).and(office)
+ const clearReturn=sideWall.and(furnishing.greaterThan(36))
+ const localX=clearReturn.select(point.x.abs().negate(),point.x.mul(mirror))
+ const projected=vec2(localX,point.y).div(depth.add(1.8).mul(2)).add(.5).clamp(.009,.991)
+ const suite=furnishing.mod(8).add(office.select(8,0))
  const roomCoord=vec2(suite.mod(4),suite.div(4).floor()).add(projected).div(4)
- const upstairs=texture(upper,roomCoord).rgb
+ const upstairs=texture(upper,roomCoord).rgb.mul(sideWall.select(.597,1))
  // March through the footprint distance field, starting beyond our own
  // elevation. The last sample identifies the actual reflector's neighbour.
  let travel=float(2.24).div(incidence.max(.185))
@@ -196,23 +217,41 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  function sideMask(t:typeof uv1){return smoothstep(.01,.15,t.x.min(t.x.oneMinus())).mul(.35).add(.65)}
  const lightLoss=mix(.27,1,smoothstep(.05,.84,incidence))
  glazing.normalNode=viewN.transformDirection(cameraViewMatrix)
- const glass=mix(tinting.mul(.24).add(depthShade.mul(.362)),tint.rgb.mul(.59),frame)
+ const surround=curtain.select(vec3(.83,.91,1).mul(tint.b),tint.rgb)
+ const glass=mix(tinting.mul(.24).add(depthShade.mul(.362)),surround.mul(.59),frame)
  glazing.colorNode=decal.select(letters,shop.select(room.mul(.131),glass))
- glazing.roughnessNode=decal.select(.31,shop.select(.318,frame.mul(.51).add(curtain.select(.259,.321))))
- glazing.metalnessNode=decal.select(.54,shop.select(.115,mix(.195,.087,frame)))
+ glazing.roughnessNode=decal.select(.31,shop.select(publicRoom.select(.184,.318),frame.mul(.51).add(curtain.select(.176,.321))))
+ glazing.metalnessNode=decal.select(.54,shop.select(.052,mix(.076,.087,frame)))
  const glow=mix(vec3(1.31,.756,.38),vec3(.86,.824,.65),roomSeed.mul(.45).add(.5))
- const sideLight=smoothstep(.02,.51,edge.x).mul(-.5).add(1)
- const lamp=warm.select(office.select(.611,1.07),office.select(.101,.134)).mul(fabricSeed.mul(.716).add(.631))
+ const sideLight=smoothstep(.02,.51,edge.x).mul(curtain.select(-.133,-.5)).add(1)
+ const lamp=warm.select(office.select(.67,1.07),office.select(.119,.134)).mul(furnishing.mul(.003).add(.61))
  const transmitted=mix(upstairs.mul(lamp),glow.mul(cloth).mul(linen).mul(warm.select(1.23,.159)),fabric)
  const light=transmitted.mul(frame.oneMinus()).mul(sideLight).mul(lightLoss)
- const reflectionColour=gleam.mul(curtain.select(mix(1.68,.886,opening),.883))
- // Local glare compression for glass, retaining visible rooms and mullions
- // in windows facing the extremely low sun.
- const sun=smoothstep(.29,1.12,output.r)
- const glare=decal.select(0,shop.select(lobby.select(.97,.186),curtain.select(sun.mul(1.017).add(.76),.76)))
- glazing.outputNode=vec4(output.rgb.div(output.rgb.mul(glare).add(1)),1)
- const retail=room.mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(door.select(1.26,1.03)))
- glazing.emissiveNode=decal.select(letters.mul(.382),shop.select(retail,light.add(reflectionColour)))
+ const reflectionColour=gleam.mul(curtain.select(mix(1.08,.636,opening),.856))
+ // Dotted manifestation bands sit on the street face of the glass and
+ // remain fixed while the room moves in parallax behind them.
+ const floorHeight=float(1.639).sub(film.y.sub(.5).mul(3.27))
+ const dots=uv1.x.sub(.5).mul(o.w).mul(8.5).fract().sub(.5).abs()
+ const row=floorHeight.sub(1.184).abs().sub(.264).abs()
+ const frost=smoothstep(.016,.033,row).oneMinus().mul(smoothstep(.165,.223,dots).oneMinus()).mul(fade)
+ const etched=pub.and(floorHeight.lessThan(1.148))
+ const inner=mix(room,vec3(.213,.198,.154),etched.select(.613,0))
+ const screen=groundOffice.and(lobby.not()).and(tint.b.lessThan(.535))
+ const filter=screen.select(smoothstep(.122,.137,shadeUV.y).oneMinus(),0)
+ const displayLight=mix(inner,vec3(.124,.105,.091).mul(blinds),filter)
+ const retail=displayLight.mul(recess).mul(publicRoom.select(lightLoss.mul(.63).add(.375),lightLoss))
+  .add(reflection.mul(fresnel).mul(door.select(1.26,publicRoom.select(.809,1.03))))
+  .add(groundOffice.and(curtain).select(frost.mul(.173),0))
+ const through=decal.select(letters.mul(.382),shop.select(retail,light.add(reflectionColour)))
+ glazing.emissiveNode=through
+ // Compress the direct specular highlight separately, so even in the low
+ // sun the projection retains contrast against the reflected street.
+ const specular=output.rgb.sub(through).max(0)
+ const glare=decal.select(0,publicRoom.or(curtain).select(4.5,shop.select(.66,1.11)))
+ const surfaceLight=specular.div(specular.mul(glare).add(1))
+ const compression=decal.select(0,shop.select(.228,.585))
+ const exposed=surfaceLight.add(through.div(through.mul(compression).add(1)))
+ glazing.outputNode=vec4(mix(exposed,output.rgb,smoothstep(132,337,dist.length())),1)
  return {boxes,glazing}
 }
 
