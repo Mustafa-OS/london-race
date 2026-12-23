@@ -70,6 +70,9 @@ def main():
                 row=road(t,piece)
                 if row:routed.append(row)
             if i in waterfront.pontoons or i in waterfront.originals:continue
+            # Closed timber postern, its stairs and supports are fitted to
+            # the curtain in fortress.py rather than the public road mesh.
+            if i==55342479:continue
             for piece in lines(g.intersection(extent)):
                 row=road(t,piece)
                 if row:roads.append(row)

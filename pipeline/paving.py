@@ -104,7 +104,7 @@ def _strip(g, left, right):
     return _stroke(sh.offset_curve(g, (left+right)*.5, quad_segs=2), right-left)
 
 
-def _dashes(line, width, period=6., length=2.1):
+def _dashes(line, width, period=6., length=2.1, setback=0.):
     # Avoid stuttering on ways with many nodes. Distances run the whole way.
     for g in sh.get_parts(line):
         if g.geom_type != 'LineString' or g.length < .5:
@@ -112,6 +112,9 @@ def _dashes(line, width, period=6., length=2.1):
         n = max(1, round(g.length/period))
         step = g.length/n
         midpoints = (np.arange(n)+.5)*step
+        if setback:
+            midpoints=midpoints[(midpoints>setback)&(midpoints<g.length-setback)]
+            if not len(midpoints):continue
         d = min(length/2, step*.38)
         a = sh.get_coordinates(sh.line_interpolate_point(g, midpoints-d))
         b = sh.get_coordinates(sh.line_interpolate_point(g, midpoints+d))
@@ -166,7 +169,7 @@ def _cycle(frame):
                [(.42,-.28), (.42,-.11)], [(.31,.19), (.47,.1), (.47,.26)]]
     for r in (-.43,.43):
         strokes.append([(.29*math.sin(t), r+.195*math.cos(t)) for t in np.linspace(0,2*math.pi,11)])
-    return _stroke(sh.MultiLineString([[frame.at(s,r*.686) for s,r in line] for line in strokes]), .061)
+    return _stroke(sh.MultiLineString([[frame.at(s,r*.62) for s,r in line] for line in strokes]), .061)
 
 
 def _drain(paint, frame):
@@ -228,10 +231,10 @@ def _lanes(paint, line, width, tags, one, protected):
         if i-1 in buses or i in buses:
             paint[WHITE].append(_strip(line, r-.1, r+.1))
         else:
-            paint[WHITE].extend(_dashes(sh.offset_curve(line, r, quad_segs=2), .117))
+            paint[WHITE].extend(_dashes(sh.offset_curve(line, r, quad_segs=2), .117, setback=7.5 if local else 0.))
     turns = tags.get('turn:lanes', '').split('|')
     arrow = None
-    if line.length > 14 and (one or tags.get('turn:lanes')):
+    if line.length > 14 and (one and line.length>39 or tags.get('turn:lanes')):
         s = line.length-min(19., line.length*.48)
         for along in (s,s-8,s+8,s-16):
             if 4 < along < line.length-4:

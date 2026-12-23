@@ -178,6 +178,11 @@ function fleet(rows:readonly Parked[]){
 // Blender's positive plan rotation is the negative of Three's yaw. Match
 // westminster_bridge.py and towerbridge.py, including openings below the deck.
 function bridges(grid:Grid){
+ // Closed pedestrian postern across the dry moat. The side rails
+ // run to the low wicket between the last pair of timber posts.
+ const stair=grid.at(3095.54,0,-814.69,-Math.atan2(23,94))
+ stair.box(0,.4,3.81,2.11,6.16,7.62)
+ stair.box(0,5.12,0,3.1,3.92,.926)
  const west=grid.at(-35,0,-11.8,-.019),span=250/7
  const level=(u:number)=>deck(u-35)
  for(let j=0;j<=7;j++){

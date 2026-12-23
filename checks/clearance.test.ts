@@ -206,3 +206,12 @@ test('both Tower Bridge footways pass through all four side vaults between the j
   for(const pillar of [5.76,8.17])expect(at(pillar*side,z)).toBe(true)
  }
 })
+
+test('the gate and supports of the timber postern stop a walker at the foot of the castle stair',()=>{
+ const {blocked}=street()
+ const x=3095.54,z=-814.69,a=Math.atan2(23,94)
+ for(const along of [1,3,5,7.47]){
+  expect(blocked(x-Math.sin(a)*along,3.14,z+Math.cos(a)*along,.29,1.76)).toBe(true)
+ }
+ expect(blocked(x-Math.sin(a)*8.4,3.14,z+Math.cos(a)*8.4,.29,1.76)).toBe(false)
+})

@@ -234,6 +234,53 @@ def house(x,z,w,d,b,a=0,tudor=False):
             pin(dx*span,8.98,front+.34,.069,b-8.87,'443934',6)
             for h in range(10,b,2):pin(dx*span,h,front+.34,.088,.122,grit)
 
+
+def postern():
+    # Timber stair at the mapped one-way crossing 55342479. The inner
+    # half of the survey line lies inside the authored curtain wall.
+    at(3095.54,0,-814.69,atan2(23,94))
+    box(0,5.12,-.13,3.09,2.51,.81,grit)
+    box(0,5.46,.282,2.31,2.08,.172,window)
+    rod((0,7.49,-.42),(0,7.49,.37),1.153,window,28)
+    for k in range(18):
+        a,b=pi*k/18,pi*(k+1)/18
+        x=-1.08+(k+.5)*.12
+        box(x,5.48,.393,.115,2.01+sqrt(1.16-x*x),.1,timber if k%3 else '5b412c')
+        def voussoir(t):return (1.303*cos(t),7.49+1.303*sin(t),.3)
+        rod(voussoir(a),voussoir(b),.203,dressed if k%2 else chalk,6)
+    for sign in [-1,1]:
+        for i in range(6):
+            box(sign*1.293,5.44+i*.343,.216,.383,.336,.476,dressed if i%2 else chalk)
+        box(sign*1.293,7.408,.216,.514,.145,.592,chalk)
+        for y in (5.87,6.8,7.38):
+            box(sign*.686,y,.465,.95,.088,.052,black)
+            for x in (.31,.63,.95):pin(sign*x,y+.027,.5,.018,.027,granite,6)
+    for z in (1.14,3.05,5.37,7.45):
+        h=5.46-max(0,z-3.03)*.469
+        for sign in [-1,1]:
+            box(sign*.785,.21,z,.239,h-.36,.239,timber)
+            box(sign*.785,1.19,z,.345,1.375,.345,grit)
+        box(0,h-.363,z,2.29,.188,.28,timber)
+    # Closed low wicket at the street. Pedestrians stay on the quay.
+    for k in range(25):
+        z=.42+k*.294
+        h=5.48-.157*max(0,k-9)
+        box(0,h-.169,z,2.064,.17,.292,'614433' if k%3 else timber)
+        if k>=9:box(0,h-.027,z+.124,2.083,.033,.052,'86654e')
+    for sign in (-1,1):
+        x=.982*sign
+        for j in range(9):
+            z=.42+j*.882
+            h=5.48-.157*max(0,j*3-9)
+            box(x,h-.286,z,.119,1.455,.119,timber)
+            box(x,h+1.109,z,.147,.054,.147,lead)
+        for y in (.056,.573,1.087):
+            rod((x,5.48+y,.428),(x,5.48+y,3.066),.063,timber)
+            rod((x,5.48+y,3.066),(x,3.125+y,7.476),.063,timber)
+        rod((x,2.14,1.19),(x,5.16,3.031),.128,timber)
+    for j in range(-7,8):box(j*.122,3.167,7.545,.065,1.032,.052,timber)
+    for y in (3.222,4.073):box(0,y,7.512,1.945,.093,.071,lead)
+
 def build():
     # Clip the gravel court to the inner curtain footprint. The local datum
     # steps down to the river outside the walls.
@@ -266,5 +313,6 @@ def build():
     house(3173,-926,21,27,18)
     house(3108,-832,51,17,16,.29,True)
     house(3057,-826,31,12,15,.29)
+    postern()
     export('fortress')
 
