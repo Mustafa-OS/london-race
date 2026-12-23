@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {positionWorld as p,texture,screenUV,vec2,vec3,vec4,output,mix,cameraPosition,cameraViewMatrix,smoothstep,sin,
+import {positionWorld as p,texture,screenUV,vec2,vec3,vec4,output,mix,cameraPosition,cameraViewMatrix,smoothstep,sin,fwidth,
  attribute,normalWorldGeometry as normal,uv as meshUV,max,min,float} from 'three/tsl'
 import {parkGround} from './meadow'
 import {depthField} from './puddles'
@@ -113,11 +113,25 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const panes=meshUV().sub(.5).abs()
  const block=id.greaterThanEqual(40).and(id.lessThanEqual(47))
  const office=is(45)
- const bays=wallUV.mul(vec2(office.select(.612,.371),.291)).fract().sub(.5).abs()
- const aperture=block.and(bays.x.lessThan(office.select(.468,.296))).and(bays.y.lessThan(office.select(.443,.307)))
- const scatter=wallUV.mul(vec2(.371,.291)).floor().dot(vec2(13,53)).sin()
- const lit=is(21).or(is(26)).or(aperture.and(scatter.greaterThan(.93)))
- const glass=is(20).or(lit).or(is(27)).or(aperture)
+ // A distant curtain wall is only a few pixels per floor. Filter the
+ // transoms over the projected pixel footprint. Lights share the same
+ // grid as their panes so they cannot leak through a mullion.
+ const pitch=office.select(vec2(.578,.269),is(47).select(vec2(.412,.261),vec2(.362,.292)))
+ const cell=wallUV.mul(pitch)
+ const width=fwidth(cell).mul(.52).clamp(.015,.44)
+ const opening=office.select(vec2(.463,.397),vec2(.309,.318))
+ const edgeDist=cell.fract().sub(.5).abs().sub(opening)
+ const glazing=smoothstep(width.negate(),width,edgeDist).oneMinus()
+ const coverage=glazing.x.mul(glazing.y)
+ const bay=cell.floor()
+ const scatter=bay.dot(vec2(27.13,55.67)).sin()
+ const suite=vec2(bay.x.mul(.25).floor(),bay.y).dot(vec2(6.97,2.147)).sin()
+ const reflection=mix(vec3(.056,.071,.097),vec3(.243,.229,.22),smoothstep(13,105,p.y))
+ const sheet=reflection.mul(scatter.mul(.114).add(suite.mul(.09)).add(.87))
+ const desk=smoothstep(.68,.99,suite.mul(.65).add(scatter.mul(.38)))
+ const distantLamp=vec3(.535,.355,.201).mul(coverage.mul(desk))
+ const lit=is(21).or(is(26))
+ const glass=is(20).or(lit).or(is(27)).or(block.and(office))
  const film=is(22).or(glass)
  const sash=max(panes.x.lessThan(.014).select(1,0),panes.y.lessThan(.012).select(1,0))
  const edge=max(panes.x,panes.y)
@@ -154,12 +168,13 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const hazeStain=texture(rough,wallUV.mul(vec2(.113,.021))).r
  const shadowBand=hazeStain.sub(.62).mul(.84).add(.897).clamp(.58,1.05)
  const stain=ground.select(contactShadow,id.lessThan(9).select(shadowBand,1))
- tile.colorNode=glass.select(windowColor,mix(finish.mul(variation).mul(boost).mul(stain),ironwell,smoothstep(.207,.234,soil)))
+ const stone=mix(finish.mul(variation).mul(boost).mul(stain),ironwell,smoothstep(.207,.234,soil))
+ tile.colorNode=block.select(mix(stone,sheet,coverage),glass.select(windowColor,stone))
  tile.normalNode=normal.add(mapped.mul(painted.select(0,.83))).transformDirection(cameraViewMatrix)
  tile.metalnessNode=metal.select(.55,film.select(.31,0))
  tile.roughnessNode=film.select(frame.mul(.5).add(.18),painted.select(.58,roughness))
  const falloff=ground.select(.27,.048)
- tile.emissiveNode=lit.select(litRoom,is(25).select(rgb.rgb.mul(2.2),lamp.mul(falloff).mul(finish.add(.18))))
+ tile.emissiveNode=block.select(distantLamp,lit.select(litRoom,is(25).select(rgb.rgb.mul(2.2),lamp.mul(falloff).mul(finish.add(.18)))))
  world.material=tile
  world.road=road
  scene.add(ramps(tile,road))

@@ -7,10 +7,14 @@ export function water(scene:T.Scene,normal:T.Texture,w:TileWorld){
  const p=positionWorld.xz
  const a=texture(normal,p.mul(vec2(.043,.088)).add(time.mul(vec2(.006,.017)))).rg.sub(.5)
  const b=texture(normal,p.yx.mul(vec2(.084,.13)).add(time.mul(vec2(-.018,.012)))).gr.sub(.5)
- const ripple=a.add(b.mul(.64))
+ // Keep the small ripples at the water line, with a coherent swell
+ // underneath. A full strength asphalt normal gave distant reflections
+ // the appearance of static, most noticeably around dark moored hulls.
+ const swell=texture(normal,p.mul(vec2(.009,.027)).add(time.mul(vec2(-.004,.007)))).gr.sub(.5)
+ const ripple=a.mul(.48).add(b.mul(.26)).add(swell.mul(.52))
  const view=cameraPosition.sub(positionWorld).normalize()
  const fresnel=view.y.abs().oneMinus().pow(3).mul(.48).add(.28)
- m.uvNode=screenUV.flipX().add(ripple.mul(vec2(.086,.49)))
+ m.uvNode=screenUV.flipX().add(ripple.mul(vec2(.069,.411)))
  const material=new T.MeshBasicNodeMaterial()
  material.colorNode=mix(vec3(.035,.064,.055).add(ripple.y.mul(.12)),m.rgb.mul(vec3(.83,.89,.86)),fresnel)
  const river=scene.getObjectByName('Thames') as T.Mesh

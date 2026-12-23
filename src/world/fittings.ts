@@ -92,7 +92,10 @@ function finish(){
  text('Footway open',150,35);text('08.00 – 18.00',203,37)
  start(hire,'#005e69')
  text('CYCLE',72,72,paper);text('HIRE',142,66,paper);text('Tap to unlock',212,26,paper)
- start(light,'#ffffff')
+ start(light,'#f8d7ac')
+ const glass=g.createRadialGradient(128,132,12,128,130,160)
+ glass.addColorStop(0,'#fffaeb');glass.addColorStop(1,'#ebb67e')
+ g.fillStyle=glass;g.fillRect(0,0,256,256)
  start(push,ink)
  text('WAIT',53,56,gold);text('Push button',114,27,paper);text('for signal',145,26,paper)
  start(departures,'#151819')
@@ -120,11 +123,12 @@ function finish(){
  e.fillStyle='#000';e.fillRect(0,0,512,640)
  for(const tile of [telephone,light,routes,departures,push]){
   const x=tile%4*128,y=(tile>>2)*128
-  e.globalAlpha=(tile===routes||tile===push) ? .45 : 1
+  e.globalAlpha=(tile===routes||tile===push) ? .45 : tile===telephone?.46:tile===light?.716:1
   e.drawImage(sheet,x*2,y*2,256,256,x,y,128,128)
  }
  paint.map=new T.CanvasTexture(sheet);paint.map.colorSpace=T.SRGBColorSpace
  paint.emissiveMap=new T.CanvasTexture(emission);paint.emissiveMap.colorSpace=T.SRGBColorSpace
+ paint.map.anisotropy=paint.emissiveMap.anisotropy=4
  paint.emissiveMap.channel=1
  paint.emissive.setScalar(1.75)
  // DataTexture rows start at the bottom, whereas the canvas origin is at the top.

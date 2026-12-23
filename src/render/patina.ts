@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,positionWorld as p,normalWorldGeometry as normal,cameraViewMatrix,texture,smoothstep,mix,float,vec2,vec3,cos,fwidth} from 'three/tsl'
+import {attribute,positionWorld as p,normalWorldGeometry as normal,cameraViewMatrix,texture,smoothstep,mix,float,vec2,vec3,cos,fwidth,uniform} from 'three/tsl'
 import {cityMaps} from './surfaceAtlas'
 import {depthField} from './puddles'
 
@@ -19,12 +19,18 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  const side=normal.x.abs().greaterThan(.707)
  const uv=facing.select(vec2(p.x,p.z.negate()),vec2(side.select(p.z,p.x),p.y))
  const coating=theme==='steel'||theme==='wheel'
- const mineral=theme==='wheel'?p.y.lessThan(4.12).select(5,10):theme==='steel'?10:theme==='pier'?5:3
+ // Vary finishes by uniform. Compiling separate materials as each new
+ // landmark entered the scene and both mirrors stalled the moving car.
+ const style=uniform(new T.Vector4(
+  ['stone','wheel','steel','pier','bankside','tudor','minster'].indexOf(theme),
+  coating?.36:source.roughness,theme==='steel'?.61:coating?.36:source.metalness,coating?.24:.45))
+ const is=(index:number)=>style.x.equal(index)
+ const mineral=is(1).select(p.y.lessThan(4.12).select(5,10),is(2).select(10,is(3).select(5,3)))
  const brick=paint.r.greaterThan(paint.b.mul(1.4)).and(paint.r.lessThan(.33))
  const grass=paint.g.greaterThan(paint.r.mul(1.12)).and(paint.r.greaterThan(paint.b.mul(1.3)))
- const surface=theme==='bankside'?brick.select(0,10):theme==='tudor'?brick.and(paint.r.greaterThan(.138)).select(2,3):mineral
+ const surface=is(4).select(brick.select(0,10),is(5).select(brick.and(paint.r.greaterThan(.138)).select(2,3),mineral))
  const layer=trim.select(10,dark.select(9,surface))
- const id=(theme==='tudor'?grass.select(16,layer):layer).toInt()
+ const id=is(5).and(grass).select(16,layer).toInt()
  const info=maps.lookup.element(id)
  const texcoord=uv.mul(info.x)
  const pattern=texture(maps.albedo,texcoord).depth(id).rgb.mul(info.y)
@@ -35,8 +41,8 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  const worn=trim.select(mix(paint,vec3(.127,.061,.026),chips.mul(.71)),paint)
  const stone=mix(vec3(1),pattern,info.z.mul(.81))
  const soot=mix(.7,1.03,damp)
- const tide=theme==='pier'||theme==='wheel'?smoothstep(1.1,3.8,p.y.add(damp.mul(.49))).mul(.68).add(.32):float(1)
- const shade=theme==='minster'?mix(worn,worn.mul(vec3(.85,.98,1.33)),.8):worn
+ const tide=is(3).or(is(1)).select(smoothstep(1.1,3.8,p.y.add(damp.mul(.49))).mul(.68).add(.32),1)
+ const shade=is(6).select(mix(worn,worn.mul(vec3(.85,.98,1.33)),.8),worn)
  const wetLead=dark.select(mix(shade,vec3(.063,.07,.075),.36),shade)
  const bump=grain.rg.mul(2).sub(1).mul(info.z)
  const du=facing.select(vec3(1,0,0),side.select(vec3(0,0,1),vec3(1,0,0)))
@@ -44,16 +50,14 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  const mat=new T.MeshStandardNodeMaterial({side:source.side,flatShading:flat})
  mat.name=key
  const base=wetLead.mul(stone).mul(soot).mul(tide)
- if(theme==='steel'){
-  // Grooves run across the aluminium deck. Fade the fine profile once
-  // its pitch is below pixel resolution to avoid shimmer in motion.
-  const phase=p.z.mul(121.34)
-  const stripe=cos(phase).mul(float(1).sub(smoothstep(.9,4,fwidth(phase))))
-  mat.colorNode=base.mul(facing.select(stripe.mul(.16).add(.96),1))
- }else mat.colorNode=base
+ // Grooves run across the aluminium deck. Fade the fine profile once
+ // its pitch is below pixel resolution to avoid shimmer in motion.
+ const phase=p.z.mul(121.34)
+ const stripe=cos(phase).mul(float(1).sub(smoothstep(.9,4,fwidth(phase))))
+ mat.colorNode=base.mul(is(2).and(facing).select(stripe.mul(.16).add(.96),1))
  mat.normalNode=normal.add(du.mul(bump.x).add(dv.mul(bump.y)).mul(.74)).transformDirection(cameraViewMatrix)
- mat.roughnessNode=mix(coating?.36:source.roughness,grain.b,info.z.mul(coating?.24:.45)).mul(trim.select(.8,1))
- mat.metalnessNode=gold.select(.62,metal.select(.28,theme==='steel'?.61:coating?.36:source.metalness))
+ mat.roughnessNode=mix(style.y,grain.b,info.z.mul(style.w)).mul(trim.select(.8,1))
+ mat.metalnessNode=gold.select(.62,metal.select(.28,style.z))
  mat.aoNode=mix(.72,1,damp)
  treatments.set(key,mat)
  return mat

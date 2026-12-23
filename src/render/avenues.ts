@@ -67,7 +67,7 @@ function trees(scene:T.Scene,w:TileWorld){
  const draws=[distant]
  let bark:T.MeshStandardNodeMaterial|undefined
  const origin=new T.Vector3(Infinity,0,Infinity)
- const halo=batch(scene,new T.PlaneGeometry(3.72,3.72),new T.MeshBasicMaterial({map:radial(),transparent:true,color:0xffb670,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,opacity:.38}),356,'Lamp haloes')
+ const halo=batch(scene,new T.PlaneGeometry(3.72,3.72),new T.MeshBasicMaterial({map:radial(),transparent:true,color:0xffb670,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,opacity:.31}),356,'Lamp haloes')
  const light=batch(scene,new T.IcosahedronGeometry(.209,0),new T.MeshBasicMaterial({color:0xffdfa5}),445,'Distant lamps')
  draws.push(halo,light)
  async function load(name:string,n:number,target:List){
@@ -78,7 +78,7 @@ function trees(scene:T.Scene,w:TileWorld){
    const m=o.material as T.MeshStandardMaterial
    let material:T.Material=m
    if(m.name==='Lantern'){
-    m.emissiveIntensity=4;m.roughness=.28
+    m.emissiveIntensity=1.93;m.roughness=.32
    }else if(m.name==='Leaves'){
     // Sprays in one cluster share an outward light direction. Turning
     // one over should not throw a dark line across the neighbouring leaves.
