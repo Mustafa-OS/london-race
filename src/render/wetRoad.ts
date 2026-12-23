@@ -7,7 +7,6 @@ import {mirror,tex} from './materials'
 import {ramps} from '../world/ramps'
 import {water} from './water'
 import {cityMaps} from './surfaceAtlas'
-import {contact} from './contact'
 import {architecture} from './elevations'
 import {streetLight} from './spill'
 
@@ -22,7 +21,7 @@ export function roadFinish(mesh:T.Mesh,mat:T.Material,col:number){
 export async function surfaces(scene:T.Scene,world:TileWorld){
  const [grit,colour,rough]=await Promise.all([tex('asphalt_02-nor_gl'),tex('asphalt_02-diff',true),tex('asphalt_02-rough')])
  const lakeLevel=water(scene,grit,world)
- const maps=cityMaps(),spill=streetLight(world),ao=contact(world)
+ const maps=cityMaps(),spill=streetLight(world),ao=spill
  const rgb=attribute('color','vec4')
  const id=rgb.a.mul(255).round()
  const layer=id.greaterThanEqual(28).and(id.lessThanEqual(31)).select(11,min(id,17)).toInt()
@@ -148,13 +147,12 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  }
  let requested=false
  return {async ready(){
-  if(world.expanded&&!world.showFronts)world.showFronts=architecture()
-  await Promise.all([maps.start(),world.showFronts?.ready])
+  if(world.expanded&&!world.showFronts)world.showFronts=architecture(world.places.streetNames)
+  await Promise.all([maps.start(),world.showFronts?.ready,spill.ready()])
  },update(pos:T.Vector3){
   if(world.expanded&&!requested){requested=true;void maps.start()}
-  if(world.expanded&&!world.showFronts)world.showFronts=architecture()
+  if(world.expanded&&!world.showFronts)world.showFronts=architecture(world.places.streetNames)
   world.detail(pos)
-  ao.update(pos)
   spill.update(pos)
   lakeLevel(pos)
   const y=bridge(pos.x,pos.z)?deck(pos.x):world.surface(pos.x,pos.z,pos.y).y

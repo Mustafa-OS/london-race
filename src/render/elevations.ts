@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,positionGeometry,positionWorld,cameraPosition,normalWorldGeometry as normal,
  cameraViewMatrix,vec2,vec3,float,texture,uv,mix,max,min,smoothstep,sin,cos} from 'three/tsl'
 import type {Elevations} from '../world/facades'
-import {interiors,lettering} from './shopfronts'
+import {interiors,lettering,plaques} from './shopfronts'
 import {cityMaps} from './surfaceAtlas'
 
 const plane=new T.PlaneGeometry()
@@ -29,7 +29,7 @@ function instance(batch:Elevations[number],m:T.Material,bounds:T.Sphere){
  return mesh
 }
 
-function materials(display:T.Texture){
+function materials(display:T.Texture,streets:string[]){
  const o=attribute('centre','vec4'),axis=attribute('axis','vec4'),tint=attribute('shade','vec4')
  const id=tint.a.mul(255).round()
  const local=positionGeometry.mul(vec3(o.w,axis.z,axis.w))
@@ -55,6 +55,7 @@ function materials(display:T.Texture){
  boxes.emissiveNode=id.equal(25).select(tint.rgb.mul(2),vec3(0))
  const glazing=new T.MeshStandardNodeMaterial({flatShading:true})
  glazing.positionNode=vertex(local.x,local.y)
+ const label=id.equal(210)
  const decal=id.greaterThanEqual(80),blade=id.greaterThanEqual(144)
  const shop=id.greaterThanEqual(16).and(id.lessThan(36))
  const arch=id.greaterThanEqual(40).and(id.lessThan(56))
@@ -87,7 +88,10 @@ function materials(display:T.Texture){
  const square=vec2(index.mod(12),index.div(12).floor()).add(uv1).mul(256).add(vec2(0,480))
  const lineUV=vec2(index.mod(8),index.div(8).floor()).add(uv1).mul(vec2(384,64))
  const ink=texture(lettering(),blade.select(square,lineUV).div(vec2(3072,1792))).a
- glazing.maskNode=decal.not().or(ink.greaterThan(.31)).and(arch.not().or(arc.lessThan(.505)))
+ const plates=plaques(streets)
+ const address=texture(plates.image,tint.rg.mul(255).round().add(uv1).div(vec2(plates.columns,plates.rows))).rgb
+ const letters=label.select(address,tint.rgb)
+ glazing.maskNode=label.or(decal.not()).or(ink.greaterThan(.31)).and(arch.not().or(arc.lessThan(.505)))
  const roomSeed=sin(o.x.add(o.z).mul(43.6).add(o.y.mul(18.7)))
  const tinting=mix(vec3(.013,.022,.032),vec3(.057,.082,.098),roomSeed.mul(.43).add(.5))
  const blinds=sin(positionWorld.y.mul(62)).mul(.12).add(.88)
@@ -121,20 +125,20 @@ function materials(display:T.Texture){
  const lightLoss=mix(.27,1,smoothstep(.05,.84,incidence))
  glazing.normalNode=viewN.transformDirection(cameraViewMatrix)
  const glass=mix(tinting.mul(.27).add(depthShade.mul(.45)),tint.rgb.mul(.59),frame)
- glazing.colorNode=decal.select(tint.rgb,shop.select(room.mul(.131),glass))
+ glazing.colorNode=decal.select(letters,shop.select(room.mul(.131),glass))
  glazing.roughnessNode=decal.select(.31,shop.select(.318,frame.mul(.51).add(.321)))
  glazing.metalnessNode=decal.select(.54,shop.select(.115,mix(.195,.087,frame)))
  const glow=mix(vec3(1.31,.756,.38),vec3(.86,.824,.65),roomSeed.mul(.45).add(.5))
  const sideLight=smoothstep(.02,.51,edge.x).mul(-.5).add(1)
  const light=glow.mul(blinds).mul(frame.oneMinus()).mul(sideLight).mul(.545).mul(fabric.mul(-.56).add(.98))
  const reflectionColour=gleam.mul(curtain.select(1.32,.81))
- glazing.emissiveNode=decal.select(tint.rgb.mul(.382),shop.select(room.mul(.997).mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(.573)),warm.select(light,depthShade.mul(.14)).add(reflectionColour)))
+ glazing.emissiveNode=decal.select(letters.mul(.382),shop.select(room.mul(.997).mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(.573)),warm.select(light,depthShade.mul(.14)).add(reflectionColour)))
  return {boxes,glazing}
 }
 
-export function architecture(){
+export function architecture(streets:string[]=[]){
  const {display,ready}=interiors()
- const stock=materials(display)
+ const stock=materials(display,streets)
  return Object.assign((parent:T.Mesh,fronts:Elevations,p:{x:number,z:number})=>{
   for(const record of fronts){
    const {range,x,z}=record

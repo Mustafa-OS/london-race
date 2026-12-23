@@ -1,5 +1,5 @@
 // Elevation schedules, in metres. Each run is derived from a measured exterior
-// edge. Both glass and architectural trim use a 36-byte instance record.
+// edge. Both glass and architectural trim use a compact instance record.
 type Bank={matrix:number[],shade:number[],roll:number[],lo:number,hi:number}
 function bank():Bank{return {matrix:[],shade:[],roll:[],lo:Infinity,hi:-Infinity}}
 function pack({matrix,shade,roll,lo,hi}:Bank,x:number,z:number,range:number){
@@ -24,7 +24,7 @@ export function elevations(facades:Front[]){
   target.lo=Math.min(target.lo,y-h*.5)
   target.hi=Math.max(target.hi,y+h*.5)
  }
- for(const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0] of facades){
+ for(const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0,plate=0] of facades){
   const length=Math.hypot(u-x,v-z)
   const dx=(u-x)/length,dz=(v-z)/length
   const wall=finish&0xffffff,layer=finish>>>24===254?0:finish>>>24
@@ -134,6 +134,14 @@ export function elevations(facades:Front[]){
     }
    }
   }
+  if(plate&&visibleBase&&length>4&&head<top-.61){
+   const name=Math.abs(plate)-1
+   const s=plate>0?.729:length-.729
+   const y=head+(imperial?.176:.362)
+   const reach=imperial?.457:.38
+   solid(false,s,y,1.218,.386,.057,reach-.035,0x292727,IRON)
+   pane(s,y,1.198,.361,reach,(name%16)<<16|Math.floor(name/16)<<8,210)
+  }
   if(shop){
    const segments=Math.max(1,Math.round(length/(trade===2?15:10.3)))
    const span=length/segments
@@ -145,7 +153,7 @@ export function elevations(facades:Front[]){
     const paint=timber[code%timber.length],brass=bright[code%4]
     const name=trade===2?48+code%8:trade===3?32+code%16:code%32
     const boutique=shopStone||trade===1&&palace&&code%3!==0
-    const count=Math.max(2,Math.round(span/(avenue?3.74:ashlar?2.92:2.37)))
+    const count=span<3.8?1:Math.max(2,Math.round(span/(avenue?3.74:ashlar?2.92:2.37)))
     const bay=span/count
     const entrance=code%3===1?count-1:Math.floor(count/2)
     const ah=rail-bot

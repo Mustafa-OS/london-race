@@ -59,3 +59,20 @@ export function interiors(){
  display.anisotropy=8
  return {display,ready}
 }
+
+export function plaques(names:string[]){
+ const columns=16,rows=Math.max(1,Math.ceil(names.length/columns))
+ const width=192,height=56
+ const {image,ctx}=atlas(columns*width,rows*height)
+ ctx.textAlign='center'
+ ctx.textBaseline='middle'
+ for(let i=0;i<names.length;i++){
+  const x=i%columns*width,y=Math.floor(i/columns)*height
+  ctx.fillStyle='#e5e1d6';ctx.fillRect(x,y,width,height)
+  ctx.strokeStyle='#201e1d';ctx.lineWidth=2;ctx.strokeRect(x+3,y+3,width-6,height-6)
+  ctx.fillStyle='#151419';ctx.font='bold 24px Arial'
+  ctx.fillText(names[i].toUpperCase(),x+width/2,y+height/2+1,width-22)
+  for(const d of [7,width-7])ctx.fillRect(x+d-1,y+26,2,3)
+ }
+ return {image,rows,columns}
+}
