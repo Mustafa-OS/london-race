@@ -73,7 +73,9 @@ export function lettering(){
 
 // Camera-facing interior captures are baked from original Blender sets.
 // The worker gives individual panes the coordinates of their entire shop.
-export function interiors(){
+let sets:ReturnType<typeof loadRooms>|undefined
+export function interiors(){return sets??=loadRooms()}
+function loadRooms(){
  const jobs:Promise<void>[]=[]
  function load(url:string){
   let finish!:()=>void,fail!:(e:unknown)=>void

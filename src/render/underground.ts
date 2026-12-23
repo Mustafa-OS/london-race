@@ -5,6 +5,7 @@ import {tubeStock} from './tubeStock'
 import {commuters} from './commuters'
 import {exchange} from '../game/passengerFlow'
 import {crowd,type CrowdMember} from './crowd'
+import {hallPreview} from './passage'
 import {railLight} from './railLight'
 import type {Journey,Line} from '../game/journey'
 
@@ -97,6 +98,7 @@ export function underground(){
   render(r)
   await new Promise(requestAnimationFrame)
   draw(j,r)
+  hallPreview(r.domElement)
   await new Promise(requestAnimationFrame)
  }
  function draw(j:Journey,r:T.WebGPURenderer){

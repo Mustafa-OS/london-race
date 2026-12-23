@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {cameraPosition,normalWorldGeometry,positionWorld,uv,smoothstep,texture,vec2} from 'three/tsl'
+import {interiors} from './shopfronts'
 import {passage} from './passage'
 import {Skin} from './tubeMesh'
 import {entrances,type Entrance} from '../world/stations'
@@ -27,17 +29,42 @@ function enamel(name:string){
  return new T.MeshBasicMaterial({map,toneMapped:false})
 }
 
+// Each neighbouring pair of structural bays frames one original nine-metre
+// retail interior. Apply the same view-dependent parallax to both banks.
+function shopDisplay(){
+ const glass=new T.MeshStandardNodeMaterial({metalness:.24,roughness:.194})
+ const film=uv().mul(4)
+ const eye=positionWorld.sub(cameraPosition).normalize()
+ const lateral=eye.x.mul(normalWorldGeometry.z).sub(eye.z.mul(normalWorldGeometry.x))
+ const q=film.fract().sub(.5).mul(vec2(.811,.788)).add(.5)
+ const far=q.add(vec2(lateral.mul(.106),eye.y.mul(-.128))).clamp(.009,.991)
+ const room=texture(interiors().display,film.floor().add(far).div(4)).rgb
+ const edge=smoothstep(.128,.416,q.y).mul(-.23).add(.81)
+ glass.colorNode=room.mul(.186)
+ glass.emissiveNode=room.mul(edge)
+ return new Skin(glass)
+}
+
 // Ground-floor colonnade of Portcullis House. One flat soffit spans the
 // sloping walk. The individual shop sills step with the local pavement.
 function westArcade(root:T.Group,m:Skin,light:Skin){
  const ash=0xad9780,stone=0xc1ad91,bronze=0x523c32
  const c=document.createElement('canvas');c.width=2048;c.height=1024
  const g=c.getContext('2d')!
- const labels=['P A P E R   &   I N K','P A R L I A M E N T   •   N E W S','RIVER  TOURS','T H E   D I V I S I O N   B E L L','B R I D G E   •   C O F F E E','W E S T   P I E R','W E S T M I N S T E R','T H A M E S   R O O M S']
- for(let j=0;j<8;j++){
-  g.fillStyle=['#141e28','#2d2623','#143439','#432e25'][j%4];g.fillRect(0,128*j,2048,128)
-  g.fillStyle='#fff0ce';g.font='bold 71px Georgia';g.textAlign='center'
-  g.fillText(labels[j],1024,128*j+88,1890)
+ const display=shopDisplay()
+ const labels=[
+  'J O N A H   &   W E S T','M E N S W E A R',
+  'T H E   D I V I S I O N   B E L L','A L E S   •   S U P P E R',
+  'B R I D G E   C O F F E E','R O A S T E R S',
+  'T H A M E S   R O O M S','G U E S T   E N T R A N C E',
+  'P A P E R   &   I N K','B O O K S   •   N E W S',
+  'M I L L   C O U R T','B R E A D   &   P A S T R Y'
+ ]
+ for(let j=0;j<labels.length;j++){
+  const h=c.height/labels.length
+  g.fillStyle=['#141e28','#2d2623','#143439','#432e25','#2d393b','#432330'][Math.floor(j/2)];g.fillRect(0,h*j,2048,h+1)
+  g.fillStyle='#fff0ce';g.font='bold '+(j%2?43:57)+'px Georgia';g.textAlign='center'
+  g.fillText(labels[j],1024,h*j+(j%2?58:63),1890)
  }
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  const lettering=new Skin(new T.MeshBasicMaterial({map}))
@@ -52,26 +79,30 @@ function westArcade(root:T.Group,m:Skin,light:Skin){
   if(j!==0){
    m.box(bronze,x,1.515,-1.958,4.548,5.1,.87)
    m.box(iron,x,3.23,-1.341,4.405,.568,.26)
-   const v=1-(j+6)%8*.125
-   lettering.sheet(0xffffff,[x-2.14,2.988,-1.193],[x+2.14,2.988,-1.193],[x+2.14,3.509,-1.193],[x-2.14,3.509,-1.193],[0,v-.124,1,v])
-   const warm=(j+4)%3!==0
+   const bay=j<0?j+6:j+5,shop=Math.floor(bay/2)
+   const v=1-bay/12,u0=(bay%2)*.5
+   const id=[1,12,9,15,7,10][shop]
+   lettering.sheet(0xffffff,[x-2.14,2.988,-1.193],[x+2.14,2.988,-1.193],[x+2.14,3.509,-1.193],[x-2.14,3.509,-1.193],[0,v-.082,1,v])
+   const hu=id%4,hv=Math.floor(id/4),wide=4.285
+   const lo=y+.135,hi=2.903
+   display.sheet(0xffffff,[x-wide/2,lo,-1.279],[x+wide/2,lo,-1.279],
+    [x+wide/2,hi,-1.279],[x-wide/2,hi,-1.279],[(hu+u0+.004)/4,(hv+.99)/4,(hu+u0+.496)/4,(hv+.01)/4])
    for(let i=-2;i<=2;i++){
     const a=x+i*.854
-    m.box(0x16242b,a,1.49+y*.5,-1.467,.783,2.813-y,.14,.44,1.3)
-    if(warm){
-     for(let row=0;row<3;row++){
-      const b=y+.418+.412*row
-      m.box(0x664634,a,b,-1.301,.792,.039,.285)
-      for(let k=0;k<6;k++){
-       const h=.167+.028*((k+row+i+3)%5)
-       m.box([0x963c2a,0x986651,0x976334,0xd2ae7e,0x6d6b67][(row*3+k+j+7)%5],a-.298+k*.115,b+.01+h/2,-1.338,.099,h,.103,.35,1.74)
-      }
-     }
+    const door=i===(bay%2?-2:2)
+    m.box(bronze,a-.428,1.508+y*.5,-1.169,.062,2.953-y,.106)
+    m.box(0x988675,a-.428,1.508+y*.5,-1.113,.009,2.953-y,.006)
+    light.box(shop%2?0xffc580:0xffedcc,a,2.85,-1.286,.76,.047,.057)
+    m.box(iron,a,y+(door?.007:.09),-1.138,.856,door?.104:.234,.174)
+    if(door){
+     m.box(bronze,a,2.46,-1.14,.858,.059,.14)
+     const u=a+(bay%2?-.273:.273)
+     m.rod(rim,.018,[u,y+.79,-1.035],[u,y+1.283,-1.035],10,true)
+     for(const k of [.825,1.248])m.rod(brass,.015,[u,y+k,-1.19],[u,y+k,-1.028])
+    }else{
+     for(const h of [.823,.881])m.box(steel,a,h+y,-1.151,.839,.017,.073)
+     m.box(brass,a,y+.208,-1.113,.856,.045,.168)
     }
-    m.box(bronze,a-.403,1.508+y*.5,-1.169,.062,2.953-y,.106)
-    light.box(warm?0xffc580:0xffedcc,a,2.82,-1.32,.76,.047,.078)
-    m.box(iron,a,y+.168,-1.138,.881,.389,.174)
-    m.box(steel,a,1.378+y,-1.151,.839,.042,.106)
    }
    light.box(0xffdeb4,x,3.79,-.257,2.99,.096,.31)
    for(const a of [-1.73,1.73])m.box(iron,x+a,3.768,-1.736,.098,.147,5.14)
@@ -88,6 +119,7 @@ function westArcade(root:T.Group,m:Skin,light:Skin){
    light.box(0xffedbd,u,2.605,z+.432,.106,.517,.052)
   }
  }
+ display.append(root,'Arcade windows')
  lettering.append(root,'Arcade lettering')
 }
 

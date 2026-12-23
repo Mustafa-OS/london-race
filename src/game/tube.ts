@@ -2,6 +2,7 @@ import type * as T from 'three/webgpu'
 import {Threshold} from './threshold'
 import {Journey,type Trip} from './journey'
 import {entrances,exitFor,type Entrance} from '../world/stations'
+import {hallPreview} from '../render/passage'
 import {stationEntrances} from '../render/entrances'
 import {show,state,tip,$} from '../ui/settings'
 import {railInterface} from '../ui/rail'
@@ -104,6 +105,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
     next.guided=await cross(source,true)
     if(key!==ticket)return
    }
+   hallPreview()
    journey=next
    ui.trip(next);pause(false)
    nextPaint=audio=0
