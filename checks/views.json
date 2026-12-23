@@ -1,0 +1,466 @@
+{
+  "seed": 20261223,
+  "width": 1920,
+  "height": 1080,
+  "eye": 1.64,
+  "views": [
+    {
+      "name": "big-ben",
+      "category": "landmark",
+      "camera": [
+        22,
+        11.7918,
+        -6.3,
+        -226,
+        38.1518,
+        12,
+        44
+      ]
+    },
+    {
+      "name": "parliament",
+      "category": "landmark",
+      "camera": [
+        66,
+        10.9491,
+        -2,
+        -192,
+        28.3091,
+        156,
+        50
+      ]
+    },
+    {
+      "name": "abbey",
+      "category": "landmark",
+      "camera": [
+        -545,
+        6.12,
+        79,
+        -419,
+        29.48,
+        155,
+        53
+      ]
+    },
+    {
+      "name": "palace",
+      "category": "landmark",
+      "camera": [
+        -1327,
+        7.1477,
+        -22,
+        -1425,
+        18.5077,
+        -28,
+        51
+      ]
+    },
+    {
+      "name": "trafalgar",
+      "category": "landmark",
+      "camera": [
+        -480,
+        8.9136,
+        -692,
+        -481,
+        30.2736,
+        -787,
+        54
+      ]
+    },
+    {
+      "name": "piccadilly",
+      "category": "landmark",
+      "camera": [
+        -915,
+        21.175,
+        -990,
+        -945,
+        27.535,
+        -1031,
+        62
+      ]
+    },
+    {
+      "name": "pauls",
+      "category": "landmark",
+      "camera": [
+        1590,
+        17.4939,
+        -1419,
+        1558,
+        49.8539,
+        -1493,
+        69
+      ]
+    },
+    {
+      "name": "tower",
+      "category": "landmark",
+      "camera": [
+        3114.52,
+        11.7591,
+        -465,
+        3191,
+        35.1191,
+        -660,
+        55
+      ]
+    },
+    {
+      "name": "eye",
+      "category": "landmark",
+      "camera": [
+        -168,
+        6.5597,
+        -264,
+        104,
+        65.9197,
+        -293,
+        42
+      ]
+    },
+    {
+      "name": "hyde",
+      "category": "landmark",
+      "camera": [
+        -2370,
+        12.93,
+        -160,
+        -2365,
+        13.29,
+        -189,
+        62
+      ]
+    },
+    {
+      "name": "street-01",
+      "category": "street",
+      "camera": [
+        -3435.34,
+        24.77,
+        -756.1,
+        -3425.6876,
+        28.55,
+        -829.9016,
+        64
+      ],
+      "edge": [
+        15244,
+        15243
+      ],
+      "width": 6.2
+    },
+    {
+      "name": "street-02",
+      "category": "street",
+      "camera": [
+        -2269.05,
+        25.59,
+        -748.73,
+        -2244.3022,
+        27.0301,
+        -762.5722,
+        64
+      ],
+      "edge": [
+        13930,
+        13929
+      ],
+      "width": 6.5
+    },
+    {
+      "name": "street-03",
+      "category": "street",
+      "camera": [
+        -870.46,
+        15.24,
+        -827.99,
+        -878.1428,
+        16.5696,
+        -853.0176,
+        64
+      ],
+      "edge": [
+        11585,
+        11584
+      ],
+      "width": 10
+    },
+    {
+      "name": "street-04",
+      "category": "street",
+      "camera": [
+        -31.84,
+        6.22,
+        -777.08,
+        -70.0164,
+        9.4113,
+        -727.1668,
+        64
+      ],
+      "edge": [
+        8881,
+        8885
+      ],
+      "width": 10
+    },
+    {
+      "name": "street-05",
+      "category": "street",
+      "camera": [
+        1954.01,
+        16.64,
+        -1615.72,
+        1959.9468,
+        17.3559,
+        -1628.5044,
+        64
+      ],
+      "edge": [
+        4507,
+        4508
+      ],
+      "width": 6.2
+    },
+    {
+      "name": "street-06",
+      "category": "street",
+      "camera": [
+        2486.94,
+        7.91,
+        -1025.66,
+        2436.7608,
+        10.461,
+        -1023.3852,
+        64
+      ],
+      "edge": [
+        3924,
+        3927
+      ],
+      "width": 10
+    },
+    {
+      "name": "street-07",
+      "category": "street",
+      "camera": [
+        -2821.42,
+        11.92,
+        55.97,
+        -2816.4488,
+        12.5864,
+        43.8262,
+        64
+      ],
+      "edge": [
+        16221,
+        16222
+      ],
+      "width": 11
+    },
+    {
+      "name": "street-08",
+      "category": "street",
+      "camera": [
+        -1572.29,
+        20.62,
+        -693.89,
+        -1624.0472,
+        23.95,
+        -734.1476,
+        64
+      ],
+      "edge": [
+        12761,
+        12762
+      ],
+      "width": 6
+    },
+    {
+      "name": "street-09",
+      "category": "street",
+      "camera": [
+        -234.37,
+        6.51,
+        -555.19,
+        -244.847,
+        7.7555,
+        -533.0148,
+        64
+      ],
+      "edge": [
+        8935,
+        8936
+      ],
+      "width": 6
+    },
+    {
+      "name": "street-10",
+      "category": "street",
+      "camera": [
+        586.26,
+        4.82,
+        277.26,
+        580.7112,
+        5.5001,
+        289.447,
+        64
+      ],
+      "edge": [
+        18861,
+        18862
+      ],
+      "width": 6
+    },
+    {
+      "name": "street-11",
+      "category": "street",
+      "camera": [
+        1456.34,
+        4.55,
+        -523.47,
+        1428.9052,
+        6.0496,
+        -534.3912,
+        64
+      ],
+      "edge": [
+        5675,
+        5676
+      ],
+      "width": 6
+    },
+    {
+      "name": "street-12",
+      "category": "street",
+      "camera": [
+        2296.26,
+        4.92,
+        -12.8,
+        2338.2712,
+        7.2202,
+        4.1256,
+        64
+      ],
+      "edge": [
+        3067,
+        3068
+      ],
+      "width": 10
+    },
+    {
+      "name": "westminster-entry",
+      "category": "tube",
+      "camera": [
+        -245,
+        8.6107,
+        -15,
+        -251,
+        8.9707,
+        -30.41,
+        60
+      ],
+      "station": "Westminster"
+    },
+    {
+      "name": "circus-entry",
+      "category": "tube",
+      "camera": [
+        -924,
+        21.15,
+        -984,
+        -915.11,
+        21.51,
+        -996.04,
+        63
+      ],
+      "station": "Piccadilly Circus"
+    },
+    {
+      "name": "jubilee",
+      "category": "tube",
+      "carriage": "Jubilee",
+      "camera": [
+        0,
+        1.64,
+        1.92,
+        0,
+        1.48,
+        -6,
+        71
+      ]
+    },
+    {
+      "name": "piccadilly-train",
+      "category": "tube",
+      "carriage": "Piccadilly",
+      "camera": [
+        0.25,
+        1.64,
+        2,
+        -1.07,
+        1.21,
+        0.08,
+        70
+      ]
+    },
+    {
+      "name": "hatch",
+      "category": "vehicle",
+      "camera": [
+        38,
+        11.5364,
+        -10.7,
+        42,
+        10.8264,
+        -7,
+        47
+      ],
+      "vehicle": "hatch",
+      "park": [
+        42,
+        -7,
+        1.5517963267948967
+      ]
+    },
+    {
+      "name": "bike",
+      "category": "vehicle",
+      "camera": [
+        40.15,
+        11.4977,
+        -9.05,
+        42,
+        10.8577,
+        -7,
+        48
+      ],
+      "vehicle": "bike",
+      "park": [
+        42,
+        -7,
+        1.5517963267948967
+      ]
+    },
+    {
+      "name": "atlas",
+      "category": "map",
+      "centre": [
+        -210,
+        -690
+      ],
+      "scale": 0.24150943396226415
+    },
+    {
+      "name": "local",
+      "category": "map",
+      "centre": [
+        -210,
+        -90
+      ],
+      "scale": 1.2
+    }
+  ]
+}

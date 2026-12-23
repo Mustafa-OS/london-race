@@ -122,7 +122,7 @@ export function carriage(){
  }
  scene.add(platform)
  let last=''
- return (r:T.WebGPURenderer,t:number,label:string,moving:boolean)=>{
+ return (r:T.WebGPURenderer,t:number,label:string,moving:boolean,pose?:number[])=>{
   if(last!==label){
    display.material.map?.dispose();display.material.dispose()
    display.material=sign(label);last=label
@@ -131,6 +131,10 @@ export function carriage(){
   lights.position.z=(t*14)%2.2
   cam.position.set(moving?.026*Math.sin(t*3):0,1.32,1.92)
   cam.lookAt(0,1.24,-6)
+  if(pose){
+   cam.position.fromArray(pose)
+   cam.lookAt(pose[3],pose[4],pose[5]);cam.fov=pose[6]
+  }
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   r.render(scene,cam)
  }

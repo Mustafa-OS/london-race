@@ -68,6 +68,16 @@ async function start(){
  let uiTime=0
  const canvas=document.querySelector<HTMLCanvasElement>('#game')!
  let view:number[]|undefined
+ let interiorShot:(()=>void)|undefined
+ if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,async pose(p:number[],interior?:()=>void){
+  show('photo')
+  interiorShot=interior;view=p
+  if(!interior){
+   world.expand()
+   world.update({x:p[0],z:p[2]},{x:0,z:0})
+   await Promise.all([world.settled(),monuments.stream(new T.Vector3().fromArray(p))])
+  }
+ }})
  Object.assign(game,{world,player,map,transport,rail,bus,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
   if(String(name)==='menu')show('title')
   else if(photos)show('photo')
@@ -78,6 +88,7 @@ async function start(){
   }
  }} )
  run(r,(dt,at)=>{
+  if(interiorShot){interiorShot();return}
   if(state.started||photos)world.expand()
   const countdown=race.tick(dt)
   if(rail.tick(countdown?0:dt,r))return

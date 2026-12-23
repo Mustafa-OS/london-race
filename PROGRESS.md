@@ -159,3 +159,5 @@ Full access only within the limits of [the brief](docs/prompts/2026-12-23-ten-ho
 ### Stage 0 · baseline
 
 Started from 52646d1 on run/day-1 with no outstanding local edits. Isolating acquisition in a single art worker to maintain one 6 GB ceiling. Preserve all 30 original camera positions and the date seed 20261223. Only use local scripts and game tabs for all testing.
+
+08:30 UTC. Captured the complete [before set](checks/review/before) via CDP in Chrome at Normal 1920×1080, with no page errors or failed requests. Fixed player eye height 1.64 m, a 6 × 2 seeded sample for the 12 streets, two actual entrances and two interiors. Piccadilly’s entrance is partly occluded and will stay in the same test. TypeScript passed and 20 Vitest checks passed including the view definition digest and all JPEG dimensions.

@@ -166,7 +166,9 @@ export function mapUI(scene:T.Scene,player:Player){
   if(state.screen==='drive'&&e.code==='KeyM')void open()
   else if(state.screen==='map'&&(e.code==='KeyM'||e.code==='Escape'))show('drive')
  })
- return {features,open,pin,getRoads,select,discover(){
+ return {features,open,pin,getRoads,select,frame(centre:Point,pixels:number){
+  ;[cx,cz]=centre;scale=pixels;draw()
+ },discover(){
   for(const [name,v] of landmarks)if(!found.has(name)&&distance(here(),v)<150){
    found.add(name);localStorage.setItem('lr.places',JSON.stringify([...found]))
   }
