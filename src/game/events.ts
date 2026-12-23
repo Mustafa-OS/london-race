@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {courses,finished,direction,timeString,medals,title,type Course} from './race'
-import {replay,type Sample} from './ghost'
+import type {Sample} from './ghost'
+import {recording} from './recording'
 import {type Roads,distance} from './places'
 import type {Point} from '../world/tiles'
 import type {Player} from '../move/drive'
@@ -36,28 +37,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
  quit.hidden=true;$('resume').after(quit)
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
  let path:Point[]=[],roads:Roads,at=0,next=0,mode:Mode='hatch',best=Infinity
- const ghosts=new Map<Mode,T.Group>()
- const tint=new T.MeshBasicMaterial({color:0x86e4ff,transparent:true,opacity:.24,depthWrite:false})
- const clear=()=>ghosts.forEach(o=>o.visible=false)
- function ghost(){
-  clear()
-  if(!record.length)return
-  const {done,sample:[,x,y,z,angle,k]}=replay(record,elapsed)
-  if(done||distance(here(),[x,z])<2)return
-  if(!ghosts.has(k)){
-   const model=player.rigs[k].root.clone()
-   model.traverse(o=>{
-    if(o instanceof T.Mesh){
-     if(o.geometry instanceof T.PlaneGeometry)o.visible=false
-     o.material=tint;o.castShadow=false
-    }
-    if(o instanceof T.Sprite)o.visible=false
-   })
-   ghosts.set(k,model);scene.add(model)
-  }
-  const m=ghosts.get(k)!
-  m.visible=true;m.position.set(x,y,z);m.rotation.y=angle
- }
+ const {clear,show:ghost}=recording(scene,player)
  function unlock(){
   clear();map.features.locked=false;map.pin()
   $('timing').hidden=quit.hidden=true
@@ -117,7 +97,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
   $('result').textContent=timeString(elapsed)
   $('best').textContent=(pb?'Personal best   ':'Best   ')+timeString(best)+(saved?'':' · Storage full')
   $('cuts').textContent=thresholds.map((t,i)=>['Gold','Silver','Bronze'][i]+'  '+timeString(t)).join('     ')
-  c.speed=0;unlock();show('finish')
+  c.clearMotion();unlock();show('finish')
  }
  const g=($('guidance') as HTMLCanvasElement).getContext('2d')!
  function guide(r:Course){
@@ -155,11 +135,11 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
   $('elapsed').textContent=timeString(elapsed)
   if(performance.now()>next){guide(contest);next=performance.now()+110}
   if(elapsed<0)return true
-  ghost()
+  ghost(record,elapsed,dt)
   const over=state.screen==='drive'&&finished(contest,here())
   if(over||!track.length||elapsed-track.at(-1)![0]>=.1){
    const {x,y,z}=c.position
-   track.push([elapsed,+x.toFixed(2),+y.toFixed(2),+z.toFixed(2),+c.angle.toFixed(4),player.mode])
+   track.push([elapsed,+x.toFixed(2),+y.toFixed(2),+z.toFixed(2),+c.angle.toFixed(4),player.walking?'foot':player.mode])
   }
   if(over)finish(contest)
   return false

@@ -1,6 +1,6 @@
 import {wrap} from './race'
 import type {Mode} from '../move/options'
-export type Sample=[number,number,number,number,number,Mode]
+export type Sample=[number,number,number,number,number,Mode|'foot']
 export function replay(track:Sample[],at:number){
  const last=track.at(-1)!
  if(at>=last[0])return {sample:last,done:true}
