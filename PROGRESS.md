@@ -54,3 +54,7 @@ Red timing test, then npm run check passed on both hardware backends. Inspected 
 ## Job 2 · passed
 
 npm run map generated 272 playable 250 m tiles in three GLB levels and collision data, 128.27 MB total public content. 131,968 intersecting OSM outlines across the larger source area, 144,850 height evaluations with parts, 28,217 local pieces in and around the strip. 2,153 simplified skyline buildings. OSM timestamp and EA sources as in A3. Routes use the largest connected street component (20,378 points, 21,549 edges). Found 30 mapped subway station nodes and 140 entrances, 149 bike points, 24 pier records including duplicates. Full source count preserved. Westminster's scanned crown is 10.59 m OD, water 1.2 m OD chosen for an intermediate tide. Westminster deck rendered separately from tiles. Early pipeline stopped at pending tile writer, completed it. npm run check passed on retry following a CDP connection timeout. General tunnels and bridge ramps still need visual QA. Next, tile streaming.
+
+## Job 3 · passed
+
+Red streaming tests then npm run check passed after fixing a camera.position type error. Two 7 km simulated crossings at 30 m/s with retries, bounded collision residency and a 9 km precision check. Inspected checks/out/1797997005767 WebGPU and WebGL2 pictures. Simplified terraces line up on both, plain bridge pending art. Heap 49 MB in opening browser scene. Crossing memory is currently the Node test process RSS, full browser soak outstanding. A GPU completion throughput test is not display fps. Next, fixed-step driving.
