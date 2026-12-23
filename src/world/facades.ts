@@ -1,5 +1,6 @@
 // Elevation schedules, in metres. Each run is derived from a measured exterior
 // edge. Both glass and architectural trim use a compact instance record.
+import {houseDoors,entrance,mansion,sillPlanter,canopy,hopper} from './frontage'
 type Bank={matrix:number[],shade:number[],roll:number[],lo:number,hi:number}
 function bank():Bank{return {matrix:[],shade:[],roll:[],lo:Infinity,hi:-Infinity}}
 function pack({matrix,shade,roll,lo,hi}:Bank,x:number,z:number,range:number){
@@ -47,7 +48,8 @@ export function elevations(facades:Front[]){
   const head=base+Math.max(2.42,Math.min(h-.15,h/Math.max(floors,1)*(avenue?1.385:shop?1.18:1.06)))
   const step=(top-head)/Math.max(1,floors-1)
   const lobby=front&&room>.86&&!shop&&visibleBase&&length>3
-  const door=seed%3===1?0:seed%3===0?n-1:Math.floor(n/2)
+  const entries=lobby?houseDoors(n,style,seed,pitch,h):undefined
+  const grandBlock=style===MANSION&&h>17&&length>12
   function pane(s:number,y:number,w:number,height:number,f:number,color:number,slot:number){
    if(height<.035||w<.025)return
    emit(glazing,x+s*dx+f*dz,y,z+s*dz-f*dx,w,dx,dz,height,0,color,slot)
@@ -179,9 +181,15 @@ export function elevations(facades:Front[]){
     }
    }
   }
+  if(grandBlock&&visibleBase&&front)mansion(solid,0,head+.26,top,pitch,n,seed,trim)
+  if(visibleBase&&front&&classic&&!imperial&&length>5.7&&h>5&&h<36){
+   // Vertical cast iron runs at the edge of the plot. Avoid doors and signs.
+   const dx=seed%2?length-.14:.14
+   hopper(solid,dx,wallHeight(dx)+(shop?head-base+.235:.021),top-.435,seed)
+  }
   if(visibleBase&&classic&&front&&!shop&&length>3&&room>2.04){
    // A low wrought-iron area fence, with a gap at the steps.
-   for(let j=0;j<n;j++)if(j!==door){
+   for(let j=0;j<n;j++)if(!entries?.has(j)){
     const c=(j+.5)*pitch,y=wallHeight(c)
     solid(false,c,y+.02,pitch,.21,.27,.83,0x504b42,STONE)
     for(const rise of [.25,.97])solid(false,c,y+rise,pitch,.055,.065,.83,0x0b0e10,IRON)
@@ -239,6 +247,8 @@ export function elevations(facades:Front[]){
      const mid=s+(pier-right)/2,w=bay-pier-right
      const sill=doorway?base+.022:base+.315
      const transom=Math.min(rail-.092,base+2.44)
+     if(!doorway&&room>2.29&&rail-base>2.746&&w>1.42&&
+       (trade===3&&code%3!==0||trade===1&&code%7===0))canopy(solid,mid,rail-.043,w+.23,code,paint)
      const scene=trade===2?12+code%3:trade===3?9+code%3:code%9
      // Window coordinates within one continuous display, left-to-right
      // from the street. Keep a coherent light setting for all its panes.
@@ -306,7 +316,7 @@ export function elevations(facades:Front[]){
     const sill=k?head+(k-1)*step:y
     const deck=k?sill+step:head
     if(deck<blocked+.58||deck-sill<1.56)continue
-    const gate=!k&&lobby&&j===door
+    const gate=!k&&entries?.has(j)
     let a=gate?y:sill+(modern?.15:slab?.97:k>1?.796:.632)
     const b=deck-(modern?.19:slab?.47:classic&&k===floors-1?.76:.523)
     if(b-a<.65)continue
@@ -315,32 +325,15 @@ export function elevations(facades:Front[]){
     const fraction=avenue?.525:ashlar?.475+(seed%5)*.018:sash[style]
     const wide=gate?Math.min(2,pitch*.728):pitch*fraction*(attic&&classic?.875:1)
     const f=gate?.027:.019
-    const bay=style===MANSION&&j%3===1&&k<floors-1?.36:0
+    const outing=grandBlock?(seed%2===0?3:4):3
+    const bay=style===MANSION&&j%outing===1&&k<floors-1?.36:0
     if(bay){
      solid(false,s,(deck+sill)/2,wide+.427,deck-sill,bay,bay*.5,wall,layer)
      solid(false,s,deck-.065,wide+.495,.127,bay+.173,bay*.5+.085,trim,STONE)
     }
     const lit=((seed*3+j*19+k*31+(j+2)*(k+3)*11)%29)<(modern?6:3)
     if(gate){
-     solid(false,s,c,wide,ht,.128,.052,col)
-     for(const r of [-1,1]){
-      const d=wide/2+.104
-      solid(false,s+r*d,c,.201,ht+.06,.449,.21,classic?trim:wall,classic?STONE:layer)
-      for(const l of [0,1]){
-       const h=ht*(l?.411:.218)
-       const yc=y+ht*(l?.601:.234)
-       solid(true,s+r*wide*.225,yc,wide*.301,h,.032,.123,0x080707,PAINT)
-       solid(true,s+r*wide*.225,yc,wide*.252,h-.061,.029,.146,col,PAINT)
-      }
-      solid(true,s+r*d,b-.049,.251,.161,.559,.268,trim,STONE)
-      solid(false,s+r*d,a+.032,.256,.282,.552,.249,trim,STONE)
-     }
-     solid(false,s,b+.094,wide+.764,.169,.789,.391,trim,STONE)
-     solid(true,s,b+.217,wide+.898,.116,.869,.419,trim,STONE)
-     solid(true,s,a+1.082,.36,.068,.079,.143,metal,BRASS)
-     solid(true,s+wide*.338,a+1.267,.067,.088,.15,.156,metal,BRASS)
-     solid(false,s,y-.041,wide+.094,.174,.434,.23,0x645746,STONE)
-     pane(s,b-.226,wide-.09,.391,.121,col,seed%2?8:4)
+     entrance(solid,pane,s,y,head,pitch,room,seed+j*17,style,trim,metal)
      continue
     }
     const arch=(imperial&&k===1||mill&&k===floors-1||style===STUCCO&&!k&&front)&&ht>wide*.86
@@ -358,6 +351,9 @@ export function elevations(facades:Front[]){
       solid(false,s+r*(wide+jamb)*.5,arch?(a+spring)*.5:c,jamb,arch?spring-a:ht+.037,d,bay+d*.5-.003,brick?trim:wall,brick?STONE:layer)
       solid(true,s+r*(wide*.5-.026),arch?(a+spring)*.5:c,.061,arch?spring-a:ht,.068,bay+.052,dark)
      }
+     if(k===1&&classic&&front&&!imperial&&(seed+j*5)%9<2&&wide>1.23){
+      sillPlanter(solid,s,a+.021,wide-.22,bay+.198,seed+j)
+     }
      // Outer reveal, upper moulding, drip and sash.
      solid(false,s,a-.072,wide+.38,.141,d+.097,bay+d*.5+.045,trim,STONE)
      if(!arch)solid(false,s,b+.086,wide+.265,.174,d+.01,bay+d*.5,brick?trim:wall,brick?STONE:layer)
@@ -371,7 +367,11 @@ export function elevations(facades:Front[]){
       solid(false,s,a-.103,wide+.512,.155,.584,bay+.283,trim,STONE)
       for(const rise of [.025,.721])solid(false,s,a+rise,wide+.39,.043,.055,bay+.515,0x121113,IRON)
       for(let o=0;o<=13;o++)solid(true,s+(o/13-.5)*(wide+.34),a+.389,.027,.772,.024,bay+.515,0x121113,IRON)
-      for(const r of [-1,1])solid(true,s+r*(wide+.34)*.5,a+.721,.04,.04,.527,bay+.262,0x161312,IRON)
+      for(const r of [-1,1]){
+       const end=s+r*(wide+.34)*.5
+       solid(true,end,a+.721,.04,.04,.527,bay+.262,0x161312,IRON)
+       for(let n=1;n<4;n++)solid(true,end,a+.386,.027,.756,.026,bay+.13*n,0x101217,IRON)
+      }
      }
     }
    }
