@@ -47,3 +47,12 @@ def test_surveyed_roof_sits_back_from_lower_street_eaves():
     assert height==22
     assert all(0<x<30 and 0<z<20 for x,y,z in m.v if y>22)
     assert max(y for x,y,z in m.v)==27
+
+
+def test_street_kiosk_is_not_an_upper_floor_or_statue():
+    from architecture import small_structure
+    p=sh.box(0,0,2,2.5)
+    assert small_structure({'shop':'ticket'},p,0,3.2)==1
+    assert small_structure({'building':'service'},p,0,3.2)==2
+    assert small_structure({'building:material':'stone'},p,0,3.2)==3
+    assert small_structure({'shop':'ticket'},p,4,7)==0

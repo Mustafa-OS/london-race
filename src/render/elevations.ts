@@ -85,9 +85,9 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[]){
  const roomUV=vec2(scene.mod(4),scene.div(4).floor()).add(sample).div(4)
  const room=texture(display,roomUV).rgb.mul(tint.b.mul(.914).add(.052))
  const index=id.sub(blade.select(144,80)).max(0)
- const square=vec2(index.mod(12),index.div(12).floor()).add(uv1).mul(256).add(vec2(0,480))
+ const square=vec2(index.mod(12),index.div(12).floor()).add(uv1).mul(256).add(vec2(0,538))
  const lineUV=vec2(index.mod(8),index.div(8).floor()).add(uv1).mul(vec2(384,64))
- const ink=texture(lettering(),blade.select(square,lineUV).div(vec2(3072,1792))).a
+ const ink=texture(lettering(),blade.select(square,lineUV).div(vec2(3072,2048))).a
  const plates=plaques(streets)
  const address=texture(plates.image,tint.rg.mul(255).round().add(uv1).div(vec2(plates.columns,plates.rows))).rgb
  const letters=label.select(address,tint.rgb)

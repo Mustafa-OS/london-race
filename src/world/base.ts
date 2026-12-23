@@ -8,7 +8,8 @@ export async function base(scene:T.Scene,world:TileWorld){
   distant.setMatrixAt(i,new T.Matrix4().makeScale(w,h,w).setPosition(x,z+h/2,y))
  })
  distant.layers.set(1)
- scene.add(distant)
+ distant.name='Opening skyline'
+ world.group.add(distant)
  for(const poly of world.places.river){
   const shape=new T.Shape(poly.map(([x,z])=>new T.Vector2(x,-z)))
   const water=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshStandardMaterial({color:0x47616a,roughness:.26}))

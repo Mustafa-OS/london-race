@@ -12,7 +12,8 @@ const names=[
  'Bramble Table','Pears & Honey','RED OLIVE','Little Alder','Fig & Rye','COPPER PEAR','Slate Oven','EARLY BIRD',
  'Sloe & Lime','PINE DINING','Velvet Spoon','FINCH TABLE','June Kitchen','Vine Spoon','COFFEE YARD','CASK & CUP',
  'THE SABLE HARE','ROOK & STAG','THE GOLDEN FINCH','THE WREN & STAR',
- 'LION AND QUILL','THE WELLER','THE COPPER HERON','THE BELL & CASK'
+ 'LION AND QUILL','THE WELLER','THE COPPER HERON','THE BELL & CASK',
+ 'CITY POST','TOWN TOURS','NEWSDESK','GUIDED WALKS','TICKETS','CITY GUIDES','PAPERS','NIGHT EDITION'
 ]
 function atlas(w:number,h:number){
  const canvas=document.createElement('canvas')
@@ -27,7 +28,7 @@ function atlas(w:number,h:number){
 }
 
 export function lettering(){
- const {image,ctx:g}=atlas(3072,1792)
+ const {image,ctx:g}=atlas(3072,2048)
  g.textAlign='center';g.textBaseline='middle'
  g.fillStyle='white';g.strokeStyle='white'
  for(const [i,label] of names.entries()){
@@ -36,7 +37,7 @@ export function lettering(){
   g.letterSpacing=(i%2?2:3)+'px'
   g.font=(i%3?'':'bold ')+'37px '+font
   g.fillText(label,x+192,y+33,344)
-  const u=i%12*256,v=480+Math.floor(i/12)*256
+  const u=i%12*256,v=538+Math.floor(i/12)*256
   g.lineWidth=3;g.strokeRect(u+12,v+12,232,232)
   g.lineWidth=1;g.strokeRect(u+19,v+19,218,218)
   g.font='bold 98px '+font;g.letterSpacing='0px'

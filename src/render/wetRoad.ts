@@ -131,6 +131,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  world.road=road
  scene.add(ramps(tile,road))
  for(const t of world.group.children){
+  if(t.name==='Opening skyline')continue
   const mesh=t as T.Mesh
   mesh.material=mesh.geometry.groups.length?[tile,road]:tile
  }
@@ -148,9 +149,9 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  let requested=false
  return {async ready(){
   if(world.expanded&&!world.showFronts)world.showFronts=architecture(world.places.streetNames)
-  await Promise.all([maps.start(),world.showFronts?.ready,spill.ready()])
+  await Promise.all([maps.start(),world.showFronts?.ready,spill.ready(),world.horizon()])
  },update(pos:T.Vector3){
-  if(world.expanded&&!requested){requested=true;void maps.start()}
+  if(world.expanded&&!requested){requested=true;void maps.start();void world.horizon()}
   if(world.expanded&&!world.showFronts)world.showFronts=architecture(world.places.streetNames)
   world.detail(pos)
   spill.update(pos)

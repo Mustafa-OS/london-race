@@ -85,3 +85,26 @@ test('Millennium footbridge connects both banks and follows the measured span',a
   previous=level.y
  }
 })
+
+test('the one-off horizon uses measured outer blocks without adding playable tiles',async()=>{
+ const w=new TileWorld({tiles:[],water:1.2},json('/map/places.json'))
+ const saved=globalThis.fetch,files:string[]=[]
+ try{
+  globalThis.fetch=async path=>{
+   files.push(String(path))
+   return new Response(readFileSync('public'+String(path)))
+  }
+  w.expand()
+  await Promise.all([w.horizon(),w.horizon()])
+  const group=w.group.getObjectByName('Outer boroughs')!
+  expect(group.children.length).toBeGreaterThan(10)
+  expect(new Set(files).size).toEqual(files.length)
+  expect(files.length).toBe(group.children.length+1)
+  expect(w.loaded.size).toBe(0)
+  for(const m of group.children){
+   const g=(m as import('three/webgpu').Mesh).geometry
+   expect(g.boundingSphere?.radius).toBeGreaterThan(0)
+   expect(g.attributes.position.count).toBe(g.attributes.color.count)
+  }
+ }finally{globalThis.fetch=saved}
+})

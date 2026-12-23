@@ -12,6 +12,7 @@ from mesh import Mesh,polys
 from tile import tile, masks
 from architecture import carve,corner_lots
 from streetscape import Layout
+from horizon import skyline as horizon
 
 world=bounds(FULL)
 area=bounds(PLAY)
@@ -40,6 +41,8 @@ def main():
     for k,i,t,g in features():
         if pilot and k not in ('point','water','line') and not sample.intersects(g):continue
         if k=='outline' and world.intersects(g):buildings+=1
+        if k=='point' and not area.contains(g) and scenery.contains(g) and (t.get('natural')=='tree' or t.get('highway')=='street_lamp'):
+            groups[k].append((g,t,i))
         if k=='point' and area.contains(g):
             groups[k].append((g,t,i))
             name=t.get('name','')
@@ -141,9 +144,10 @@ def main():
     if not pilot:
         dump(Path('checks/out/named.json'),named)
         dump(maps/'skyline.json',skyline)
+        dump(out/'horizon.json',horizon(skyline,groups['outline']+groups['part'],out/'horizon'))
         dump(maps/'blocks.json',[[round(coord*2) for a,b in list(p.simplify(.73).exterior.coords)[:-1] for coord in (a,b)] for p,i,y,m,h,t in towers if p.area>20 and m<2.6 and area.intersects(p)])
         dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
-    layout=Layout(roads,towers,groups['point'],groups['line'],test if pilot else area,river,parks)
+    layout=Layout(roads,towers,groups['point'],groups['line'],test if pilot else area,river,parks,None if pilot else scenery)
     places['signals']=layout.signals
     if not pilot:
         places['docks']=layout.racks

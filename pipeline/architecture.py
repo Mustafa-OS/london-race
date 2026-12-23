@@ -10,7 +10,7 @@ from extract import HOSPITALITY
 
 STUCCO,GEORGIAN,MANSION,PORTLAND,VICTORIAN,GLASS,CONCRETE,WAREHOUSE=range(8)
 # wall finish, linear RGB tint, architectural dressings
-KITS=[(6,0xe8ddca,0xf6efe5),(0,0x704c3a,0xd2bda2),(1,0x8b4935,0xcfb590),
+KITS=[(6,0xe8ddca,0xf6efe5),(0,0x594e45,0xd2bda2),(1,0x5f5153,0xcfb590),
       (3,0xc3b6a6,0xe3d4bc),(2,0x88674e,0xd4bf9d),(22,0x263749,0x475462),
       (7,0x887f74,0x767878),(0,0x624032,0x8b7056)]
 FRONTS=('Regent Street','Jermyn Street','Piccadilly','Pall Mall','Bond Street','Oxford Street','The Strand','Strand','St James’s Street')
@@ -258,6 +258,21 @@ def surveyed_setback(meshes,p,base,top,style,t,ground,roof):
         m.polygon(p.difference(setback),edge,grey)
     return edge
 
+def small_structure(t,p,low,h):
+    """Identify freestanding kiosks, service structures and stone plinths.
+    Never give an upper storey or a fragment of a large shop its own booth.
+    """
+    if low>2.1 or h>6.2 or p.area>41:return 0
+    use=t.get('building')
+    if t.get('shop') in ('ticket','kiosk','newsagent','convenience') or use=='kiosk':
+        return 1
+    if use in ('garage','garages','service','air_shaft','hut','shed','toilets','transformer_tower') or t.get('building:part')=='elevator':
+        return 2
+    if p.area<14:
+        if t.get('building:material') in STONE or low or t.get('historic') or t.get('building:part') and h<2.5:return 3
+        return 2
+    return 0
+
 def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
     near,mid,far=meshes
     cx,cz=p.centroid.coords[0]
@@ -272,10 +287,26 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
     layer,tint,trim=KITS[style]
     if t.get('building:material')=='london_stock_brick':layer=2
     # Slight stone and brick variation based on frontage position within a terrace.
-    variation=.96+.075*math.sin(cx*.59+cz*.54)
+    if style in (GEORGIAN,MANSION,VICTORIAN) and 'building:material' not in t:
+        # Yellow stock occurs in Georgian terraces and the earlier red and
+        # brown additions. Base hues compensate for the colour in the scans.
+        if style==GEORGIAN and (street.startswith('Great ') or -960<cx<941 and cz<-971):
+            layer,tint=2,0x665b46
+        elif style==MANSION and h>20 and p.area>350:
+            trim=0xc6b6a1
+            if cx>0 and cz<0:layer,tint=0,0x63534c
+    variation=.926+.118*math.sin(cx*.59+cz*.54)
     tone=sum(min(255,round((tint>>k&255)*variation))<<k for k in (0,8,16))
     wall=colour(layer,tone,t)
-    profile=roof_profile(t,p,h-low,style,ground)
+    special=small_structure(t,p,low,h)
+    if special:
+        if not low:base=ground.grid(cx,cz)
+        if special==1:
+            wall=0x0a142121
+            if not t.get('height'):h=3.02
+        if special==2:wall=0x070f1617
+        if special==3:wall=0x0370695d
+    profile=None if special else roof_profile(t,p,h-low,style,ground)
     finish=t.get('roof:material')
     roof=colour(1 if finish in ('tile','tiles','clay') else 9 if finish in ('metal','lead','zinc') else 8 if profile else 7,
                  0x513228 if finish in ('tile','tiles','clay') else 0x23262c if profile else 0x474642,t,True)
@@ -299,7 +330,7 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
             dx,dz=(u-x)/length,(v-z)/length
             corners=((x,foot,z),(x,top,z),(u,top,v),(u,foot,v))
             near.quad(*corners,wall)
-            if length<1.9 or top-base-low<2.2 or (p.area<11 and length<3.2):
+            if length<.47 or (not special and (length<1.9 or top-base-low<2.2 or (p.area<11 and length<3.2))):
                 mid.quad(*corners,wall)
                 continue
             front=sh.Point((x+u)*.5+dz*.4,(z+v)*.5-dx*.4)
@@ -307,7 +338,7 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
             if any(y+lo<base+low+2 and y+hi>=top-.18 for _,_,y,lo,hi,_ in blocking):
                 mid.quad(*corners,wall)
                 continue
-            mid.quad(*corners,((40+style)<<24)|(wall&0xffffff))
+            mid.quad(*corners,wall if special else ((40+style)<<24)|(wall&0xffffff))
             blocked=max([y+hi for _,_,y,lo,hi,_ in blocking if y+lo<=base+low+2]+[base+low])
             row=nearest(roads,front)
             onstreet=False
@@ -337,12 +368,13 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
                     kind=store.get('amenity')
                     trade=(2 if kind in ('pub','bar') else 3 if kind in ('restaurant','cafe','fast_food') else 1)
                 elif name in FRONTS or style==VICTORIAN or (street in FRONTS and style==PORTLAND and length<17) or t.get('building')=='retail':trade=1
+            if special:trade=1 if special==1 else 0
             # Make the accent colours stable under tile boundaries and source ID changes.
             grand=2 if name.startswith('Regent Street') or name=='Piccadilly' else 1 if name in FRONTS or street in FRONTS else 0
             seed=abs(round((cx*13+cz*17)*10))%65521
             frontage=1 if onstreet else 0
             if low:frontage=0
             ya,yb=(base+low,base+low) if low else (ground.grid(x,z)+.21,ground.grid(u,v)+.21)
-            if min(ya,yb)>top-1.9:continue
+            if min(ya,yb)>top-(.55 if special else 1.9):continue
             near.faces.append([round(f,3) for f in (x,z,u,v,ya,yb,top,blocked)]+
-                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand,plate,room])
+                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand,plate,room,special])

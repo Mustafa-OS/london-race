@@ -34,11 +34,12 @@ def bounds(x,z,angle,width,depth):
 def address(x,z):return math.floor(x/250),math.floor(z/250)
 
 class Layout:
-    def __init__(self,roads,towers,points,lines,area,river,parks):
+    def __init__(self,roads,towers,points,lines,area,river,parks,scenery=None):
         self.area=area
+        self.scenery=scenery if scenery is not None else area
         self.parks=parks
         self.water=river
-        self.roads=[row for row in roads if row[2]==0 and row[0].intersects(area)]
+        self.roads=[row for row in roads if row[2]==0 and row[0].intersects(self.scenery)]
         self.ways=index(self.roads)
         self.buildings=sh.STRtree([p for p,i,y,l,h,t in towers if l<2.6])
         self.items=defaultdict(list)
@@ -51,7 +52,7 @@ class Layout:
         self.blockers=sh.STRtree([g for g,t,i in points if t.get('highway') in ('bus_stop','crossing','traffic_signals','stop','give_way')
             or t.get('railway')=='subway_entrance' or t.get('amenity') in ('bicycle_rental','taxi')])
         for p,t,i in points:
-            if not area.contains(p):continue
+            if not self.scenery.contains(p):continue
             what=t.get('highway')
             k=KIND.get(t.get('amenity'))
             if t.get('natural')=='tree':k='tree'
@@ -71,10 +72,11 @@ class Layout:
                 if line.length<1.7:continue
                 road_id=self.ways.nearest(line)
                 if road_id is None or line.distance(self.roads[road_id][0])>18:continue
-                count=math.ceil(line.length/2.56)
-                for j in range(count):
-                    f=_frame(line,(j+.5)*line.length/count)
-                    self.place('railing',f.x,f.z,math.atan2(-f.dz,f.dx),line.length/count)
+                pts=list(line.simplify(.065).segmentize(2.56).coords)
+                for (a,b),(u,v) in zip(pts,pts[1:]):
+                    span=math.hypot(u-a,v-b)
+                    if span<.21:continue
+                    self.place('railing',.5*(a+u),.5*(b+v),math.atan2(b-v,u-a),span)
         self.enrich()
 
     def neighbours(self,x,z,r):
@@ -87,14 +89,18 @@ class Layout:
 
     def place(self,k,x,z,angle,span=0,lane=None):
         x,z=round(x,2),round(z,2)
-        if not sh.contains_xy(self.area,x,z) or excluded(x,z):return False
+        if not sh.contains_xy(self.scenery if k in ('tree','lamp','planter','bench') else self.area,x,z) or excluded(x,z):return False
         w,d=DIM[k]
         if k=='railing':w=span
         shape=bounds(x,z,angle,w,d)
         if self.water.intersects(shape):return False
         if self.buildings.query(shape,predicate='dwithin',distance=.11 if k=='scaffold' else .34).size:return False
-        if any(shape.distance(q)<(.005 if name=='railing' and k=='railing' else .22)
-               for name,_,_,q in self.neighbours(x,z,6.2)):return False
+        for name,b,c,q in self.neighbours(x,z,6.2):
+            if k=='railing' and name=='railing':
+                # Neighbouring panels meet at posts. Test the interior run,
+                # leaving the end joints available even at a bend.
+                if bounds(x,z,angle,w-.19,d-.04).intersects(q):return False
+            elif shape.distance(q)<.22:return False
         for j in self.ways.query(shape,predicate='dwithin',distance=12.1):
             if j==lane:continue
             line,width,*_=self.roads[j]
@@ -148,6 +154,17 @@ class Layout:
                     if self.place(model,x,z,a):
                         self.racks.append([round(x,2),round(z,2),t.get('name','')])
                         return
+            # Pedestrian courts and pedestrianised streets can sit well
+            # away from a driveable way. Try low-profile paired locks around
+            # the site, also allowing a position across a narrow road.
+            for radius in (1.4,2.6,4.2,5.8,7.4,9.0,10.6,11.9):
+                for j in range(24):
+                    yaw=angle+math.pi*j/12
+                    x,z=p.x+radius*math.sin(yaw),p.y+radius*math.cos(yaw)
+                    for facing in (angle,angle+math.pi,angle+math.pi/2):
+                        if self.place('dock2',x,z,facing):
+                            self.racks.append([round(x,2),round(z,2),t.get('name','')])
+                            return
             self.missing.append([round(p.x,2),round(p.y,2)])
             return
         if k in ('tree','bench','bollard','lamp','postbox','phonebox','bin','planter','works'):
@@ -179,7 +196,7 @@ class Layout:
             if not name or cls in ('track','service') or line.length<9:continue
             seed=(round(line.coords[0][0]*21)+round(line.coords[-1][1]*31))%65521
             arterial=cls in ('trunk','primary','secondary')
-            canpark=not arterial and w>=5.9 and not any(key.startswith(('cycleway','busway')) for key in t)
+            canpark=not arterial and w>=5.55 and not any(key.startswith(('cycleway','busway')) for key in t)
             n=max(1,round(line.length/14))
             for i in range(n):
                 s=(i+.5)*line.length/n
@@ -208,7 +225,7 @@ class Layout:
                     if self.buildings.query(sh.Point(x,z),predicate='dwithin',distance=2).size:self.place('scaffold',x,z,angle,4.95)
                 if score%7==3 and self.parks.distance(sh.Point(x,z))<4:
                     self.place('shrub',*kerb(-3.2,4.12),angle)
-                if canpark and (score%3==1 or 'parking:lane:left' in t or 'parking:lane:right' in t):
+                if canpark and (score%4 in (1,3) or 'parking:lane:left' in t or 'parking:lane:right' in t):
                     # Reserve a whole 5 m parallel bay clear of traffic controls.
                     x,z=f.at(0,-sign*(w/2-1.185))
                     if any(self.same(mode,x,z,8.4) for mode in CARS):continue
@@ -217,7 +234,7 @@ class Layout:
                     a=math.atan2(-facing*dx,-facing*dz)
                     box=bounds(x,z,a,2.039,4.94)
                     if any(line.distance(sh.Point(q))>w/2-.051 for q in box.exterior.coords):continue
-                    self.place(CARS[(seed+3*i)%4],x,z,a,0,lane=j)
+                    self.place(CARS[(seed//7+3*i)%4],x,z,a,0,lane=j)
 
 
 def drape(rows,mesh,ground,places):
@@ -254,6 +271,17 @@ def drape(rows,mesh,ground,places):
             places['trees'].append([x,z,round(y,3)])
         elif k=='lamp':
             places['lamps'].append([x,z,'',round(y,3)])
+        elif k=='railing':
+            dx,dz=math.cos(angle)*span*.5,-math.sin(angle)*span*.5
+            # Store a rise over run, shearing only the panel rails. Upright
+            # pickets meet the adjacent panel even on a graded street.
+            def post(px,pz):
+                if address(px,pz)==address(x,z):return at(px,pz)
+                return y+ground.grid(px,pz)-ground.grid(x,z)
+            start,end=post(x-dx,z-dz),post(x+dx,z+dz)
+            if abs(end-start)>.45 or abs(.5*(end+start)-y)>.184:continue
+            row[2]=round((start+end)*.5,3)
+            props.append(row+[round(end-start,3)])
         elif k in ('dock','dock2'):
             # Keep the wheel locks plumb. On sloped paving follow the grade
             # with independent short plinths instead of losing the entire dock.
@@ -269,9 +297,8 @@ def drape(rows,mesh,ground,places):
                     if address(px,pz)!=address(x,z):continue
                     props.append(['dock2' if s==0 else 'extension',px,round(at(px,pz),3),pz,angle,0])
         else:
-            if k in ('bench','phonebox','shelter','railing','scaffold','cycle','cafe','planter','works') or k in CARS:
+            if k in ('bench','phonebox','shelter','scaffold','cycle','cafe','planter','works') or k in CARS:
                 w,d=DIM[k]
-                if k=='railing':w=span
                 if k=='cycle':d=.38
                 samples=[at(a,b) for a,b in list(bounds(x,z,angle,w*.873,d*.82).exterior.coords)[:-1]]
                 if max(samples)-min(samples)>(.28 if k in CARS else .167):continue

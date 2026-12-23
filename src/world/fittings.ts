@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import type {TileWorld} from './tiles'
 
-type Prop=[kind:string,x:number,y:number,z:number,angle:number,span:number]
+type Prop=[kind:string,x:number,y:number,z:number,angle:number,span:number,rise?:number]
 type XYZ=[number,number,number]
 const pi=Math.PI
 const iron=0x22292e,black=0x10141a,steel=0xa9adb0,brass=0xd9aa58,red=0xcb1d20,ivory=0xfff0d6
@@ -820,6 +820,7 @@ export function fittings(scene:T.Scene,w:TileWorld){
    const [kind,x,y,z,a,span]=prop
    matrix.makeRotationY(a).setPosition(x,y,z)
    if(model.width&&span>0){scale.x=span/model.width;matrix.scale(scale)}
+   if(kind==='railing'&&prop[6])matrix.elements[1]=prop[6]/2.5
    body.write(matrix)
    model.glass?.write(matrix)
    if(kind==='signal')signals.push(prop)

@@ -7,7 +7,7 @@ export type Point=[number,number]
 export type Spot=[number,number,string]
 export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:[number,number,string,number?][],streetNames?:string[],signals?:number[][],shops?:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
 type Index={tiles:string[],water:number}
-type Data={walls:Point[][],roads:number[][],heights:number[],props?:[string,number,number,number,number,number][]}
+type Data={walls:Point[][],roads:number[][],heights:number[],props?:[string,number,number,number,number,number,number?][]}
 type Pos={x:number,z:number}
 export function inside(x:number,z:number,p:Point[]){
  let hit=false
@@ -149,6 +149,49 @@ export class TileWorld{
   }
   this.pump()
  }
+ // Horizon groups are simplified measured footprints, independent of the
+ // collision graph and its residency budget. Keep uploads off the title path.
+ private skyline?:Promise<void>
+ horizon(){
+  return this.skyline??=this.loadHorizon()
+ }
+ private async loadHorizon(){
+  const files:string[]=await retry(()=>request('/tiles/horizon.json'))
+  const backdrop=new T.Group()
+  backdrop.name='Outer boroughs'
+  const lane=async()=>{
+   while(files.length){
+    const file=files.pop()
+    const packet=await retry(()=>this.getTile('/tiles/horizon/'+file+'.glb','far')) as Packet
+    await this.nextUpload()
+    const mesh=new T.Mesh(this.geometry(packet),this.material)
+    mesh.layers.set(1)
+    mesh.matrixAutoUpdate=false
+    backdrop.add(mesh)
+   }
+  }
+  await Promise.all([lane(),lane()])
+  this.group.add(backdrop)
+  const initial=this.group.getObjectByName('Opening skyline') as T.InstancedMesh|undefined
+  if(initial){
+   initial.removeFromParent()
+   initial.dispose()
+   initial.geometry.dispose()
+   const material=initial.material as T.Material
+   // The title geometry may have been assigned the shared city material.
+   if(material!==this.material)material.dispose()
+  }
+ }
+ private geometry({positions,colors,index,uv,bounds}:Packet){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.BufferAttribute(positions,3))
+  geo.setAttribute('color',new T.BufferAttribute(colors,4,true))
+  geo.setAttribute('uv',new T.BufferAttribute(uv,2,true))
+  geo.setIndex(new T.BufferAttribute(index,1))
+  geo.boundingBox=new T.Box3(new T.Vector3().fromArray(bounds.min),new T.Vector3().fromArray(bounds.max))
+  geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
+  return geo
+ }
  private release(id:string){
   const old=this.drawn.get(id)
   if(old){
@@ -169,16 +212,11 @@ export class TileWorld{
    if(!level||this.inflight.has(id)||this.drawn.get(id)?.level===level)continue
    this.inflight.add(id)
    this.active++
-   retry(()=>this.getTile('/tiles/'+id+'/'+level+'.glb',level)).then(async({positions,colors,index,uv,dry,bounds,fronts}:Packet)=>{
+   retry(()=>this.getTile('/tiles/'+id+'/'+level+'.glb',level)).then(async(packet:Packet)=>{
+    const {dry,index,fronts}=packet
     if(level==='near')await this.nextUpload()
     if(this.desired.get(id)!==level||this.drawn.get(id)?.level===level)return
-    const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.BufferAttribute(positions,3))
-    geo.setAttribute('color',new T.BufferAttribute(colors,4,true))
-    geo.setAttribute('uv',new T.BufferAttribute(uv,2,true))
-    geo.setIndex(new T.BufferAttribute(index,1))
-    geo.boundingBox=new T.Box3(new T.Vector3().fromArray(bounds.min),new T.Vector3().fromArray(bounds.max))
-    geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
+    const geo=this.geometry(packet)
     if(dry<index.length){
      geo.addGroup(0,dry,0)
      geo.addGroup(dry,index.length-dry,1)

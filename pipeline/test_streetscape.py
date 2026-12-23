@@ -30,3 +30,17 @@ def test_poles_stand_on_the_actual_sloping_pavement():
     props=drape(rows,m,ground,places)
     assert places['lamps']==[[12,16,'',.62]]
     assert props==[['signal',4,.38,5,0,0]]
+
+
+def test_connected_railings_leave_only_real_gaps():
+    line=sh.LineString([(5,10),(30,10),(36,16)])
+    roads=[(sh.LineString([(0,5),(50,5)]),6,0,'Lane',0,{'highway':'residential'})]
+    world=Layout(roads,[],[],[(line,{'barrier':'railing'},1)],sh.box(0,0,50,40),sh.Polygon(),sh.Polygon())
+    m=Mesh(0,0)
+    m.quad((0,.26,0),(0,.26,40),(50,1.76,40),(50,1.76,0),0x524940)
+    ground=type('G',(),{'grid':lambda self,x,z:x*.03})()
+    props=drape([p for p in world.items[0,0] if p[0]=='railing'],m,ground,{})
+    assert len(props)==14
+    assert abs(sum(p[5] for p in props)-line.length)<.01
+    for a,b in zip(props,props[1:]):
+        assert abs((a[2]+.5*a[6])-(b[2]-.5*b[6]))<.002

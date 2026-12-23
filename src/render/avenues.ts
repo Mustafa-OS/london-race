@@ -72,7 +72,6 @@ function trees(scene:T.Scene,w:TileWorld){
   cell(x,z).trees.push([x,z,y,species,scale,.191*seed%6.28])
  }
  for(const [x,z,y] of w.places.trees)plant(x,z,y)
- for(let i=0;i<160;i++)plant(-3833+Math.sin(i*193.7)*35,-720+430*Math.sin(i*44.6),16)
  for(const [x,z,,y] of w.places.lamps)cell(x,z).lamps.push([x,z,y??NaN])
  const distant=batch(scene,distantTree(),new T.MeshLambertMaterial({vertexColors:true}),5200,'Park belt')
  distant.layers.set(1)

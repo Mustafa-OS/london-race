@@ -24,13 +24,13 @@ export function elevations(facades:Front[]){
   target.lo=Math.min(target.lo,y-h*.5)
   target.hi=Math.max(target.hi,y+h*.5)
  }
- for(const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0,plate=0,room=3] of facades){
+ for(const [x,z,u,v,ya,yb,top,blocked,style,finish,trim,floors,trade,seed,front,roof,district=0,plate=0,room=3,special=0] of facades){
   const length=Math.hypot(u-x,v-z)
   const dx=(u-x)/length,dz=(v-z)/length
   const wall=finish&0xffffff,layer=finish>>>24===254?0:finish>>>24
   const col=timber[seed%timber.length],metal=bright[seed%bright.length]
   const base=(ya+yb)*.5,h=top-base
-  if(length<1.9||h<1.9||top-blocked<1.2)continue
+  if(special?length<.46||h<.51:length<1.9||h<1.9||top-blocked<1.2)continue
   const modern=style===GLASS,slab=style===CONCRETE,palace=style===PORTLAND
   const mill=style===WAREHOUSE,brick=style===GEORGIAN||style===MANSION||style===VICTORIAN
   const classic=!modern&&!mill&&!slab
@@ -78,6 +78,65 @@ export function elevations(facades:Front[]){
    // Divide long belts at joints for stable distance culling.
    const k=Math.ceil(length/18)
    for(let j=0;j<k;j++)solid(fine,(j+.5)*length/k,y,length/k,h,depth,depth*.5-.009,color,slot)
+  }
+  if(special){
+   const w=length,c=w*.5,edge=top-.46
+   if(special===3){
+    // Portland stone monument base with stepped moulding and bronze plaque.
+    for(const [y,height,d] of [[base+.01,.25,.22],[base+.212,.128,.148],[top-.196,.131,.138],[top-.075,.147,.202]]){
+     solid(false,c,y,w+d,height,d,d*.5-.02,0x99896b,STONE)
+    }
+    if(w>.85&&h>1){
+     const mid=base+h*.51
+     solid(false,c,mid,w*.52,h*.414,.052,.021,0x211b14,BRASS)
+     for(let j=0;j<6;j++)solid(true,c,mid+h*(.132-.042*j),w*(j===1?.366:j===5?.18:.29),.011,.009,.052,metal,BRASS)
+    }
+    continue
+   }
+   const finish=special===1?(seed%2?0x031416:0x120904):0x1b1d1c
+   band(top-.075,.141,.123,finish,IRON)
+   solid(false,c,base-.018,w,.412,.116,.051,0x151819,IRON)
+   for(const u of [.067,w-.067]){
+    solid(false,u,base+h*.5-.114,.122,h+.228,.135,.061,finish,IRON)
+    solid(true,u,base+.048,.139,.061,.159,.071,0x53462d,BRASS)
+   }
+   if(w<.61||h<1.22)continue
+   if(special===1){
+    const sill=base+.947
+    solid(false,c,edge+.126,w,.431,.157,.073,finish,PAINT)
+    solid(false,c,edge-.099,w+.108,.052,.232,.114,metal,BRASS)
+    solid(false,c,top-.119,w+.156,.04,.218,.104,metal,BRASS)
+    if(w>1.2)pane(c,edge+.109,Math.min(w-.32,2.04),.252,.155,0xf2d79a,136+seed%8)
+    const count=Math.max(1,Math.round(w/.83)),span=(w-.214)/count
+    for(let j=0;j<count;j++){
+     const x=.107+(j+.5)*span
+     pane(x,(edge-.107+sill)/2,span-.04,edge-.107-sill,.022,
+        Math.round(255*j/count)<<16|Math.round(255/count)<<8|221,21+seed%2)
+     solid(false,x-span*.5,(edge+sill)/2,.046,edge-sill,.079,.047,finish)
+     solid(true,x,base+.552,span-.056,.625,.046,.052,0x051316)
+     for(const k of [-1,1])solid(true,x+k*span*.419,base+.552,.019,.542,.019,.075,metal,BRASS)
+     if((j+seed)%3===0){
+      const centre=Math.min(.314,span*.64)
+      solid(false,x,sill+.243,centre,.488,.022,.116,0xa4a39a)
+      solid(false,x,sill+.407,centre*.93,.046,.019,.128,0x701e16)
+      solid(true,x,sill+.274,centre*.86,.15,.018,.128,0x143141)
+      for(let k=0;k<4;k++)solid(true,x,sill+.164-k*.031,centre*.791,.014,.017,.128,0x393633)
+     }
+    }
+    solid(false,c,sill,w+.102,.061,.282,.14,0x302b25,IRON)
+    solid(false,c,edge-.143,w+.183,.088,.405,.195,finish,IRON)
+   }else{
+    // Ventilated utility housing. Slatted doors, seam, lock and top flashing.
+    const leaves=Math.max(1,Math.ceil(w/1.15)),span=(w-.2)/leaves
+    for(let j=0;j<leaves;j++){
+     const x=.1+(j+.5)*span
+     solid(false,x,base+h*.5,span-.035,h-.41,.074,.046,0x0a1011,IRON)
+     for(let k=0;k<12;k++)solid(true,x,top-.369-.052*k,span-.123,.033,.07,.097,finish,IRON,.03)
+     solid(true,x,base+.976,.067,.147,.088,.112,0x6d6960,IRON)
+     solid(true,x,base+.748,span-.146,.701,.026,.094,finish,IRON)
+    }
+   }
+   continue
   }
   if(visibleBase){
    if(!shop)band(Math.min(ya,yb)+.22,.65,.109,brick?0x665750:0x514b46,STONE)
