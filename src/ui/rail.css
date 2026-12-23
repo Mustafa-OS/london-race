@@ -39,3 +39,7 @@
  #railHUD #trip{padding:12px;max-width:44%}
  #railHelp{font-size:11px}
 }
+#join{position:absolute;inset:0;background:#0f1521;pointer-events:none}
+#stepsHelp{position:absolute;right:3.4vh;top:3.4vh;margin:0;color:#fff9e9;font-weight:bold;font-size:clamp(11px,.85vw,17px);padding:10px 17px;background:#0b1225d6}
+#railHUD{animation:arrive .19s ease-out}
+@keyframes arrive{from{background:#0f1521}to{background:transparent}}

@@ -1,4 +1,5 @@
 import {show,$} from './settings'
+import type {Threshold} from '../game/threshold'
 import type {Journey,Trip} from '../game/journey'
 import {itineraries} from '../game/transit'
 import './rail.css'
@@ -22,6 +23,12 @@ export function railInterface(){
  <footer><button id="leaveStation">Back to street</button><button id="other">Switch ride</button></footer>
  </div>`,'sheet rail-cover')
  section('railWait','railWait','<div><div class="kicker"><span class="bars"></span>Tube</div><p id="preparing"></p></div>')
+ section('threshold','threshold','<div id="join"></div><p id="stepsHelp"></p>')
+ function crossing(step:Threshold){
+  const t=step.entering?step.length-step.distance:step.distance
+  $('join').style.opacity=String(Math.max(0,1-t/.34))
+  label('stepsHelp',step.paused?'Paused   ·   Esc to resume':step.guided?'WASD to walk   /   G for free movement':'WASD to walk   /   G for guidance')
+ }
  section('train','railHUD',`
  <div id="railHelp"></div>
  <div id="trip"><small id="lineName"></small><h3 id="nextStop"></h3><div id="stops"></div></div>
@@ -82,5 +89,5 @@ export function railInterface(){
   label('walkMode',j.guided?'Walk freely':'Guide me')
   label('actionText',j.aboard?active?'Get off':leaving?'Cancel request':'Get off at next stop':j.out?'Return to platform':'Board train')
  }
- return {station,wait,trip}
+ return {station,wait,trip,crossing}
 }

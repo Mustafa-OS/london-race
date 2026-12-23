@@ -1,4 +1,5 @@
 import type * as T from 'three/webgpu'
+import {Threshold} from './threshold'
 import {Journey,type Trip} from './journey'
 import {entrances,exitFor,type Entrance} from '../world/stations'
 import {stationEntrances} from '../render/entrances'
@@ -32,7 +33,7 @@ export function streetYaw(angle:number,x:number,z:number,y:number,blocked:import
  }
  return result
 }
-export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof switching>){
+export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof switching>,camera:T.PerspectiveCamera){
  const {car}=player,w=car.world
  const coords=(stop:string)=>w.places.stations.find(s=>s[2]===stop)!.slice(0,2) as Point
  const markers=stationEntrances(scene,w),ui=railInterface(),read=controls()
@@ -41,6 +42,28 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
  let renderer:T.WebGPURenderer
  let ticket=0,paused=false,audio=0,nextPaint=0,preparing='',drag:number|undefined
  const clock={seconds:0}
+ let crossing:Threshold|undefined,arrive:(guided:boolean)=>void
+ function cross(e:Entrance,entering:boolean){
+  const y=w.contact(...e.at(0,.18))?.y??w.heightAt(...e.pt)
+  crossing=new Threshold(e,entering,y)
+  player.human.root.visible=false
+  ui.crossing(crossing)
+  show('threshold')
+  return new Promise<boolean>(done=>{arrive=done})
+ }
+ function streetWalk(step:Threshold,dt:number){
+  step.advance(Math.min(dt,.085),read())
+  const {x,y,z,yaw,pitch}=step.pose
+  camera.position.set(x,y,z)
+  camera.rotation.set(pitch,yaw,0,'YXZ')
+  if(camera.fov!==71){camera.fov=71;camera.updateProjectionMatrix()}
+  mixSound(step.pace,'foot',prefs.sound&&!step.paused)
+  ui.crossing(step)
+  if(step.through){
+   crossing=undefined
+   arrive(step.guided)
+  }
+ }
  const nearest=()=>entrances.find(e=>distance([car.position.x,car.position.z],e.pt)<3.55)
  function pause(on:boolean){
   paused=on;$('railHold').hidden=!on
@@ -48,6 +71,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
  }
  function reset(){
   ticket++
+  if(crossing){crossing=undefined;arrive(true)}
   journey=undefined;preparing='';clock.seconds=0
   pause(false)
  }
@@ -76,6 +100,10 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
    stage??=(await import('../render/interior')).underground()
    await stage.prepare(next,renderer,()=>ui.wait(name+'   ·   '+trip.name+' line'))
    if(key!==ticket)return
+   if(!journey&&source){
+    next.guided=await cross(source,true)
+    if(key!==ticket)return
+   }
    journey=next
    ui.trip(next);pause(false)
    nextPaint=audio=0
@@ -110,6 +138,8 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
    transport.onFoot()
    transport.update()
    markers(car.position)
+   await cross(e,false)
+   if(ticket!==key)return
    player.update(0)
    journey=undefined
    show('drive')
@@ -122,6 +152,11 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   }
  }
  function action(key:string){
+  if(crossing){
+   if(key==='Escape')crossing.paused=!crossing.paused
+   if(key==='KeyG')crossing.guided=!crossing.guided
+   return
+  }
   if(state.screen==='station'&&key==='Escape'){
    if(journey)journey.chooseLine=journey.changing=false
    show(journey?'train':'drive')
@@ -147,7 +182,10 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
  }
  $('other').onclick=()=>transport.streetRide()
  addEventListener('keydown',e=>{if(!e.repeat)action(e.code)})
- addEventListener('blur',()=>{if(state.screen==='train')pause(true)})
+ addEventListener('blur',()=>{
+  if(crossing)crossing.paused=true
+  else if(state.screen==='train')pause(true)
+ })
  const canvas=$('game')
  canvas.addEventListener('pointerdown',e=>{
   if(state.screen!=='train'||e.button!==0||paused)return
@@ -159,6 +197,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
  })
  function tick(dt:number,r:T.WebGPURenderer){
   renderer=r
+  if(crossing){streetWalk(crossing,dt);return false}
   if(state.screen!=='pause'&&!paused)clock.seconds+=dt
   if(state.screen==='railWait'||journey&&state.screen==='station')return true
   const j=journey
@@ -173,7 +212,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   stage.draw(j,r)
   return true
  }
- return {clock,entrances,reset,tick,get journey(){return journey},update(){
+ return {clock,entrances,reset,tick,get journey(){return journey},get crossing(){return crossing},update(){
   markers(car.position)
   const e=nearest()
   if(e&&(player.walking||car.kind!=='boat'))$('nearby').textContent='E   '+e.name+' station'

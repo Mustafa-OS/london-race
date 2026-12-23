@@ -60,7 +60,7 @@ async function start(){
  const map=mapUI(scene,player)
  const bays=parking(scene,world,player)
  const transport=switching(scene,player,map,bays)
- const rail=tube(scene,player,transport)
+ const rail=tube(scene,player,transport,camera)
  const life=neighbourhood(scene,player,bus,bays,camera)
  const race=events(scene,player,map,rail,{
   ready:()=>life.ready().catch(e=>console.warn('Traffic omitted',e)),
@@ -156,11 +156,11 @@ async function start(){
     }
     hud(car.speed,player.walking?'On foot':names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
    }
-   mixSound(player.walking&&player.foot.grounded?player.foot.pace:car.speed,player.walking?'foot':player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
+   if(!rail.crossing)mixSound(player.walking&&player.foot.grounded?player.foot.pace:car.speed,player.walking?'foot':player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
    if(active&&prefs.sound)mixStreet(car,life.cars,!player.walking&&car.kind==='car',camera)
   }
   if(world.expanded&&!active)bays.update(camera.position)
-  const step=active&&!countdown?Math.min(.12,dt):0
+  const step=(active||rail.crossing&&!rail.crossing.paused)&&!countdown?Math.min(.12,dt):0
   const time=lamps.update(camera.position,step)
   if(state.started)life.update(step,time,view?camera.position:undefined)
   wet.update(camera.position)
