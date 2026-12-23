@@ -95,6 +95,18 @@ function trees(scene:T.Scene,w:TileWorld){
     }
    }
    const g=o.geometry.applyMatrix4(o.matrixWorld)
+   // The survey point seats the centre. Extend each low perimeter vertex
+   // into the bank as well, so a steep crossfall cannot expose a hollow base.
+   if(m.name==='Bark'||m.name==='Crown'||m.name==='street_lamp_01'){
+    const p=g.attributes.position,lamp=name==='lamp'
+    for(let i=0;i<p.count;i++){
+     const y=p.getY(i)
+     if(y>(lamp?.039:.32))continue
+     const radius=Math.hypot(p.getX(i),p.getZ(i))
+     p.setY(i,y-Math.min(lamp?.245:1.24,.061+radius*(lamp?1.1:1.39))*(lamp?1:(1-y/.32)))
+    }
+    g.computeBoundingSphere()
+   }
    const trees=batch(scene,g,m.name==='Bark'?bark!:m,n,name)
    if(name.endsWith('-low'))trees.layers.set(1)
    else trees.castShadow=true

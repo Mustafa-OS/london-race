@@ -276,33 +276,42 @@ class Layout:
 def drape(rows,mesh,ground,places):
     """Use the exact triangle under each prop, including dropped kerbs."""
     if not rows:return []
-    points=np.array(mesh.v)+[mesh.x,0,mesh.z]
+    points=np.asarray(mesh.v,dtype=np.float32).astype(float)+[mesh.x,0,mesh.z]
     tri=points[np.array(mesh.i).reshape(-1,3)]
-    valid=(np.max(tri[:,:,1],axis=1)-np.min(tri[:,:,1],axis=1)<4)
+    valid=np.all(np.isfinite(tri),axis=(1,2))
     tri=tri[valid]
     a,b,c=tri[:,0],tri[:,1],tri[:,2]
     u=b-a;v=c-a
     den=u[:,0]*v[:,2]-u[:,2]*v[:,0]
-    hit=abs(den)>1e-10
+    # Use the same walkable triangle rejection as underfoot(), including
+    # triangles with little area in plan near railings and retaining walls.
+    hit=(abs(den)>1e-10) & (np.abs(u[:,1]*v[:,2]-u[:,2]*v[:,1])<=1.27*abs(den)) & (np.abs(u[:,0]*v[:,1]-u[:,1]*v[:,0])<=1.27*abs(den))
     west=np.min(tri[:,:,0],axis=1)
     east=np.max(tri[:,:,0],axis=1)
     north=np.min(tri[:,:,2],axis=1)
     south=np.max(tri[:,:,2],axis=1)
-    def at(x,z):
+    def at(x,z,required=False):
         base=ground.grid(x,z)
+        nearest=float('inf')
+        found=None
         candidates=np.flatnonzero(hit&(west<=x)&(x<=east)&(north<=z)&(z<=south))
         for j in candidates:
             dx,dz=x-a[j,0],z-a[j,2]
             s=(dx*v[j,2]-dz*v[j,0])/den[j]
             t=(dz*u[j,0]-dx*u[j,2])/den[j]
-            if min(s,t,1-s-t)<-1e-6:continue
+            if min(s,t,1-s-t)<-2e-6:continue
             height=a[j,1]+s*u[j,1]+t*v[j,1]
-            if abs(base-height)<1:return float(height)
-        return base
+            delta=abs(base+.13-height)
+            if delta<nearest:
+                nearest=delta
+                found=float(height)
+        if found is not None and nearest<2.2:return found
+        return None if required else base
     props=[]
     for row in rows:
         k,x,_,z,angle,span=row
-        y=at(x,z)
+        y=at(x,z,True)
+        if y is None:continue
         if k=='tree':
             places['trees'].append([x,z,round(y,3)])
         elif k=='lamp':
@@ -315,7 +324,17 @@ def drape(rows,mesh,ground,places):
                 if address(px,pz)==address(x,z):return at(px,pz)
                 return y+ground.grid(px,pz)-ground.grid(x,z)
             start,end=post(x-dx,z-dz),post(x+dx,z+dz)
-            if abs(end-start)>.45 or abs(.5*(end+start)-y)>.184:continue
+            if abs(end-start)>.45:continue
+            if abs(.5*(end+start)-y)>.048:
+                # Follow a kerb roll rather than bridging the lower centre
+                # of the panel with a straight line. Leave steep gaps open.
+                for direction,lo,hi in ((-1,start,y),(1,y,end)):
+                    px,pz=x+dx*.5*direction,z+dz*.5*direction
+                    if address(px,pz)!=address(x,z) or abs(hi-lo)>.29:continue
+                    mid=at(px,pz,True)
+                    if mid is None or abs((lo+hi)*.5-mid)>.048:continue
+                    props.append([k,round(px,4),round((lo+hi)*.5,3),round(pz,4),angle,round(span*.5,4),round(hi-lo,3)])
+                continue
             row[2]=round((start+end)*.5,3)
             props.append(row+[round(end-start,3)])
         elif k in ('dock','dock2'):
@@ -338,7 +357,9 @@ def drape(rows,mesh,ground,places):
                 if k=='cycle':d=.38
                 samples=[at(a,b) for a,b in list(bounds(x,z,angle,w*.873,d*.82).exterior.coords)[:-1]]
                 if max(samples)-min(samples)>(.28 if k in CARS else .167):continue
-                if k not in CARS:y=min(y,min(samples)+.04)
+                if k not in CARS:
+                    if min(samples)<y-.126:continue
+                    y=min(y,min(samples)+.04)
             row[2]=round(y,3)
             props.append(row)
     return props

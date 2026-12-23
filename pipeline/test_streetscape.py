@@ -46,6 +46,15 @@ def test_poles_stand_on_the_actual_sloping_pavement():
     assert props==[['signal',4,.38,5,0,0]]
 
 
+def test_skip_unsupported_poles_and_keep_real_slopes_over_one_metre_from_grid():
+    m=Mesh(0,0)
+    m.quad((0,1.35,0),(0,1.35,20),(20,1.55,20),(20,1.55,0),0x524940)
+    ground=type('G',(),{'grid':lambda self,x,z:0})()
+    places={'lamps':[],'trees':[]}
+    rows=[['tree',4,0,11,0,0],['lamp',24,0,9,0,0]]
+    drape(rows,m,ground,places)
+    assert places=={'lamps':[],'trees':[[4,11,1.39]]}
+
 def test_connected_railings_leave_only_real_gaps():
     line=sh.LineString([(5,10),(30,10),(36,16)])
     roads=[(sh.LineString([(0,5),(50,5)]),6,0,'Lane',0,{'highway':'residential'})]
