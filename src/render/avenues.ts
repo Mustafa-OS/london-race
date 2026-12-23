@@ -184,6 +184,7 @@ export function avenues(scene:T.Scene,w:TileWorld){
  const embankment=quay(scene,w,fixtures.paint)
  let time=0
  return {
+  glassSample:fixtures.glassSample,
   async ready(){await Promise.all([grove.start(),fixtures.ready()])},
   update(p:T.Vector3,dt:number){
    embankment(p)

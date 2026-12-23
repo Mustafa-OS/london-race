@@ -875,6 +875,6 @@ export function fittings(scene:T.Scene,w:TileWorld){
    if(changed)rebuild()
    lights(seconds,changed)
   },
-  paint,async ready(){}
+  paint,glassSample:()=>new T.InstancedMesh(models.get('phonebox')!.glass!.geometry,glass,8),async ready(){}
  }
 }

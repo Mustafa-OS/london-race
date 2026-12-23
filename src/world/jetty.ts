@@ -113,9 +113,29 @@ export function jetty(scene:T.Scene,w:TileWorld){
  const pending=new Map(sites.map(p=>[p,[] as Berth[]]))
  const meshes:T.Mesh[]=[]
  let paint:T.MeshStandardMaterial|undefined
+ const progress=finish(sites)
+ function* prepare(){
+  while(!paint){
+   const next=progress.next()
+   if(next.done)paint=next.value
+   else yield
+  }
+  return paint
+ }
+ async function sample(){
+  // Match the normalised vertex types used for the pier without building a berth.
+  for(const _ of prepare())await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
+  const g=new T.BoxGeometry()
+  const n=g.attributes.position.count
+  g.setAttribute('color',new T.BufferAttribute(new Uint8Array(n*4),4,true))
+  g.setAttribute('uv',new T.BufferAttribute(new Uint16Array(n*2),2,true))
+  const mesh=new T.Mesh(g,paint!)
+  mesh.name='Pier finishes';mesh.receiveShadow=true
+  return mesh
+ }
  function* install(site:Spot,pier:Pier){
   const [x,z,name]=site
-  paint??=yield* finish(sites)
+  paint??=yield* prepare()
   const mesh=yield* draw(pier,sites.indexOf(site),paint,rows(sites.length))
   mesh.name=name
   scene.add(mesh)
@@ -179,7 +199,7 @@ export function jetty(scene:T.Scene,w:TileWorld){
    if(Math.abs(u)<gate&&v>0&&v<=2.65)return point(a,T.MathUtils.clamp(u,-2.75,2.75),a.length+width-.89)
   }
  }
- return {update,get boats():readonly Parked[]{return boats},floor,landing,blocked}
+ return {update,sample,get boats():readonly Parked[]{return boats},floor,landing,blocked}
 }
 
 const enamel=0,alloy=1,rubber=2,light=3,wood=4,plates=8

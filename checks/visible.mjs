@@ -58,10 +58,13 @@ try{
   })
   observer.observe({entryTypes:['longtask']})
   let last=0,prev=0,hidden=false
+  const start=performance.now()
   do{
    const stamp=await new Promise(requestAnimationFrame)
    const now=performance.now()
    if(document.hidden)hidden=true
+   if(now-start>1000*(inputs.length/60+70))throw Error('Visible run timed out on '+g.state.screen)
+   if(frames.length&&g.race.elapsed<frames.at(-1)[9]-.5)throw Error('Race was restarted during measurement')
    if(g.race.elapsed<0)continue
    if(last){
     const ms=now-last

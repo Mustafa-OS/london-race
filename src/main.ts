@@ -1,3 +1,4 @@
+import {warm} from './render/warm'
 import {mirrors} from './render/materials'
 import {finish} from './render/finish'
 import {events} from './game/events'
@@ -60,6 +61,14 @@ async function start(){
  const transport=switching(scene,player,map,bays)
  const rail=tube(scene,player,transport)
  const race=events(scene,player,map,rail,bus)
+ async function prepareVehicles(){
+  if(game.backend!=='webgpu')return
+  const [pier]=await Promise.all([transport.jet.sample(),lamps.ready()])
+  try{
+   const plants=scene.children.filter(o=>o.name==='shrub')
+   await warm(r,scene,[player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root])
+  }finally{pier.geometry.dispose()}
+ }
  const photos=location.search.includes('shots=1')
  if(photos)show('photo')
  if(!localStorage.getItem('lr.settings')){
@@ -102,6 +111,7 @@ async function start(){
   if(state.started||photos)world.expand()
   if(state.started&&!startedAssets){
    startedAssets=true
+   void prepareVehicles().catch(e=>console.warn('Deferred pipeline preparation',e))
    void player.ready().catch(e=>console.warn('Rider unavailable',e))
   }
   const countdown=race.tick(dt)
