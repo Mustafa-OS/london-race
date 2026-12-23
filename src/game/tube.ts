@@ -127,7 +127,7 @@ export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof swi
   mixSound(waiting||atStop?0:19,'train',prefs.sound)
   return true
  }
- return {clock,entrances,tick,update(){
+ return {clock,entrances,reset(){route=undefined;clock.seconds=0},tick,update(){
   markers.children.forEach((group,i)=>{
    const {pt:[x,z]}=entrances[i]
    group.visible=Math.hypot(x-car.position.x,z-car.position.z)<180

@@ -5,6 +5,7 @@ import {distance} from '../game/places'
 import {state,show,tip,$} from '../ui/settings'
 import type {Player} from './drive'
 import type {mapUI} from '../ui/worldMap'
+import {mooring} from './mooring'
 export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>){
  const {car}=player,w=car.world
  const types:Mode[]=['sport','taxi','electric','hatch']
@@ -29,12 +30,7 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
  $('cancel').onclick=()=>show('drive')
  let onTube=()=>false
  const active=()=>optionsAt(pos(),car.kind==='boat'?piers:hubs)
- const moor=(p:Point)=>{
-  for(let r=12;r<140;r+=4)for(let j=0;j<24;j++){
-   const x=p[0]+Math.cos(j*Math.PI/12)*r,z=p[1]+Math.sin(j*Math.PI/12)*r
-   if([[0,0],[-12,0],[12,0],[0,12],[0,-12]].every(([a,b])=>w.wet(x+a,z+b)&&w.surface(x+a,z+b).kind===9))return new T.Vector3(x,w.index.water,z)
-  }
- }
+ const moor=(p:Point)=>mooring(w,p)
  function swap(mode:Mode){
   const h=active().find(a=>canSwap(player.mode,mode,a.offers))
   if(!h)return

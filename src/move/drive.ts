@@ -9,8 +9,8 @@ import {boat} from './boat'
 import {boatStep,tunings,type Mode} from './options'
 import {vehicle} from '../render/driveEffects'
 import {prefs} from '../render/quality'
-export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileWorld){
- const car=new Car(world),read=controls(),model=new T.Group()
+export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileWorld,read=controls()){
+ const car=new Car(world),model=new T.Group()
  const rigs={hatch:await vehicle('hatch'),sport:await vehicle('sport'),electric:await vehicle('electric'),taxi:await vehicle('taxi'),bike:bike(),boat:boat()}
  let mode:Mode='hatch',rig=rigs[mode] as typeof rigs[Mode]
  model.add(rig.root)

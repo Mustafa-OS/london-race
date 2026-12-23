@@ -93,6 +93,21 @@ def main():
                     if g.area<10:continue
         for p in polys(g.simplify(.18)):
             if p.area>3:towers.append((p,i,y,metres(t.get('min_height')),height,t))
+    # Known road passages under arches, railway buildings and low bridges.
+    # Cut an opening only in the lower floors and keep the mass above it.
+    spans={2485030262,8490150,301404566,308762674,989757470,936362904,2873310640,2873310642}
+    lane_index=sh.STRtree([g for g,*_ in roads])
+    cut=[]
+    for p,i,y,low,h,t in towers:
+        if low<2.6 and i in spans:
+            lanes=[g.buffer(max(3.7,w/2+.4)) for g,w,k,_,_ in (roads[i] for i in lane_index.query(p.buffer(12))) if k in (0,1,-1) and p.distance(g)<w/2+1]
+            if lanes:
+                for piece in polys(p.difference(sh.union_all(lanes))):
+                    if piece.area>1:cut.append((piece,i,y,low,h,t))
+                if h>6:cut.append((p,i,y,5.8,h,t))
+                continue
+        cut.append((p,i,y,low,h,t))
+    towers=cut
     print('measured',count,'local pieces',len(towers),'skyline',len(skyline),flush=True)
     dump(Path('checks/out/named.json'),named)
     dump(maps/'skyline.json',skyline)

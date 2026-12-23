@@ -1,0 +1,14 @@
+#courseList{position:absolute;left:3%;top:calc(12% + 50px);display:grid;gap:2px;z-index:3;box-shadow:0 12px 42px #0005}
+#courseList button{text-align:left;white-space:pre}
+#map #races{background:#fcf3da;color:#121726}
+#timing,#nearRace{position:absolute;top:4vh;left:4vw;padding:16px 21px;background:#111725e6;border-left:4px solid var(--accent);font-weight:bold}
+#nearRace:empty,#count:empty{display:none}
+#towards{display:block;text-transform:uppercase;font-size:12px;letter-spacing:.14em}
+#elapsed,#result{display:block;font-size:42px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;font-weight:900;font-style:italic;margin:4px 0}
+#remain{font-size:13px;color:#dedee6}
+#guidance{display:block;margin:13px auto 0;background:#232939;border-radius:5px}
+#count{position:absolute;top:28%;width:100%;text-align:center;font:italic 1000 19vh 'Arial Black',Arial,sans-serif;text-transform:uppercase;text-shadow:7px 7px var(--accent)}
+#cuts{white-space:pre-wrap;color:#f9d5a4;font-size:14px}
+#medal{color:#ffb66f}
+@media (max-height:650px){#guidance{width:145px}#timing{padding:10px 15px}}
+@media(max-width:900px){#hint{top:70%;font-size:12px}#filters{flex-wrap:wrap}#courseList{top:26%}}

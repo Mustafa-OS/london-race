@@ -13,7 +13,7 @@ export function mapUI(scene:T.Scene,player:Player){
  section.innerHTML=`<canvas id="atlas"></canvas>
  <div class="mapTop"><div class="kicker"><span class="bars"></span>Central London</div>
  <button id="closeMap">Close &nbsp; <kbd>M</kbd></button></div>
- <aside id="filters"></aside><div class="legend"><span>Bike dock</span><span>Pier</span><span>Car bay</span><span>Station</span></div>
+ <aside id="filters"></aside><nav id="courseList" hidden></nav><div class="legend"><span>Bike dock</span><span>Pier</span><span>Car bay</span><span>Station</span></div>
  <aside id="selection"><small id="explored">Explore</small><h3 id="target">Choose a destination</h3>
  <button id="route">Mark route</button><button id="jump">Travel here</button></aside>
  <div id="zoom"><button id="plus">+</button><button id="minus">−</button><button id="self">◎</button></div>
@@ -26,10 +26,14 @@ export function mapUI(scene:T.Scene,player:Player){
  const filters=new Set(['Places','Tube','Vehicles','Races'])
  const beam=new T.Mesh(new T.CylinderGeometry(.65,2,125,12),new T.MeshBasicMaterial({color:0xff4823,transparent:true,opacity:.73,depthWrite:false}))
  scene.add(beam);beam.visible=false
- let roads:Roads|undefined,route:Point[]=[],mark:Point|undefined,selected='',point=here()
+ let loading:Promise<Roads>|undefined,roads:Roads|undefined,route:Point[]=[],mark:Point|undefined,selected='',point=here()
  let cx=-205,cz=-680,scale=0,held=false,moved=false,ax=0,ay=0
  const view=()=>project(innerWidth,innerHeight,scale,cx,cz)
  const features={locked:false,races:[] as [string,Point][],bays:[] as [string,Point][],start:(_name:string)=>{},onTravel:()=>{}}
+ async function getRoads(){
+  loading??=request('/map/roads.json').then(data=>new Roads(data))
+  return roads=await loading
+ }
  const names=['Places','Tube','Vehicles','Races']
  for(const k of names){
   const b=document.createElement('button');b.textContent=k;b.className='on'
@@ -153,8 +157,8 @@ export function mapUI(scene:T.Scene,player:Player){
   show('map');scale=Math.min(innerWidth/7950,innerHeight/2900);cx=-210;cz=-690
   select(mark?'Destination':'Westminster Bridge',mark??p.landmarks['Westminster Bridge'])
   draw()
-  if(!roads)roads=new Roads(await request('/map/roads.json'))
-  if(mark)route=roads.route(here(),mark)
+  if(!roads)await getRoads()
+  if(mark&&roads)route=roads.route(here(),mark)
   draw()
  }
  addEventListener('keydown',e=>{
@@ -162,10 +166,10 @@ export function mapUI(scene:T.Scene,player:Player){
   if(state.screen==='drive'&&e.code==='KeyM')void open()
   else if(state.screen==='map'&&(e.code==='KeyM'||e.code==='Escape'))show('drive')
  })
- return {features,open,pin,discover(){
+ return {features,open,pin,getRoads,select,discover(){
   for(const [name,v] of landmarks)if(!found.has(name)&&distance(here(),v)<150){
    found.add(name);localStorage.setItem('lr.places',JSON.stringify([...found]))
   }
-  if(mark&&distance(here(),mark)<20){pin();tip('Destination reached')}
+  if(!features.locked&&mark&&distance(here(),mark)<20){pin();tip('Destination reached')}
  }}
 }

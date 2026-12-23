@@ -1,3 +1,4 @@
+import {events} from './game/events'
 import {icons} from './world/landmarks'
 import {tube} from './game/tube'
 import {switching} from './move/switching'
@@ -43,11 +44,15 @@ async function start(){
  const [city,monuments]=await Promise.all([westminster(scene),icons(scene,world),base(scene,world),bridgeArt(scene),world.settled()])
  const [wet,bus]=await Promise.all([surfaces(scene,world),traffic(scene),surroundings(scene,world)])
  await monuments.stream(camera.position,true)
- const player=await drive(scene,camera,world)
+ const testInputs:import('./move/input').DriveInput[]=[]
+ const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
+ if(scripted)Object.assign(game,{testInputs})
+ const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
  const map=mapUI(scene,player)
  const transport=switching(scene,player,map)
  const rail=tube(scene,player,transport)
+ const race=events(scene,player,map,rail,bus)
  const photos=location.search.includes('shots=1')
  if(photos)show('photo')
  if(!localStorage.getItem('lr.settings')){
@@ -62,7 +67,7 @@ async function start(){
  let uiTime=0
  const canvas=document.querySelector<HTMLCanvasElement>('#game')!
  let view:number[]|undefined
- Object.assign(game,{world,player,map,transport,rail,bus,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
+ Object.assign(game,{world,player,map,transport,rail,bus,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
   if(String(name)==='menu')show('title')
   else if(photos)show('photo')
   view=cameras[name]
@@ -73,7 +78,8 @@ async function start(){
  }} )
  run(r,(dt,at)=>{
   if(state.started||photos)world.expand()
-  if(rail.tick(dt,r))return
+  const countdown=race.tick(dt)
+  if(rail.tick(countdown?0:dt,r))return
   const active=state.screen==='drive'||at!==undefined
   if(at!==undefined){
    const x=-35+102*Math.cos(at*.286)
@@ -89,8 +95,8 @@ async function start(){
    camera.position.fromArray(view)
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
-  }else if(active)player.update(dt)
-  bus.update(player.car.position,active?dt:0)
+  }else if(active)player.update(countdown?0:dt)
+  bus.update(player.car.position,active&&!countdown?dt:0)
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
    const car=player.car

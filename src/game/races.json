@@ -1,0 +1,7 @@
+[
+ {"from":"Big Ben","to":"London Eye","start":[-204.7,-19.03],"end":[251.84,-269.2],"par":29.45},
+ {"from":"Buckingham Palace","to":"Trafalgar Square","start":[-1325.2,-39.94],"end":[-473.53,-746.46],"par":45.65},
+ {"from":"Hyde Park Corner","to":"Tower Bridge","start":[-2185.38,-173.65],"end":[3173.07,-615.04],"par":304.43333333333334},
+ {"from":"Trafalgar Square","to":"The Shard","start":[-461.89,-705.21],"end":[2377.73,-510.61],"par":147.4},
+ {"from":"Tower of London","to":"Westminster","start":[2905.69,-920.85],"end":[-194.81,-102.03],"par":146.45}
+]
