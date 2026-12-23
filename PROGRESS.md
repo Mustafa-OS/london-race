@@ -42,3 +42,7 @@ AC sleep is set to Never. The Windows Update pause could not be verified. System
 ## Continuation · preflight
 
 The [continuation brief](docs/prompts/2026-12-23-continuation.md) supersedes the previous wait for go. Start Job 1 only when all checks pass. The workspace-write sandbox is active. Verified a project-local write and read under checks/out. Started on a clean run/day-1 at 124bec8 with all 162 reference JPEGs, both prior WebGPU captures, the local Python environment and JS dependencies present. Recomputed all 301 SHA-256 digests against the raw manifest with no discrepancies. The first check commit saved the brief at 5691b19. This second commit records the handoff before the Blender, Vitest and Chrome checks. No remote operations.
+
+## Go · 23 December 2026
+
+Mustafa explicitly approved Full access for this run only, superseding all earlier sandbox requirements. The [exact limits](docs/prompts/2026-12-23-run.md) apply. Only game work with Chrome, Blender, Node, Python and Git, project-only writes except normal tool caches and temp, loopback only, no settings changes, installs, publication or history rewrites. Leave Mustafa's Chrome running. The previous restricted session timed out on 9222 even after config changes. Both Git commits, Blender OptiX and Vitest passed. Inspected checks/out/webgpu-preflight.png at 1920 × 1080. Hardware WebGPU on RTX 5060 Ti confirmed via CDP, no fallback or errors. Starting Job 1.
