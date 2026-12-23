@@ -50,6 +50,7 @@ try{
    }else if(v.carriage){
     const {carriage}=await import('/src/render/interior.ts')
     const cabin=carriage(v.carriage)
+    await cabin.ready()
     await g.pose(v.camera,()=>cabin(g.r,11.375,v.carriage==='Jubilee'?'Next  ·  Waterloo':'Next  ·  Green Park',true,v.camera))
    }else{
     if(v.category==='survey'){

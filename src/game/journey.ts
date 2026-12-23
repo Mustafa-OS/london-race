@@ -22,7 +22,7 @@ export function onPlatform(x:number,z:number){
  const d=abs(z-2)
  if(x<7.31)return d<2.53
  if(x<8.2)return d<.579+(8.2-x)*1.23
- if(x<=25.25)return d<.579
+ if(x<=25.52)return d<.579
  if(x>27.53&&x<30.35)return d<.554
  if(x>34.54)return d<1.36
  return d<4.52
@@ -44,6 +44,7 @@ export class Journey{
  private leaving=false
  private held=0
  private boarding=false
+ changing=false;chooseLine=false
  private lastDoor=2
  constructor(public station:string,readonly trip:Trip,private coords:(s:string)=>Point){}
  get line(){return this.trip.name as Line}
@@ -60,20 +61,21 @@ export class Journey{
   return this.phase==='approach'?Math.min(147,2.3*this.left**2):
    this.phase==='leaving'?-4.1*(this.duration-this.left)**2:0
  }
- get metres(){return this.moving?this.duration*16*smooth(this.fraction):0}
+ get length(){return Math.max(226,this.duration*17)}
+ get metres(){return this.moving?this.length*smooth(this.fraction):0}
  get stationOffset(){
   if(!this.moving)return 0
-  return this.metres-(this.fraction>.5?this.duration*16:0)
+  return this.metres-(this.fraction>.5?this.length:0)
  }
  get speed(){
-  return this.moving?96*this.fraction*(1-this.fraction):
+  return this.moving?6*this.length/this.duration*this.fraction*(1-this.fraction):
    this.phase==='approach'&&this.left<approach?4.6*this.left:
    this.phase==='leaving'?8.2*(this.duration-this.left):0
  }
  get displayStation(){return this.moving&&this.fraction>.5?this.destination!:this.station}
  get wayOut(){return this.out||this.exit&&!this.moving&&this.index>0&&this.phase!=='closing'}
  get opening(){return this.door>.91}
- get canSit(){return this.aboard&&!this.exit&&!this.leaving}
+ get canSit(){return this.aboard&&!this.leaving}
  get height(){return escalator(this.x)+1.64-this.seat*.4}
  get sittingAt(){return this.lastDoor}
  get direction(){return this.out?-1:1}
@@ -105,17 +107,24 @@ export class Journey{
   }
  }
  request(){
+  this.changing=this.chooseLine=false
   if(!this.aboard){
    this.out=false;this.guided=true;this.looking=0;this.boarding=true
   }else if(this.phase==='open'||this.phase==='opening'){
    this.leave()
   }else{
    this.exit=!this.exit
-   if(this.exit)this.seated=false
   }
  }
+ change(){
+  if(this.aboard||this.moving)return
+  this.leave()
+  this.changing=true
+  this.chooseLine=this.x>=26.58
+ }
  leave(){
-  if(this.moving||this.phase==='closing'&&this.aboard){this.exit=true;this.seated=false;return}
+  this.changing=this.chooseLine=false
+  if(this.moving||this.phase==='closing'&&this.aboard){this.exit=true;return}
   this.exit=this.leaving=this.aboard
   this.out=!this.aboard
   this.seated=false;this.boarding=false;this.guided=true;this.looking=0
@@ -150,7 +159,8 @@ export class Journey{
    this.aboard=false;this.out=true
    this.exit=this.leaving=false
   }
-  if(this.x>=35.84)this.street=true
+  if(this.changing&&this.x>=26.58)this.chooseLine=true
+  else if(this.x>=35.84)this.street=true
  }
  private waypoints():[number,number]{
   const {x,z}=this
@@ -234,6 +244,6 @@ export class Journey{
   this.stride+=this.pace*dt
  }
  update(dt:number,input:DriveInput){
-  for(let t=0;t<dt&&!this.street;t+=1/90)this.step(Math.min(1/90,dt-t),input)
+  for(let t=0;t<dt&&!this.street&&!this.chooseLine;t+=1/90)this.step(Math.min(1/90,dt-t),input)
  }
 }

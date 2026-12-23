@@ -196,5 +196,14 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
    hint.textContent=ride?'E   '+(ride.mode==='bike'?'Ride ':ride.mode==='boat'?'Board ':'Enter ')+names[ride.mode]:signature?'E   Hire a ride':''
   }else hint.textContent=player.pending?'E   Cancel stop':Math.abs(car.speed)>2?'':car.kind==='boat'?'E   Step ashore':car.kind==='bike'?'E   Dismount':'E   Get out'
  }
- return {swap,update,vehicleMenu(){show('drive');vehicleMenu()},hubs,piers,parking,jet,onFoot,setEntrance(fn:()=>boolean){onTube=fn}}
+ return {swap,update,
+  alternative(){
+   const ride=nearest()
+   return ride?'Return to '+names[ride.mode]:available().length?'Switch ride':''
+  },
+  streetRide(){
+   const ride=nearest()
+   if(ride)collect(ride)
+   else{show('drive');vehicleMenu()}
+  },vehicleMenu(){show('drive');vehicleMenu()},hubs,piers,parking,jet,onFoot,setEntrance(fn:()=>boolean){onTube=fn}}
 }

@@ -1,119 +1,179 @@
-import * as T from 'three/webgpu'
-import {lines,itineraries,departIn,minutesToSeconds} from './transit'
-import {carriage} from '../render/interior'
-import {entrances} from '../world/stations'
+import type * as T from 'three/webgpu'
+import {Journey,type Trip} from './journey'
+import {entrances,exitFor,type Entrance} from '../world/stations'
 import {stationEntrances} from '../render/entrances'
 import {show,state,tip,$} from '../ui/settings'
-import {mixSound} from '../ui/audio'
+import {railInterface} from '../ui/rail'
+import {railSound,mixSound} from '../ui/audio'
 import {prefs} from '../render/quality'
-import {arrive} from './travel'
+import {controls} from '../move/input'
 import type {Player} from '../move/drive'
 import type {switching} from '../move/switching'
 import {distance} from './places'
 import type {Point} from '../world/tiles'
-type Trip=ReturnType<typeof itineraries>[number]
+
+export function streetYaw(angle:number,x:number,z:number,y:number,blocked:import('../move/onFoot').Blocked){
+ let score=-Infinity,result=angle+Math.PI
+ for(const side of [1,-1])for(const offset of [.18,0,-.14,.32,.49,.73,1.08]){
+  const yaw=angle+Math.PI+side*(Math.PI/2-offset)
+  const a=Math.sin(yaw),b=Math.cos(yaw)
+  let value=-Math.abs(offset-.18)*1.4
+  for(let i=1;i<=17;i++){
+   const d=i*.25
+   if(blocked(x+a*d,y+1.19+.22*d,z+b*d,.28,.52))break
+   value++
+  }
+  for(let i=1;i<=10;i++){
+   const d=i*.44
+   if(blocked(x-a*d,y+.11,z-b*d,.35,1.78))break
+   value+=.55
+  }
+  if(value>score){score=value;result=yaw}
+ }
+ return result
+}
 export function tube(scene:T.Scene,player:Player,transport:ReturnType<typeof switching>){
- const {car}=player,w=car.world,p=w.places
- const stations=p.stations.filter(s=>lines.some(l=>l.stops.includes(s[2])))
- const coords=(stop:string)=>stations.find(s=>s[2]===stop)!.slice(0,2) as Point
- const markers=stationEntrances(scene,w)
- const panel=document.createElement('section')
- panel.dataset.view='station';panel.hidden=true;panel.className='sheet'
- panel.innerHTML='<div class="panel"><div class="kicker"><span class="bars"></span>Choose direction</div><h2 id="stationName"></h2><div class="choices" id="departures"></div><button id="leaveStation">Back to street</button><button id="other">Switch ride</button></div>'
- const hud=document.createElement('section')
- hud.dataset.view='train';hud.hidden=true
- hud.innerHTML='<div id="trip"><small id="lineName"></small><h3 id="nextStop"></h3><div id="stops"></div></div><button class="primary" id="exitTrain">E · Get off</button>'
- document.querySelector('main')!.append(panel,hud)
- let route:Trip|undefined,current='',i=0,remaining=0,exit=false,waiting=false,atStop=false
- let cabin:ReturnType<typeof carriage>|undefined
+ const {car}=player,w=car.world
+ const coords=(stop:string)=>w.places.stations.find(s=>s[2]===stop)!.slice(0,2) as Point
+ const markers=stationEntrances(scene,w),ui=railInterface(),read=controls()
+ let journey:Journey|undefined,source:Entrance|undefined
+ let stage:ReturnType<typeof import('../render/interior').underground>|undefined
+ let renderer:T.WebGPURenderer
+ let ticket=0,paused=false,audio=0,nextPaint=0,preparing='',drag:number|undefined
  const clock={seconds:0}
- function board(t:Trip){
-  route=t;i=0;exit=atStop=false
-  remaining=departIn(clock.seconds)
-  waiting=true
-  show('train')
-  $('lineName').textContent=t.name+'  /  Towards '+t.stops.at(-1)
-  $('trip').style.borderColor=t.color
-  $('stops').textContent=t.stops.join('   →   ')
-  cabin??=carriage()
+ const nearest=()=>entrances.find(e=>distance([car.position.x,car.position.z],e.pt)<3.55)
+ function pause(on:boolean){
+  paused=on;$('railHold').hidden=!on
+  if(on)mixSound(0,'train',false)
+ }
+ function reset(){
+  ticket++
+  journey=undefined;preparing='';clock.seconds=0
+  pause(false)
  }
  function station(name:string){
-  current=name
-  $('stationName').textContent=name
-  $('departures').replaceChildren()
-  for(const t of itineraries(name)){
-   const b=document.createElement('button')
-   b.style.borderLeft='6px solid '+t.color
-   b.textContent=t.name+'  →  '+t.stops.at(-1)
-   b.onclick=()=>board(t)
-   $('departures').append(b)
-  }
-  $('other').hidden=!transport.hubs.some(h=>distance(h.p,[car.position.x,car.position.z])<=h.radius)
-  $('other').onclick=()=>transport.vehicleMenu()
-  show('station')
+  const other=!journey&&transport.alternative()
+  mixSound(0,'train',false)
+  ui.station(name,other||'',!!journey,t=>void board(name,t))
  }
- const nearest=()=>entrances.find(e=>distance([car.position.x,car.position.z],e.pt)<3.55)
  transport.setEntrance(()=>{
   if(!player.walking)return false
   const e=nearest()
   if(!e)return false
-  car.speed=0
+  car.speed=0;source=e
   station(e.name);return true
  })
- $('leaveStation').onclick=()=>show('drive')
- async function disembark(){
-  route=undefined;show('loading')
-  const pt=entrances.filter(e=>e.name===current).sort((a,b)=>distance(a.pt,coords(current))-distance(b.pt,coords(current)))[0].pt
+ async function board(name:string,trip:Trip){
+  const key=++ticket
+  ui.wait(name)
+  const next=new Journey(name,trip,coords)
+  // Continue from the interchange passage when changing, not the street.
+  if(journey){
+   next.x=journey.x;next.z=journey.z
+   next.yaw=journey.yaw;next.pitch=journey.pitch
+  }
   try{
-   await arrive(car,pt)
-   // Leave the station facing along a clear street.
-   const {x,z}=car.position
-   for(let j=0;j<24;j++){
-    const angle=j*Math.PI/12
-    if([-8,3,6,10,15].every(n=>{
-     const a=x-Math.sin(angle)*n,b=z-Math.cos(angle)*n
-     return !w.solid(a,b)&&!w.wet(a,b)
-    })){car.angle=angle;break}
-   }
+   stage??=(await import('../render/interior')).underground()
+   await stage.prepare(next,renderer,stop=>ui.wait('Opening '+stop))
+   if(key!==ticket)return
+   journey=next
+   ui.trip(next);pause(false)
+   nextPaint=audio=0
+   show('train')
+  }catch(error){
+   if(key!==ticket)return
+   console.warn('Station unavailable',error)
+   if(journey)void outside(journey)
+   else{show('drive');tip('Could not open station  ·  E to retry')}
+  }
+ }
+ const portal=(name:string)=>source?.name===name?source:exitFor(name)
+ function warmSurface(name:string){
+  if(name===preparing)return
+  preparing=name
+  const [x,z]=portal(name).at(0,1.46)
+  w.update({x,z},{x:0,z:0})
+ }
+ async function outside(j:Journey){
+  const key=++ticket
+  const e=portal(j.station),[x,z]=e.at(0,1.46)
+  ui.wait(e.name+'  ·  Way out')
+  mixSound(0,'train',false)
+  try{
+   warmSurface(e.name)
+   await w.settled()
+   if(ticket!==key)return
+   car.position.set(x,w.contact(x,z)?.y??w.heightAt(x,z),z)
+   // Face along the pavement as we step out, leaving room for the
+   // third-person camera between a shop window and the kerb.
+   car.angle=streetYaw(e.angle,x,z,car.position.y,player.foot.space.blocked)
    transport.onFoot()
+   transport.update()
+   markers(car.position)
+   player.update(0)
+   journey=undefined
    show('drive')
-   tip(current+' · On foot')
-  }catch(e){show('drive');tip(String(e))}
+   tip(j.station+'   ·   On foot')
+  }catch(error){
+   if(ticket!==key)return
+   j.street=false;j.x=35;j.guided=false
+   preparing='';show('train');pause(true)
+   console.warn('Could not load the street',error)
+  }
  }
- function requestExit(){
-  if(waiting){route=undefined;show('drive')}
-  else if(atStop)void disembark()
-  else exit=!exit
+ function action(key:string){
+  if(state.screen==='station'&&key==='Escape'){
+   if(journey)journey.chooseLine=journey.changing=false
+   show(journey?'train':'drive')
+   return
+  }
+  const j=journey
+  if(!j||state.screen!=='train')return
+  if(key==='Escape'){pause(!paused);return}
+  if(paused)return
+  switch(key){
+   case 'KeyE':j.request();break
+   case 'KeyX':j.leave();break
+   case 'KeyF':j.toggleSeat();break
+   case 'KeyT':j.change();break
+   case 'KeyG':
+    if(!j.seated){j.guided=!j.guided;j.looking=0}
+    break
+  }
+  nextPaint=0
  }
- $('exitTrain').onclick=requestExit
- addEventListener('keydown',e=>{
-  if(e.repeat)return
-  if(state.screen==='station'&&e.code==='Escape')show('drive')
-  else if(state.screen==='train'&&e.code==='KeyE')requestExit()
+ for(const [id,key] of Object.entries({leaveStation:'Escape',streetExit:'KeyX',exitTrain:'KeyE',changeLine:'KeyT',sit:'KeyF',railGuide:'KeyG',resumeTrain:'Escape'})){
+  $(id).onclick=()=>action(key)
+ }
+ $('other').onclick=()=>transport.streetRide()
+ addEventListener('keydown',e=>{if(!e.repeat)action(e.code)})
+ addEventListener('blur',()=>{if(state.screen==='train')pause(true)})
+ const canvas=$('game')
+ canvas.addEventListener('pointerdown',e=>{
+  if(state.screen!=='train'||e.button!==0||paused)return
+  drag=e.pointerId;canvas.setPointerCapture(drag)
+ })
+ canvas.addEventListener('lostpointercapture',()=>{drag=undefined})
+ canvas.addEventListener('pointermove',e=>{
+  if(e.pointerId===drag&&state.screen==='train'&&!paused)journey?.look(-e.movementX*.0043,-e.movementY*.0043)
  })
  function tick(dt:number,r:T.WebGPURenderer){
-  if(state.screen!=='pause')clock.seconds+=dt
-  if(!route||state.screen!=='train')return false
-  remaining-=dt
-  if(remaining<=0){
-   if(waiting||atStop){
-    waiting=atStop=false
-    remaining=minutesToSeconds(distance(coords(current),coords(route.stops[i])))
-   }else{
-    current=route.stops[i++]
-    if(exit||i===route.stops.length){void disembark();return true}
-    atStop=true;remaining=5
-   }
-  }
-  const label=waiting?'Departs in '+Math.ceil(remaining)+' s':atStop?current:'Next  ·  '+route.stops[i]
-  $('nextStop').textContent=label
-  $('stops').textContent=route.stops.slice(i).join('   →   ')
-  $('exitTrain').textContent=waiting?'Cancel':atStop?'E · Get off':exit?'E · Cancel request':'E · Get off at next stop'
-  cabin!(r,clock.seconds,waiting?current:label,!atStop&&!waiting)
-  mixSound(waiting||atStop?0:19,'train',prefs.sound)
+  renderer=r
+  if(state.screen!=='pause'&&!paused)clock.seconds+=dt
+  if(state.screen==='railWait'||journey&&state.screen==='station')return true
+  const j=journey
+  if(!j||state.screen!=='train'||!stage)return false
+  if(paused)return true
+  j.update(Math.min(dt,.12),read())
+  if(j.street){void outside(j);return true}
+  if(j.chooseLine){station(j.station);return true}
+  if(j.moving&&j.destination)warmSurface(j.destination)
+  if(j.time>=nextPaint){nextPaint=j.time+.1;ui.trip(j)}
+  if(j.time>=audio){audio=j.time+.034;railSound(j,prefs.sound)}
+  stage.draw(j,r)
   return true
  }
- return {clock,entrances,reset(){route=undefined;clock.seconds=0},tick,update(){
+ return {clock,entrances,reset,tick,get journey(){return journey},update(){
   markers(car.position)
   const e=nearest()
   if(e&&(player.walking||car.kind!=='boat'))$('nearby').textContent='E   '+e.name+' station'

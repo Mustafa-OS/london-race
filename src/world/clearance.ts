@@ -326,20 +326,27 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
  bridges(fixed)
  millennium(fixed)
  monuments(fixed)
- // Surface and subway scenes meet at each threshold. No one should walk
- // sideways through the railings, or drive onto the descending stair.
+ // The Westminster arcade spans two collision tiles. Register the long
+ // shopfront and its pillars as one fixed structure at its surveyed height.
  for(const {pt:[x,z],angle,type} of entrances){
-  const base=w.heightAt(x,z)
-  const portal=fixed.at(x,base, z,angle)
-  const low=base?-2:-4,h=base?5.6:36
-  if(type==='arcade'){
-   portal.box(0,low,-1.65,59.4,h,1.01)
-   for(let k=-6;k<=7;k++)portal.box(4.56*k-2.28,low,.71,.785,h,.801)
-  }
-  if(type==='steps')portal.box(0,low,-2.42,2.96,h,5)
-  else{
-   portal.box(0,low,type==='arcade'?-2.95:-.68,3.7,h,type==='arcade'?3.15:2.14)
-   for(const side of [-1,1])portal.box(side*1.67,low,0,.28,h,1.4)
+  if(type!=='arcade')continue
+  const portal=fixed.at(x,6.66,z,angle)
+  portal.box(0,-1.5,-1.65,59.4,5.3,1.01)
+  for(let k=-6;k<=7;k++)portal.box(4.56*k-2.28,-1.5,.71,.785,5.3,.801)
+ }
+ // The rest stays local so that each sign clears the actual pavement.
+ function platforms(grid:Grid,id:string){
+  for(const {pt:[x,z],angle,type} of entrances){
+   if(key(x,z)!==id)continue
+   const portal=grid.at(x,w.heightAt(x,z),z,angle)
+   const low=-1.5,h=5.3
+   if(type==='steps')portal.box(0,low,-2.42,2.96,h,5)
+   else{
+    const arcade=type==='arcade'
+    portal.box(0,2.29,arcade?-1.25:.42,4.06,1.56,arcade?4.72:1.37)
+    portal.box(0,low,arcade?-2.95:-.68,3.7,h,arcade?3.15:2.14)
+    for(const side of [-1,1])portal.box(side*1.67,low,0,.28,h,1.4)
+   }
   }
  }
  const plants=planting(w.places)
@@ -362,6 +369,7 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
     let grid=cache.get(tile)
     if(!grid){
      grid=new Grid()
+     platforms(grid,id)
      for(const poly of tile.walls)grid.wall(poly)
      for(const prop of tile.props??[])fitting(grid,prop)
      const group=plants.get(id)

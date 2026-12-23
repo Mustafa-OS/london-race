@@ -1,0 +1,41 @@
+.rail-cover{background:linear-gradient(115deg,#060915ed,#1c20358c);backdrop-filter:blur(6px)}
+.rail-board{width:min(580px,92vw);max-height:96vh;overflow:auto;box-shadow:0 2em 6em #0508138c;background:#151f38;color:#fff9e9}
+.rail-head{padding:34px 37px 26px;border-bottom:2px solid #fff2}
+.rail-head h3{font-size:clamp(28px,4.8vh,56px);letter-spacing:-.044em;line-height:1.02;margin:17px 0 0}
+.rail-head .kicker{font-size:13px;color:#d9ddea}
+.rail-board p{padding:0 37px;line-height:1.5;color:#bdc8df;font-size:15px}
+.rail-board footer,.rail-board button{display:flex;align-items:center}
+.rail-board footer{justify-content:space-between;padding:12px 26px;background:#0b1225}
+.rail-board footer button{font-size:15px;font-weight:bold;padding:12px;color:#ffc245}
+.rail-board footer button:hover{color:white}
+#departures button{width:100%;gap:20px;padding:21px 35px;border-bottom:1px solid #fff2;letter-spacing:0;text-align:left}
+#departures button:hover,#departures button:focus-visible{background:#293954}
+#departures button b{font-size:25px;letter-spacing:-.024em}
+#departures button small{display:block;font-size:14px;color:#becde3;margin-top:5px}
+#departures button span:first-child{font-size:14px;font-weight:bold;color:white;min-width:100px;padding:9px;background:#284da4;text-align:center}
+#departures button .silver:first-child{background:#aeb7c4;color:#101a2d}
+#departures button strong{font-size:24px;margin-left:auto}
+#railHUD{--lower:max(3.4vh,16px);text-shadow:0 1px 3px #0004}
+#railHUD #trip{display:flex;flex-direction:column;gap:7px;bottom:var(--lower);left:var(--lower);border-left-width:5px;background:#0b1225e8;padding:17px 23px;box-shadow:0 4px 28px #0002}
+#railHUD #trip small{font-size:clamp(10px,.75vw,14px);letter-spacing:.105em;color:#c6d2e7}
+#railHUD #trip h3{font-weight:bold;letter-spacing:-.033em;font-size:clamp(22px,1.84vw,36px);margin:0}
+#railHUD #stops{font-size:clamp(13px,.87vw,17px);color:#ffd576}
+#railHUD .rail-controls{position:absolute;right:var(--lower);bottom:var(--lower);max-width:47%;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:5px}
+#railHUD button{font-size:clamp(13px,.93vw,19px);letter-spacing:.01em;display:flex;align-items:center;gap:10px;padding:12px 15px;background:#0b1225ee;font-weight:bold}
+#railHUD button:hover{background:#263d68}
+#railHUD button kbd{display:inline-grid;place-items:center;padding:4px;min-width:1.2em;font-size:.82em;color:#f4f7ff;border:1px solid #a6b5cd;border-radius:3px}
+#railHUD #exitTrain{position:static;background:#ffc245;color:#10182c}
+#railHUD #exitTrain kbd{color:inherit;border-color:#111f38}
+#railHelp{position:absolute;top:var(--lower);right:var(--lower);font-weight:bold;font-size:clamp(11px,.85vw,17px);padding:10px 17px;background:#0b1225d6}
+#railHold{display:grid;place-items:center;background:#060915ac;pointer-events:auto}
+#railHold div{text-align:center}
+#railHold button{margin:16px auto}
+#railHold h3{margin:12px 0;font-size:44px}
+#railWait{display:grid;place-items:center;background:#101932}
+#railWait p{font-size:28px;font-weight:bold}
+@media(max-width:920px){
+ #railHUD .rail-controls{gap:3px;max-width:43%}
+ #railHUD button{padding:7px;gap:5px}
+ #railHUD #trip{padding:12px;max-width:44%}
+ #railHelp{font-size:11px}
+}

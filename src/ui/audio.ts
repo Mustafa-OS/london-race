@@ -55,3 +55,52 @@ export function mixStreet(c:Car,traffic:readonly TrafficBody[],insulated:boolean
  const e=camera.matrixWorld.elements
  surroundings(ctx.currentTime,{x:p.x,z:p.z,velocity:c.velocity,angle:Math.atan2(e[8],e[10])},traffic,bank,park,insulated)
 }
+
+let railFoot=0,railTick=0,lastGate=0,lastWarn=0,lastJoin=0
+function singleTone(t:number,f:number,finish:number,duration:number,gain:number){
+ const osc=ctx.createOscillator(),vol=ctx.createGain()
+ osc.frequency.setValueAtTime(f,t);osc.frequency.exponentialRampToValueAtTime(finish,t+duration)
+ vol.gain.setValueAtTime(.0001,t);vol.gain.linearRampToValueAtTime(gain,t+.009)
+ vol.gain.exponentialRampToValueAtTime(.0001,t+duration)
+ osc.connect(vol).connect(master);osc.start(t);osc.stop(t+duration)
+}
+function railNoise(t:number,from:number,to:number,duration:number,level:number){
+ const src=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),vol=ctx.createGain()
+ src.buffer=tap
+ filter.type='bandpass';filter.Q.value=1.4
+ filter.frequency.setValueAtTime(from,t);filter.frequency.exponentialRampToValueAtTime(to,t+duration)
+ vol.gain.setValueAtTime(.0001,t);vol.gain.linearRampToValueAtTime(level,t+.013)
+ vol.gain.exponentialRampToValueAtTime(.0001,t+duration)
+ src.connect(filter).connect(vol).connect(master);src.start(t,(t*7.3)%2.3,duration)
+}
+export function railSound(j:import('../game/journey').Journey,on:boolean){
+ if(!ctx)return
+ const t=ctx.currentTime
+ const s=Math.min(j.speed,26)
+ const volume=j.aboard?1:Math.min(1,4/Math.max(1,j.x))*(1-Math.min(1,Math.abs(j.trainOffset)/103))
+ mixSound(s*volume,'train',on,.22)
+ if(!on)return
+ const dt=Math.max(0,Math.min(.09,t-railTick));railTick=t
+ if(j.pace>.23&&(j.x<8||j.x>25||j.guided)){
+  railFoot+=(j.pace*.53+.36)*dt*2
+  if(railFoot>=1){step(t,j.pace);railFoot%=1}
+ }
+ if(Math.abs(j.x-29)<.62&&t-lastGate>1.6){
+  lastGate=t;singleTone(t,1140,1165,.21,.118);railNoise(t+.07,475,124,.41,.28)
+ }
+ if(j.phase==='open'&&j.left<1.22&&j.left>.25&&t-lastWarn>.292){
+  singleTone(t,877,877,.192,.126*volume)
+  lastWarn=t
+ }
+ if((j.phase==='opening'||j.phase==='closing')&&j.fraction<.08&&t-lastWarn>.206){
+  railNoise(t,2450,740,1.12,.194*volume)
+  railNoise(t+1.14,241,122,.18,.44*volume);lastWarn=t
+ }
+ const position=Math.floor(j.metres/17)
+ if(position!==lastJoin&&s>6&&j.moving){
+  railNoise(t,247,90,.137,.46)
+  railNoise(t+2.08/s,223,88,.142,.427)
+ }
+ lastJoin=position
+}
+
