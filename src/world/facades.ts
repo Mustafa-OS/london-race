@@ -1,7 +1,7 @@
 // Elevation schedules, in metres. Each run is derived from a measured exterior
 // edge. Both glass and architectural trim use a compact instance record.
 import {highStreet} from './trade'
-import {houseDoors,columnOffset,entrance,mansion,sillPlanter,canopy,hopper,shopDoor,displayTint,officeFloor} from './frontage'
+import {houseDoors,columnOffset,entrance,mansion,sillPlanter,canopy,hopper,shopDoor,displayTint,officeFloor,displayCase,menuCase} from './frontage'
 type Bank={matrix:number[],shade:number[],roll:number[],lo:number,hi:number}
 function bank():Bank{return {matrix:[],shade:[],roll:[],lo:Infinity,hi:-Infinity}}
 function pack({matrix,shade,roll,lo,hi}:Bank,x:number,z:number,range:number){
@@ -11,7 +11,8 @@ export type Elevations=(ReturnType<typeof pack>&{mesh?:import('three/webgpu').Me
 export type Front=number[]
 const STUCCO=0,GEORGIAN=1,MANSION=2,PORTLAND=3,VICTORIAN=4,GLASS=5,CONCRETE=6,WAREHOUSE=7
 const PAINT=24,BRASS=10,LIGHT=25,SLATE=8,STONE=5,IRON=9
-const timber=[0x080e12,0x131014,0x15090a,0x04120f,0x0b1215,0x170c09,0x171814,0x2c2923,0x110e0a,0x0a1017]
+const timber=[0x080e12,0x1b1119,0x360a09,0x051c16,0x0c1822,0x24120a,0x222919,0x534a38,0x110e0a,0x0a1327]
+const cafes=[0x570f08,0x062020,0x161b22,0x34231a,0x39252c,0x172f24,0x272a49]
 const sashes=[0x8e8373,0x091417,0xb6aa94,0x302724,0x9c9783,0xafa187,0x122421,0xbbb399]
 const mullions=[0x101618,0x201b17,0x0c1217,0x293136,0x1c2523,0x362d22]
 const cladding=[0x0e1a22,0x283031,0x3e3934,0x191e21,0x414a4d,0x181b21]
@@ -286,7 +287,8 @@ export function elevations(facades:Front[]){
     const c=(i+.5)*span,ground=wallHeight(c)-.11
     const bot=ground-.34,cap=head-.23,rail=cap-.626
     if(rail-ground<1.7)continue
-    const paint=trade===2?[0x171009,0x07160e,0x1e0809,0x0a1017][code%4]:timber[code%timber.length]
+    const paint=trade===2?[0x171009,0x07160e,0x1e0809,0x0a1017][code%4]:
+     trade===3?cafes[code%cafes.length]:timber[code%timber.length]
     const brass=trade===2?0xd8af64:bright[code%4]
     const {name,scene,etching}=select(x+c*dx,z+c*dz,trade,code)
     const boutique=shopStone||trade===1&&palace&&code%3!==0
@@ -382,17 +384,11 @@ export function elevations(facades:Front[]){
      }else if(!split&&rail-transom>.14){
       for(let k=1;k<5;k++)solid(true,mid-w/2+w*k/5,(transom+rail)*.5,.033,rail-transom,.04,.063,paint)
      }
-     if(trade!==1&&w>.85&&j===(entrance?entrance-1:1)&&rail-sill>1.7){
-      // Framed menu at the display, set just in front of the glazing.
-      const s=mid-w*.25,y=sill+.913
-      solid(true,s,y,.44,.601,.03,.052,brass,BRASS)
-      solid(true,s,y,.401,.568,.021,.076,0xd8c9ab)
-      solid(true,s,y+.203,.25,.038,.012,.094,0x181a15)
-      for(let row=0;row<9;row++){
-       const height=y+.121-row*.041
-       solid(true,s-.054,height,.161+.034*Math.sin(row*5),.012,.012,.094,0x2d251c)
-       solid(true,s+.135,height,.044,.012,.012,.094,0x2d251c)
-      }
+     if(trade>1||scene===5||scene===7){
+      displayCase(solid,mid,sill,transom,w,code,paint,brass,trade===2)
+     }
+     if(trade!==1&&j===(entrance?entrance-1:1)&&rail-sill>1.7){
+      menuCase(solid,mid,sill,transom,w,brass,code)
      }
      if(trade===2){
       for(let k=1;k<=3;k++)solid(true,mid-w/2+w*k*.25,(sill+top)/2,.032,top-sill,.04,.054,paint)

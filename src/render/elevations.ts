@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {attribute,positionGeometry,positionWorld,cameraPosition,normalWorldGeometry as normal,
  cameraViewMatrix,vec2,vec3,vec4,output,float,texture,uv,mix,max,min,smoothstep,sin,cos,varying} from 'three/tsl'
 import type {Elevations} from '../world/facades'
-import {interiors,lettering,plaques} from './shopfronts'
+import {interiors,lettering,plaques,windowDisplays} from './shopfronts'
 import {neighbours} from './neighbours'
 import {cityMaps} from './surfaceAtlas'
 
@@ -89,20 +89,49 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const view=dist.normalize()
  const up=vec3(0,1,0)
  const across=up.cross(normal)
+ // Hash only at vertices. Perspective interpolation of large world
+ // coordinates is enough to select a different room at adjacent pixels.
+ const variation=sin(o.x.mul(2.371).add(o.z.mul(3.126)).add(o.y.mul(1.474)))
+ const roomSeed=varying(variation)
+ const openingSeed=varying(variation.mul(83.271).fract())
+ const fabricSeed=varying(variation.mul(251.019).fract())
  // The baked display is 8.72 m wide at the opening, viewed from 13.08 m.
  // The pub counter is deeper than the clothes rail in a shop window.
  const pub=id.greaterThanEqual(28).and(id.lessThanEqual(30))
+ const cafe=id.greaterThanEqual(25).and(id.lessThanEqual(27))
+ const books=id.equal(21).or(id.equal(23))
+ const stocked=pub.or(cafe).or(books)
  const publicRoom=groundOffice.or(lobby)
  const displaySet=lobby.select(15,id.lessThan(72).select(8,5))
  const scene=publicRoom.select(displaySet,id.sub(16).clamp(0,15))
  const film=uv1.sub(.5).mul(vec2(o.w,axis.z)).div(vec2(8.72,3.27)).add(tint.rg)
  const canopy=uv1.mul(vec2(.364,.341)).add(vec2(.318,.084))
- const setback=pub.select(2.18,publicRoom.select(1.65,1.09))
+ const setback=pub.select(3.31,cafe.select(2.415,books.select(2.01,publicRoom.select(1.65,1.09))))
  const tangent=vec2(view.dot(across).negate(),view.y)
- const offset=tangent.mul(vec2(.115,.306)).mul(setback.div(view.dot(normal).max(.83)))
- const sample=fanlight.select(canopy,film).sub(.5).add(offset).div(setback.div(13.08).add(1)).add(.5).clamp(.009,.991)
- const roomUV=vec2(scene.mod(4),scene.div(4).floor()).add(sample).div(4)
- const stock=texture(display,roomUV).rgb
+ const slope=tangent.div(view.dot(normal).max(.532))
+ const offset=tangent.mul(vec2(.115,.306)).mul(setback.div(view.dot(normal).max(stocked.select(.67,.83))))
+ const sample=fanlight.select(canopy,film).sub(.5).add(offset).div(setback.div(13.08).add(1)).add(.5)
+ const roomUV=vec2(scene.mod(4),scene.div(4).floor()).add(sample.clamp(.009,.991)).div(4)
+ const back=texture(display,roomUV).rgb
+ // At a sharp angle the ray hits a timber return before reaching the
+ // back wall. Don't stretch the last row of bottles across this face.
+ const corner=sample.sub(.5).abs()
+ const returnWall=smoothstep(.439,.5,corner.x.max(corner.y))
+ const panel=vec3(.092,.046,.029).mul(roomSeed.mul(.29).add(1))
+ const behind=mix(back,panel,stocked.select(returnWall,0))
+ // Intersect the same ray with the near worktop, before the back bar.
+ // Use physical heights so the shelf stays level in tall and short bays.
+ const floorHeight=float(1.639).sub(film.y.sub(.5).mul(3.27))
+ const shelf=vec2(uv1.x.sub(.5).mul(o.w),float(2.4).sub(floorHeight))
+ const nearUV=shelf.add(slope.mul(fabricSeed.mul(.218).add(.429))).div(vec2(4,2)).add(vec2(.5,0))
+ const tray=openingSeed.mul(3.99).floor().add(pub.select(4,books.select(8,0)))
+ // Clamp within the blank strips at each end. Only the continuous
+ // counter lip and the pendant wires reach the boundaries of a cell.
+ const counterUV=vec2(tray.mod(3),tray.div(3).floor()).add(nearUV.clamp(vec2(.139,.032),vec2(.861,.968))).div(vec2(3,4))
+ // Most panes are upstairs. Keep those fragments on one empty texel,
+ // with implicit derivatives still valid on both rendering backends.
+ const counter=texture(windowDisplays(),stocked.select(counterUV,vec2(.05,.05)))
+ const stock=mix(behind,counter.rgb,stocked.select(counter.a.mul(fade),0))
  const reed=sin(uv1.x.mul(o.w).mul(130)).mul(.019).add(.132)
  const reededGlass=vec3(.037,.043,.054).add(stock.mul(reed))
  const balanced=stock.mul(publicRoom.select(mix(vec3(.61,.865,1.26),vec3(.955,.93,.94),tint.b),vec3(1)))
@@ -119,12 +148,6 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const address=texture(plates.image,tint.rg.mul(255).round().add(uv1).div(vec2(plates.columns,plates.rows))).rgb
  const letters=label.select(address,tint.rgb)
  glazing.maskNode=label.or(decal.not()).or(ink.greaterThan(.31)).and(arch.not().or(arc.lessThan(.505)))
- // Hash only at vertices. Perspective interpolation of large world
- // coordinates is enough to select a different room at adjacent pixels.
- const variation=sin(o.x.mul(2.371).add(o.z.mul(3.126)).add(o.y.mul(1.474)))
- const roomSeed=varying(variation)
- const openingSeed=varying(variation.mul(83.271).fract())
- const fabricSeed=varying(variation.mul(251.019).fract())
  const tinting=mix(vec3(.013,.022,.032),vec3(.057,.082,.098),roomSeed.mul(.43).add(.5))
  const blinds=sin(positionWorld.y.mul(135)).mul(.171).mul(smoothstep(.014,.047,positionWorld.y.fwidth()).oneMinus()).add(.819)
  const scan=vec2(positionWorld.x.add(positionWorld.z),positionWorld.y).mul(.125)
@@ -230,7 +253,6 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const reflectionColour=gleam.mul(curtain.select(mix(1.08,.636,opening),.856))
  // Dotted manifestation bands sit on the street face of the glass and
  // remain fixed while the room moves in parallax behind them.
- const floorHeight=float(1.639).sub(film.y.sub(.5).mul(3.27))
  const dots=uv1.x.sub(.5).mul(o.w).mul(8.5).fract().sub(.5).abs()
  const row=floorHeight.sub(1.184).abs().sub(.264).abs()
  const frost=smoothstep(.016,.033,row).oneMinus().mul(smoothstep(.165,.223,dots).oneMinus()).mul(fade)

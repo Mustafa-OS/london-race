@@ -255,6 +255,62 @@ export function displayTint(centre:number,height:number,brightness:number){
  return Math.round(255*u)<<16|Math.round(255*v)<<8|brightness
 }
 
+// Traditional timber shop windows are deep enough for a projecting sill,
+// glazing beads and a small cast gallery. Keep all metalwork within the
+// projecting pier, even on alleys where there is no space for an awning.
+export function displayCase(solid:Box,x:number,sill:number,head:number,w:number,code:number,
+ paint:number,brass:number,pub:boolean){
+ if(w<1.02||head-sill<1.24)return
+ const width=w-.208,edge=width/2
+ const oak=code%2?0x3e2417:0x24120d
+ solid(true,x,sill+.057,w-.18,.043,.176,.122,oak)
+ solid(true,x,sill+.077,w-.191,.014,.025,.207,brass,BRASS)
+ solid(true,x,head-.065,width,.049,.075,.0705,paint)
+ solid(true,x,head-.093,width,.016,.029,.108,brass,BRASS)
+ if(pub){
+  // Projecting corbels flanking the stained transom.
+  for(const side of [-1,1]){
+   const s=x+side*(edge-.063)
+   solid(true,s,head-.173,.119,.149,.107,.093,paint)
+   solid(true,s,head-.134,.148,.035,.137,.111,oak)
+   solid(true,s,head-.199,.067,.067,.026,.154,brass,BRASS,.785)
+  }
+ }else{
+  const railY=sill+(code%2?.286:.209)
+  solid(true,x,railY,width,.021,.024,.172,brass,BRASS)
+  const n=Math.max(1,Math.round(width/.97))
+  for(let i=0;i<=n;i++){
+   const s=x+(i/n-.5)*(width-.053)
+   const rise=railY-sill-.054
+   solid(true,s,railY-rise/2,.019,rise,.02,.172,brass,BRASS)
+   solid(true,s,railY+.009,.033,.03,.033,.172,brass,BRASS)
+  }
+ }
+}
+
+// Hang the menu on two clips and wires from the transom. Keep it clear
+// of the iron bars so they don't cut through the type.
+export function menuCase(solid:Box,x:number,sill:number,head:number,w:number,brass:number,code:number){
+ if(w<=.85||head-sill<1.41)return
+ const y=sill+.913,s=x-Math.min(w*.25,w*.5-.324)
+ const dark=code%3===2
+ const paper=dark?0x0c1915:0xc8b796,ink=dark?0xe6dcc3:0x171614
+ const drop=head-y-.206
+ for(const sign of [-1,1]){
+  const u=s+.163*sign
+  solid(true,u,head-drop*.5,.012,drop,.012,.112,brass,BRASS)
+  solid(true,u,y+.294,.041,.065,.043,.116,brass,BRASS)
+ }
+ solid(true,s,y,.44,.601,.03,.113,brass,BRASS)
+ solid(true,s,y,.401,.568,.021,.131,paper)
+ solid(true,s,y+.203,.25,.038,.012,.148,ink)
+ for(let row=0;row<9;row++){
+  const height=y+.121-row*.041
+  solid(true,s-.054,height,.161+.034*Math.sin(row*5+code),.012,.012,.148,ink)
+  solid(true,s+.135,height,.044,.012,.012,.148,ink)
+ }
+}
+
 export function shopDoor(solid:Box,pane:Pane,x:number,w:number,sill:number,top:number,
  paint:number,brass:number,etching:number,code:number,brightness:number,pub:boolean){
  const h=top-sill,centre=(top+sill)/2

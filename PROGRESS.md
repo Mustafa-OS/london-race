@@ -380,3 +380,5 @@ Waterloo CPU sample checks/out/exit-cpu showed 69 ms and 123 ms bursts including
 17:50 UTC. Round 4 fixes. Rebuilt all 323 tiles, including bracing and landing canopy for short overbridges and narrower street marking rules retaining explicit markings. Inspected the raised crossing and Lawrence Lane in Chrome at full size (checks/out/polish/fixed-street-06.jpg and fixed-street-05.jpg). The hard glare beyond the landing remains visible. Two new Python regressions pass.
 
 Looked at all four cars at 1080p in checks/out/lights. Dark bezels separate the beams and taxi reflectors read clearly. The lamp cores still clip to white and close drivers are stylised. Added shaded flowers and phone box detailing, broke up standing water over painted lanes, verified in checks/out/polish.
+
+The shop display pass uses existing draws and an extra 8 MiB of mipmapped texture. Chrome inspection included four locked ordinary streets, cafe and shop closeups and Westminster. Repeated shelves and softness up close remain.
