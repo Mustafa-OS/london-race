@@ -13,6 +13,8 @@ DIM={'postbox':(.55,.55),'phonebox':(.96,.96),'stop':(.6,.2),'shelter':(3.8,1.42
      'signal':(.5,.5),'bollard':(.22,.22),'bin':(.6,.6),'bench':(1.9,.7),'dock':(4.8,2.24),'dock2':(1.6,2.24),
      'railing':(2.5,.15),'planter':(1.55,.7),'cafe':(2.05,.83),'works':(2.1,.65),
      'scaffold':(4.95,1.5),'lamp':(.4,.4),'tree':(.93,.93),'cycle':(1.88,2.2),'shrub':(1.42,1.33)}
+SIGNS=('twenty','thirty','oneway','noentry')
+DIM.update({k:(.69,.22) for k in SIGNS})
 CARS=('hatch','sport','electric','taxi')
 DIM.update({k:(2.13,4.99) for k in CARS})
 
@@ -78,6 +80,7 @@ class Layout:
                     if span<.21:continue
                     self.place('railing',.5*(a+u),.5*(b+v),math.atan2(b-v,u-a),span)
         self.enrich()
+        self.street_signs()
 
     def neighbours(self,x,z,r):
         for i in range(math.floor((x-r)/9),math.floor((x+r)/9)+1):
@@ -189,6 +192,39 @@ class Layout:
             if k in ('tree','bollard') and abs(shift)>1.6:break
             x,z=f.at(shift,-side*(width/2+extra))
             if self.place(k,x,z,angle):return
+
+    def street_signs(self):
+        """Use signed mph and one-way tags. Locate poles only on spare kerb.
+        A way split for material or lane changes is not a new junction.
+        """
+        for j,(line,w,_,name,one,t) in enumerate(self.roads):
+            if not name or line.length<17 or t.get('junction') or t.get('highway') in ('track','service'):
+                continue
+            speed={'20 mph':'twenty','30 mph':'thirty'}.get(t.get('maxspeed'))
+            only=one and t.get('oneway') in ('yes','true','1')
+            if not (speed or only):continue
+            def mount(kind,where,direction,spacing):
+                f=_frame(line,where)
+                yaw=math.atan2(-direction*f.dx,-direction*f.dz)
+                for shift in (0,1.33,-1.33,2.66):
+                    x,z=f.at(shift*direction,-direction*(w*.5+.68))
+                    if any(self.same(k,x,z,spacing if k==kind else 5.) for k in SIGNS):return
+                    if self.place(kind,x,z,yaw):return
+            if only:
+                for s,direction in ((0,1),(line.length,-1)):
+                    p=line.interpolate(s)
+                    f=_frame(line,s)
+                    for k in self.ways.query(p,predicate='dwithin',distance=.25):
+                        if j==k:continue
+                        road=self.roads[k][0]
+                        if road.length<2:continue
+                        a=_frame(road,road.project(p))
+                        if abs(a.dx*f.dx+a.dz*f.dz)<.88:
+                            mount('oneway' if direction==1 else 'noentry',s+direction*6.8,direction,42)
+                            break
+            if speed and line.length>32:
+                mount(speed,15,1,92)
+                if not one and line.length>65:mount(speed,line.length-15,-1,38)
 
     def enrich(self):
         for j,(line,w,_,name,one,t) in enumerate(self.roads):

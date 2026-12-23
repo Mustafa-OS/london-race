@@ -1,5 +1,6 @@
 // Elevation schedules, in metres. Each run is derived from a measured exterior
 // edge. Both glass and architectural trim use a compact instance record.
+import {highStreet} from './trade'
 import {houseDoors,entrance,mansion,sillPlanter,canopy,hopper} from './frontage'
 type Bank={matrix:number[],shade:number[],roll:number[],lo:number,hi:number}
 function bank():Bank{return {matrix:[],shade:[],roll:[],lo:Infinity,hi:-Infinity}}
@@ -18,6 +19,7 @@ const grid=50
 export function elevations(facades:Front[]){
  const cells=new Map<number,{x:number,z:number,detail:Bank,order:Bank}>()
  const glazing=bank()
+ const select=highStreet()
  function emit(target:Bank,x:number,y:number,z:number,w:number,dx:number,dz:number,h:number,d:number,col:number,slot:number,turn=0){
   if(d)target.roll.push(turn)
   target.matrix.push(x,y,z,w,dx,dz,h,d)
@@ -113,7 +115,7 @@ export function elevations(facades:Front[]){
     for(let j=0;j<count;j++){
      const x=.107+(j+.5)*span
      pane(x,(edge-.107+sill)/2,span-.04,edge-.107-sill,.022,
-        Math.round(255*j/count)<<16|Math.round(255/count)<<8|221,21+seed%2)
+        Math.round(255*(count-1-j)/count)<<16|Math.round(255/count)<<8|221,31)
      solid(false,x-span*.5,(edge+sill)/2,.046,edge-sill,.079,.047,finish)
      solid(true,x,base+.552,span-.056,.625,.046,.052,0x051316)
      for(const k of [-1,1])solid(true,x+k*span*.419,base+.552,.019,.542,.019,.075,metal,BRASS)
@@ -218,7 +220,7 @@ export function elevations(facades:Front[]){
     const bot=ground-.34,cap=head-.23,rail=cap-.626
     if(rail-ground<1.7)continue
     const paint=timber[code%timber.length],brass=bright[code%4]
-    const name=trade===2?48+code%8:trade===3?32+code%16:code%32
+    const {name,scene,etching}=select(x+c*dx,z+c*dz,trade,code)
     const boutique=shopStone||trade===1&&palace&&code%3!==0
     const count=span<3.8?1:Math.max(2,Math.round(span/(avenue?3.74:ashlar?2.92:2.37)))
     const bay=span/count
@@ -249,7 +251,6 @@ export function elevations(facades:Front[]){
      const transom=Math.min(rail-.092,base+2.44)
      if(!doorway&&room>2.29&&rail-base>2.746&&w>1.42&&
        (trade===3&&code%3!==0||trade===1&&code%7===0))canopy(solid,mid,rail-.043,w+.23,code,paint)
-     const scene=trade===2?12+code%3:trade===3?9+code%3:code%9
      // Window coordinates within one continuous display, left-to-right
      // from the street. Keep a coherent light setting for all its panes.
      const lo=Math.round(255*(count-1-j+right/bay)/count)
@@ -265,6 +266,14 @@ export function elevations(facades:Front[]){
       solid(true,mid+r*(w*.5-.088),(rail+sill)/2,.018,rail-sill,.018,.126,brass,BRASS)
      }
      if(doorway){
+      if(w>1.33&&transom-sill>1.92){
+       const width=Math.min(.44,w*.258),x=mid+w*.252
+       pane(x,sill+1.54,width,width*.824,.035,0xeee4bd,etching)
+       for(const a of [-1,1]){
+        const left=mid+a*w*.389
+        for(const y of [.38,1.863])solid(true,left,sill+y,.093,.107,.042,.074,brass,BRASS)
+       }
+      }
       solid(false,mid,(transom+sill)/2,.088,transom-sill,.109,.078,paint)
       solid(true,mid,sill+.14,w,.233,.075,.111,paint)
       for(const dir of [-1,1]){
@@ -273,6 +282,18 @@ export function elevations(facades:Front[]){
       }
      }else if(rail-transom>.14){
       for(let k=1;k<5;k++)solid(true,mid-w/2+w*k/5,(transom+rail)*.5,.033,rail-transom,.04,.063,paint)
+     }
+     if(!doorway&&trade!==1&&w>.85&&j===Math.max(0,entrance-1)&&rail-sill>1.7){
+      // Framed menu at the display, set just in front of the glazing.
+      const s=mid-w*.25,y=sill+.913
+      solid(true,s,y,.44,.601,.03,.052,brass,BRASS)
+      solid(true,s,y,.401,.568,.021,.076,0xd8c9ab)
+      solid(true,s,y+.203,.25,.038,.012,.094,0x181a15)
+      for(let row=0;row<9;row++){
+       const height=y+.121-row*.041
+       solid(true,s-.054,height,.161+.034*Math.sin(row*5),.012,.012,.094,0x2d251c)
+       solid(true,s+.135,height,.044,.012,.012,.094,0x2d251c)
+      }
      }
      if(trade===2){
       for(let k=1;k<=3;k++)solid(true,mid-w/2+w*k*.25,(sill+rail)/2,.032,rail-sill,.04,.054,paint)

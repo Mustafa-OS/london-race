@@ -1,7 +1,9 @@
 import type {Places,Point} from '../world/tiles'
 type Lights=Pick<Places,'lamps'|'trees'|'shops'>
 type Tile={walls:Point[][],props?:[string,number,number,number,number,number][]}
+const sign:[number,number,number]=[.418,.069,.81]
 const marks:Record<string,[number,number,number]>={
+ twenty:sign,thirty:sign,oneway:sign,noentry:sign,
  bin:[.74,.32,.73],planter:[.56,.84,.77],works:[.57,1.06,.66],phonebox:[1.12,.3,.91],
  bollard:[.43,.12,.88],postbox:[.631,.14,.89],signal:[.456,.126,.77],bench:[.71,.75,.58],
  stop:[.429,.09,.77],shelter:[1.22,1.89,.46],cafe:[.772,.853,.45],cycle:[.873,.921,.34],

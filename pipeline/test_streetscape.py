@@ -4,6 +4,20 @@ from streetscape import Layout,bounds,drape,DIM
 from mesh import Mesh
 
 
+def test_only_explicit_mph_and_oneway_signs_face_arrivals():
+    west=sh.LineString([(25,10),(25,90)])
+    east=sh.LineString([(189,10),(189,90)])
+    spine=sh.LineString([(25,50),(189,50)])
+    t={'highway':'residential','oneway':'yes','maxspeed':'20 mph'}
+    roads=[(g,6,0,'Side',0,{'maxspeed':'20'}) for g in (west,east)]+[(spine,6,0,'Lane',1,t)]
+    layout=Layout(roads,[],[],[],sh.box(0,0,210,100),sh.Polygon(),sh.Polygon())
+    assert layout.count['oneway']==layout.count['noentry']==layout.count['twenty']==1
+    for k,x,_,z,a,_ in layout.items[0,0]:
+        if k in ('oneway','twenty'):
+            assert math.sin(a)<-.99 and z<47
+        if k=='noentry':
+            assert math.sin(a)>.99 and z>53
+
 def test_recorded_props_face_the_road_and_do_not_obstruct_it():
     lane=sh.LineString([(0,30),(100,30)])
     roads=[(lane,6,0,'Road',0,{'highway':'residential'})]

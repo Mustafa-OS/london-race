@@ -26,7 +26,7 @@ function finish(){
  const paint=new T.MeshStandardMaterial({vertexColors:true,roughness:.39,metalness:.22})
  if(typeof document==='undefined')return paint
  const sheet=document.createElement('canvas')
- sheet.width=sheet.height=1024
+ sheet.width=1024;sheet.height=1280
  const g=sheet.getContext('2d')!,random=randomStream(329)
  const ink='#202631',paper='#f9f3e5',ruby='#bd1924',gold='#ffac38'
  function rect(x:number,y:number,w:number,h:number,c:string){
@@ -102,10 +102,22 @@ function finish(){
  text('Café',49,49,ink,'Georgia');text('COFFEE',110,33)
  text('TEA',151,32);text('PASTRIES',201,30)
 
+ for(const [tile,value] of [[16,'20'],[17,'30']] as const){
+  start(tile,ruby)
+  g.fillStyle=paper;g.beginPath();g.arc(128,128,93,0,2*pi);g.fill()
+  text(value,139,136,ink,'Arial',128,148)
+ }
+ start(18,paper)
+ rect(16,16,224,224,'#1459a5')
+ g.fillStyle=paper;g.beginPath()
+ g.moveTo(56,120);g.lineTo(128,43);g.lineTo(200,120);g.closePath();g.fill()
+ rect(98,115,60,96,paper)
+ start(19,ruby);rect(36,102,184,52,paper)
+
  const emission=document.createElement('canvas')
- emission.width=emission.height=512
+ emission.width=512;emission.height=640
  const e=emission.getContext('2d')!
- e.fillStyle='#000';e.fillRect(0,0,512,512)
+ e.fillStyle='#000';e.fillRect(0,0,512,640)
  for(const tile of [telephone,light,routes,departures,push]){
   const x=tile%4*128,y=(tile>>2)*128
   e.globalAlpha=(tile===routes||tile===push) ? .45 : 1
@@ -116,12 +128,12 @@ function finish(){
  paint.emissiveMap.channel=1
  paint.emissive.setScalar(1.75)
  // DataTexture rows start at the bottom, whereas the canvas origin is at the top.
- const channels=new Uint8Array(4*4*4)
- for(let i=0;i<16;i++){
+ const channels=new Uint8Array(4*5*4)
+ for(let i=0;i<20;i++){
   const rough=[78,69,145,193][i]??108,metal=[40,172,0,0][i]??10
-  channels.set([0,rough,metal,255],4*((3-(i>>2))*4+i%4))
+  channels.set([0,rough,metal,255],4*((4-(i>>2))*4+i%4))
  }
- const surface=new T.DataTexture(channels,4,4)
+ const surface=new T.DataTexture(channels,4,5)
  surface.needsUpdate=true
  paint.roughnessMap=paint.metalnessMap=surface
  paint.roughness=paint.metalness=1
@@ -148,12 +160,12 @@ class Parts{
   this.normals.push(c*nx+s*nz,ny,c*nz-s*nx)
   const ao=.72+.28*Math.min(1,Math.max(0,y*2.1))
   this.colors.push(this.color.r*ao,this.color.g*ao,this.color.b*ao)
-  const s0=(tile%4+.04+.92*u)/4,t0=(3-(tile>>2)+.04+.92*v)/4
+  const s0=(tile%4+.04+.92*u)/4,t0=(4-(tile>>2)+.04+.92*v)/5
   this.uv.push(s0,t0)
   // A distant picket can be less than a pixel wide. Keep its derivatives
   // out of the emission atlas so white sign mips never light up the iron.
   if(tile===telephone||tile===light||tile===routes||tile===departures||tile===push)this.litUV.push(s0,t0)
-  else this.litUV.push(.125,.875)
+  else this.litUV.push(.125,.9)
  }
  quad(a:XYZ,b:XYZ,c:XYZ,d:XYZ,color:number,tile=enamel){
   const k=this.positions.length/3
@@ -219,6 +231,16 @@ class Parts{
    if(i)this.indices.push(k-2,k,k+1,k+1,k-1,k-2)
   }
  }
+ disc(y:number,z:number,r:number,n:number,tile:number){
+  const centre=this.positions.length/3
+  this.color.setHex(0xffffff)
+  this.vertex(0,y,z,0,0,1,.5,.5,tile)
+  for(let k=0;k<=n;k++){
+   const x=Math.cos(2*pi*k/n),v=Math.sin(2*pi*k/n)
+   this.vertex(x*r,y+v*r,z,0,0,1,.5+x*.5,.5+v*.5,tile)
+   if(k)this.indices.push(centre,centre+k,centre+k+1)
+  }
+ }
  geometry(){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(this.positions,3))
@@ -232,6 +254,25 @@ class Parts{
  }
 }
 
+function roadSign(p:Parts,tile:number){
+ const n=p.close?32:12,h=2.512
+ p.turn(0,0,[[-.083,.043],[2.742,.043],[2.753,0]],p.close?10:5,0x474a49,alloy)
+ if(tile===18){
+  p.box(0,h,.071,.632,.632,.031,steel,alloy)
+  p.panel(0,h,.088,.624,.624,tile)
+ }else{
+  p.turn(0,0,[[.056,0],[.056,.314],[.087,.314],[.089,.305]],n,steel,alloy,h)
+  p.disc(h,.09,.306,n,tile)
+ }
+ if(p.close){
+  p.turn(0,0,[[0,.061],[.112,.061],[.147,.042]],12,iron)
+  for(const y of [h-.132,h+.132]){
+   p.box(0,y,.05,.392,.041,.026,steel,alloy)
+   p.turn(0,0,[[y-.014,.047],[y+.014,.047]],12,steel,alloy)
+   p.turn(0,0,[[.091,.007],[.097,.007],[.098,0]],6,iron,alloy,y)
+  }
+ }
+}
 function postbox(p:Parts){
  const n=p.close?24:10
  p.turn(0,0,[[-.09,.245],[.2,.245],[.225,.229]],n,iron)
@@ -648,6 +689,7 @@ function scaffold(p:Parts){
 }
 
 const designs=new Map<string,(p:Parts)=>void>(Object.entries({
+ twenty:(p:Parts)=>roadSign(p,16),thirty:(p:Parts)=>roadSign(p,17),oneway:(p:Parts)=>roadSign(p,18),noentry:(p:Parts)=>roadSign(p,19),
  postbox,phonebox,stop,shelter,signal,bollard,bin,bench,dock,dock2:(p:Parts)=>dock(p,2),extension:(p:Parts)=>dock(p,2,false),cycle,railing,planter,cafe,works,scaffold
 }))
 

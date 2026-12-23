@@ -19,6 +19,25 @@ function street(){
  return {loaded,scene,kit,active,add}
 }
 
+test('signed approaches have an upright post and a readable face clear of eye height',()=>{
+ const {active,kit,add}=street()
+ for(const [i,kind] of ['oneway','noentry','twenty','thirty'].entries()){
+  add([kind,i*3,0,0,0,0])
+ }
+ kit.update(new T.Vector3(),0)
+ expect(active()).toHaveLength(4)
+ for(const mesh of active()){
+  const g=mesh.geometry
+  g.computeBoundingBox()
+  expect(g.boundingBox!.min.y).toBeLessThanOrEqual(0)
+  expect(g.boundingBox!.max.y).toBeGreaterThan(2.75)
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++){
+   if(Math.abs(p.getX(i))>.09)expect(p.getY(i)).toBeGreaterThan(2.12)
+  }
+ }
+})
+
 test('signal stages repeat on simulation time with a clearance gap for opposing roads',()=>{
  expect([0,13.99,14,16.99,17,37.99,38,39.99,40].map(t=>signalPhase(t))).toEqual(
   ['green','green','amber','amber','red','red','redAmber','redAmber','green'])
