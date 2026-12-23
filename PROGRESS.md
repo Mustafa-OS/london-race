@@ -46,3 +46,7 @@ The [continuation brief](docs/prompts/2026-12-23-continuation.md) supersedes the
 ## Go · 23 December 2026
 
 Mustafa explicitly approved Full access for this run only, superseding all earlier sandbox requirements. The [exact limits](docs/prompts/2026-12-23-run.md) apply. Only game work with Chrome, Blender, Node, Python and Git, project-only writes except normal tool caches and temp, loopback only, no settings changes, installs, publication or history rewrites. Leave Mustafa's Chrome running. The previous restricted session timed out on 9222 even after config changes. Both Git commits, Blender OptiX and Vitest passed. Inspected checks/out/webgpu-preflight.png at 1920 × 1080. Hardware WebGPU on RTX 5060 Ti confirmed via CDP, no fallback or errors. Starting Job 1.
+
+## Job 1 · passed
+
+Red timing test, then npm run check passed on both hardware backends. Inspected the temporary bridge blockout in checks/out/1797996588399. Invalid initial data offered Retry, resizing preserved aspect. The first GPU test serialized CPU and GPU with a full fence every frame and missed 120/60 at 71.7/54.7. Pipelining up to three submissions and waiting for each completion gave 2346/131.6 at 1080p on the simple blockout. These are uncapped throughput numbers, distinct from monitor presentation. Heap sample 33 MB, local development transfer 21.2 MB. Broader memory and drive tests remain. Next, real geometry.

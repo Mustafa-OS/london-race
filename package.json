@@ -3,9 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --host 127.0.0.1",
     "test": "vitest run --pool=threads",
-    "fetch": ".venv\\Scripts\\python.exe pipeline/fetch.py"
+    "fetch": ".venv\\Scripts\\python.exe pipeline/fetch.py",
+    "e2e": "node checks/run.mjs",
+    "check": "tsc && npm test && npm run e2e",
+    "build": "tsc && vite build --emptyOutDir false"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.21.0",
