@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {meadow} from './meadow'
 import {texture,int,mix,vec2,normalWorldGeometry,positionWorld,cameraViewMatrix} from 'three/tsl'
 import {cityMaps} from './surfaceAtlas'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -183,13 +184,14 @@ function trees(scene:T.Scene,w:TileWorld){
 
 export function avenues(scene:T.Scene,w:TileWorld){
  const grove:Batch=trees(scene,w)
+ const turf=meadow(scene,w)
  const fixtures=fittings(scene,w)
  let time=0
  return {
   async ready(){await Promise.all([grove.start(),fixtures.ready()])},
   update(p:T.Vector3,dt:number){
    grove.update(p)
-   if(w.expanded)fixtures.update(p,time+=dt)
+   if(w.expanded){fixtures.update(p,time+=dt);turf(p,dt)}
   }
  }
 }

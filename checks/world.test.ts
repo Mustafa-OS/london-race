@@ -108,3 +108,15 @@ test('the one-off horizon uses measured outer blocks without adding playable til
   }
  }finally{globalThis.fetch=saved}
 })
+
+test('crossing the kerb on a slope does not snap between road centreline and terrain',async()=>{
+ const w=new TileWorld(json('/tiles/index.json'),json('/map/places.json'),async path=>json(path))
+ w.update({x:1265,z:-1557},{x:0,z:0})
+ await w.settled()
+ let previous=w.heightAt(1264,-1557.10)
+ for(let n=1;n<=200;n++){
+  const y=w.heightAt(1264+n*.04,-1557.10)
+  expect(Math.abs(y-previous)).toBeLessThan(.18)
+  previous=y
+ }
+})

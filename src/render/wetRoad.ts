@@ -110,7 +110,13 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const detail=mix(vec3(1),sample.mul(info.y),ready)
  const variation=wear.mul(.28).add(.83)
  const scale=id.lessThan(3).select(.39,is(16).select(.5,.64))
- const finish=painted.select(rgb.rgb.mul(block.select(.64,1)),rgb.rgb.mul(detail).mul(scale))
+ // Break up the lawn at three scales. The second, rotated sample keeps
+ // the fine grass scan from repeating all the way across a park.
+ const lawn=texture(maps.albedo,vec2(p.x.add(p.z),p.x.sub(p.z)).mul(.057)).depth(float(16).toInt()).rgb
+ const meadow=smoothstep(.058,.185,lawn.g.add(coarse.x.mul(.75)))
+ const meadowTone=mix(vec3(.056,.081,.022),vec3(.158,.191,.064),meadow)
+ const turf=mix(rgb.rgb,mix(detail,vec3(1),.348).mul(meadowTone).mul(sin(p.z.mul(.947).sub(p.x.mul(.36))).mul(.047).add(1)),ready)
+ const finish=is(16).select(turf,painted.select(rgb.rgb.mul(block.select(.64,1)),rgb.rgb.mul(detail).mul(scale)))
  const paving=is(13).or(is(14)).or(is(15))
  const haze=mix(.59,packed.b,ready)
  const metal=is(9).or(is(10))

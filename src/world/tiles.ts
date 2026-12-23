@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {approach} from './ramps'
+import {underfoot,type Pavement} from './pavement'
 import {atRoads} from './proximity'
 import {readTile,tileBytes,decode,type Packet} from './readTile'
 import {key} from './origin'
@@ -72,7 +73,14 @@ export class TileWorld{
  private pending=new Map<string,Promise<void>>()
  private entries:{id:string,x:number,z:number}[]
  private desired=new Map<string,string>()
- private drawn=new Map<string,{level:string,mesh:T.Mesh,fronts:Packet['fronts']}>()
+ private drawn=new Map<string,{level:string,mesh:T.Mesh,fronts:Packet['fronts'],floor?:Pavement}>()
+ terrainVersion=0
+ pavement(i:number,j:number){return this.drawn.get(i+'_'+j)?.floor}
+ contact(x:number,z:number,ref?:number){
+  const i=Math.floor(x/250),j=Math.floor(z/250)
+  const floor=this.pavement(i,j)
+  if(floor)return underfoot(floor,x-250*i,z-250*j,ref)
+ }
  private front=new T.Vector3(Infinity,0,Infinity)
  showFronts?:ReturnType<typeof import('../render/elevations').architecture>
  detail(p:Pos){
@@ -232,7 +240,8 @@ export class TileWorld{
     mesh.matrixWorldAutoUpdate=false
     this.release(id)
     this.group.add(mesh)
-    this.drawn.set(id,{level,mesh,fronts})
+    this.drawn.set(id,{level,mesh,fronts,floor:packet.floor})
+    if(packet.floor)this.terrainVersion++
     if(this.expanded&&fronts.length&&this.showFronts)this.showFronts(mesh,fronts,this.front)
    }).catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{
     this.inflight.delete(id)
@@ -267,11 +276,16 @@ export class TileWorld{
     best=d/r[4];kind=r[5];y=level
    }
   }
-  if(kind!==9)return {y,kind}
+  if(kind!==9&&kind!==0&&kind!==2)return {y,kind}
   const h=data.heights,u=(x-250*Math.floor(x/250))/10,v=(z-250*Math.floor(z/250))/10
   const i=Math.floor(u)+26*Math.floor(v),s=u%1,t=v%1
-  y=(h[i]*(1-s)+h[i+1]*s)*(1-t)+(h[i+26]*(1-s)+h[i+27]*s)*t
-  return {y,kind}
+  const grid=(h[i]*(1-s)+h[i+1]*s)*(1-t)+(h[i+26]*(1-s)+h[i+27]*s)*t
+  if(kind===9)return {y:grid,kind}
+  // A centreline up a steep crossfall used to lift the whole lane by
+  // two metres. Converge on the triangulated grade at wide street edges.
+  const surface=grid+(kind===0?.12:.075)
+  const weight=Math.min(1,Math.max(0,(Math.abs(y-surface)-.103)*4,best*1.72-.71))
+  return {y:y+(surface-y)*weight,kind}
  }
  heightAt(x:number,z:number){return this.surface(x,z).y}
  wet(x:number,z:number){return this.places.river.some(p=>inside(x,z,p))}

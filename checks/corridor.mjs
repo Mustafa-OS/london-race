@@ -17,7 +17,8 @@ const errors=[]
 page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,350))})
 page.on('pageerror',e=>errors.push(e.message))
 page.on('requestfailed',r=>errors.push(r.url()))
-const line=[[-927.9,-921.9],[-938,-916.9],[-988.3,-888.7],[-994.7,-884.1],[-1003.6,-877.5],[-1059.7,-845.6],[-1075.3,-836.7],[-1089.9,-828.6],[-1137.8,-801.9],[-1197.1,-767],[-1199.8,-765.5],[-1204.6,-762.9],[-1235.9,-745.8],[-1260.3,-732],[-1310,-702.3],[-1313.3,-699.6],[-1316.3,-696.1]]
+const park=process.argv.includes('--park')
+const line=park?[[-3186,-1124],[-3186,-578]]:[[-927.9,-921.9],[-938,-916.9],[-988.3,-888.7],[-994.7,-884.1],[-1003.6,-877.5],[-1059.7,-845.6],[-1075.3,-836.7],[-1089.9,-828.6],[-1137.8,-801.9],[-1197.1,-767],[-1199.8,-765.5],[-1204.6,-762.9],[-1235.9,-745.8],[-1260.3,-732],[-1310,-702.3],[-1313.3,-699.6],[-1316.3,-696.1]]
 try{
  const {trace}=await server.ssrLoadModule('/checks/drivers/driver.ts')
  const session=await page.context().newCDPSession(page)
@@ -25,17 +26,17 @@ try{
  await page.goto(server.resolvedUrls.local[0]+'?driver=1'+(process.argv.includes('--gl')?'&webgl=1':''))
  await page.waitForFunction(()=>window.__game?.ready)
  await page.locator('#play').click()
- const info=await page.evaluate(async({p,mode})=>{
+ const info=await page.evaluate(async({p,mode,park})=>{
   const g=window.__game,w=g.world,c=g.player.car
   g.applyQuality('normal')
-  c.position.set(p[0],17.3,p[1]);c.angle=2.074
+  c.position.set(p[0],17.3,p[1]);c.angle=park?Math.PI:2.074
   w.update(c.position,c.velocity)
   await w.settled();await g.streamed()
   c.position.y=w.heightAt(...p)
   g.player.use(mode)
   for(let i=0;i<45;i++)await new Promise(requestAnimationFrame)
   return {gpu:g.adapter,api:g.backend,width:document.querySelector('#game').width,height:document.querySelector('#game').height}
- },{p:line[0],mode})
+ },{p:line[0],mode,park})
  assert.deepEqual([info.width,info.height],[1920,1080])
  await page.screenshot({path:dir+'/start.jpg',quality:96})
  const profile=process.argv.includes('--cpu')
