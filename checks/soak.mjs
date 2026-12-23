@@ -2,9 +2,12 @@ import {chromium} from 'playwright'
 import {createServer} from 'vite'
 import {writeFile,mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
+import {summarise} from './speed.ts'
 import budgets from './budgets.json' with {type:'json'}
 const quick=process.argv.includes('--accelerate')
-const dir='checks/out/'+(quick?(process.argv.includes('--final')?'final-drive':'simulation'):'soak')
+const label=process.argv.find(a=>a.startsWith('--label='))?.slice(8)
+if(label)assert.match(label,/^[a-zA-Z0-9-]+$/)
+const dir='checks/out/'+(label??(quick?(process.argv.includes('--final')?'final-drive':'simulation'):'soak'))
 const server=await createServer({server:{host:'127.0.0.1',port:5220,hmr:false,headers:{
  'Cross-Origin-Opener-Policy':'same-origin','Cross-Origin-Embedder-Policy':'require-corp'
 }},optimizeDeps:{noDiscovery:true,include:[]}})
@@ -53,9 +56,16 @@ try{
    g.player.use(mode);g.state.screen='drive'
    active=true
    if(i%4===0)void sample()
-   const begin=performance.now()
+   const begin=performance.now(),frames=[]
+   let last=0,hidden=false
    while(driver.count<3600){
     await new Promise(requestAnimationFrame)
+    if(!fast){
+     const now=performance.now()
+     if(last)frames.push(now-last)
+     if(document.hidden)hidden=true
+     last=now
+    }
     // The optional replay steps identical controls between frames. The default soak stays real time.
     if(fast)for(let j=0;j<9&&driver.count<3595;j++)g.player.update(5/60)
     if(performance.now()-begin>110000)throw Error('simulation stopped on '+g.state.screen+' step '+driver.count)
@@ -63,12 +73,13 @@ try{
    active=false
    if(fast)await w.settled()
    metrics.falls=c.falls
-   return {...metrics,mode,start:[a,b],position:c.position.toArray(),seconds:(performance.now()-t0)/1000,
+   return {...metrics,mode,frames,hidden,start:[a,b],position:c.position.toArray(),seconds:(performance.now()-t0)/1000,
     browser:memory.at(-1),...g.stats(),tiles:w.loaded.size}
   }
  },quick)
  for(let i=0;i<60;i++){
-  const stats=await page.evaluate(i=>window.__game.leg(i),i)
+  const {frames,...stats}=await page.evaluate(i=>window.__game.leg(i),i)
+  if(frames.length)stats.visible=summarise(frames)
   const heap=await session.send('Runtime.getHeapUsage')
   const record={...stats,js:heap.usedSize,buffers:heap.backingStorageSize,dom:heap.embedderHeapUsedSize}
   reports.push(record)
@@ -76,6 +87,7 @@ try{
    console.log(i+1,record)
    await page.screenshot({path:dir+'/leg-'+i+'.png'})
   }
+  if(label&&!quick)await page.screenshot({path:dir+'/street-'+String(i).padStart(2,'0')+'.jpg',quality:94})
   await writeFile(dir+'/summary.json',JSON.stringify({reports,errors},null,2))
   assert.deepEqual(errors,[])
   assert.ok(record.maxSpeed<=30)
