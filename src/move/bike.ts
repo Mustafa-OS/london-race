@@ -24,6 +24,9 @@ export function bike(){
  part(root,[0,.37,0],[0,.85,-.46],.069,mint)
  part(root,[-.32,1.04,-.46],[.32,1.04,-.46],.026,ink)
  part(root,[0,.96,.08],[0,.94,.39],.08,ink)
+ const rider=new T.Group()
+ rider.name='Rider'
+ const seatParts=root.children.length
  const shell=new T.Mesh(new T.SphereGeometry(.26,24,16),new T.MeshStandardMaterial({color:0xe2512a}))
  shell.scale.set(.77,1.37,.64);shell.position.set(0,1.31,.1);shell.rotation.x=-.36;root.add(shell)
  const helmet=new T.Mesh(new T.SphereGeometry(.157,24,16),new T.MeshPhysicalMaterial({color:0xffc154,clearcoat:.7}))
@@ -36,6 +39,7 @@ export function bike(){
   thighs.push(part(root,[s*.115,1,.2],[s*.115,.67,-.11],.086,ink))
   shins.push(part(root,[s*.115,.67,-.11],[s*.115,.3,.02],.058,ink))
  }
+ rider.add(...root.children.slice(seatParts));root.add(rider)
  let phase=0
  return {root,update(c:Car,dt:number){
   phase+=dt*c.speed

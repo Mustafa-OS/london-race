@@ -11,6 +11,7 @@ from heights import building_height,metres
 from mesh import Mesh,polys
 from tile import tile, masks
 from architecture import carve
+from streetscape import Layout
 
 world=bounds(FULL)
 area=bounds(PLAY)
@@ -74,6 +75,8 @@ def main():
     places['trees']=[[x,z,round(ground.sample(x,z),2)] for x,z,_ in places['trees']]
     if pilot:places=json.loads((maps/'places.json').read_text(encoding='utf8'))
     places['shops']=[]
+    for field in ('trees','lamps'):
+        places[field]=[row for row in places[field] if pilot and not sh.contains_xy(test,row[0],row[1])]
     towers=[]
     for geom,tags,oid in groups['outline']:
         if oid in {49285138,738323974}:
@@ -127,6 +130,9 @@ def main():
         dump(Path('checks/out/named.json'),named)
         dump(maps/'skyline.json',skyline)
         dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
+    layout=Layout(roads,towers,groups['point'],groups['line'],test if pilot else area,river,parks)
+    places['signals']=layout.signals
+    print('fittings',layout.count,flush=True)
     stores=groups['store']+[(g,t,i) for k in ('point','outline') for g,t,i in groups[k] if t.get('shop') or t.get('amenity') in HOSPITALITY]
     layers=towers,roads,groups['water'],groups['point'],stores
     trees=[sh.STRtree([r[0] for r in items]) for items in layers]
@@ -139,7 +145,7 @@ def main():
         if not area.intersects(box):continue
         if pilot and not test.contains(box.centroid):continue
         nearby=[[items[k] for k in tree.query(box.buffer(30))] for items,tree in zip(layers,trees)]
-        tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index,places)
+        tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index,places,layout.items.get((i,j),()))
         if pilot:print(key,round(sum(f.stat().st_size for f in (out/key).glob('*.glb'))/1e6,3),flush=True)
         index['tiles'].append(key)
         if len(index['tiles'])%50==0:print(len(index['tiles']),'tiles',flush=True)

@@ -1,5 +1,6 @@
 import math,json
 from architecture import building
+from streetscape import drape
 from paving import pave,bridge_height
 from mesh import Mesh,polys
 from geography import ring,point,lines
@@ -12,7 +13,7 @@ def tower_bridge(x,z,half):
     s=-.36356*(x-3173.07)+.93156*(z+615.04)
     return abs(u)<half and -163<s<158
 
-def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,index,places):
+def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,index,places,props):
     folder.mkdir(exist_ok=True,parents=True)
     near,mid,far=meshes=[Mesh(x,z) for _ in range(3)]
     collision=dict(walls=[],roads=[],heights=[])
@@ -66,6 +67,7 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
                 h,j=y(a,b),y(u,v)
                 if bridge:index['bridges'].append(round(h,2))
                 collision['roads'].append([*point((a,b,u,v)),round(w/2,2),k,round(h,2),round(j,2)])
+    collision['props']=drape(props,near,ground,places)
     def spatial(rows):return rows,sh.STRtree([r[0] for r in rows])
     neighbours=spatial(towers)
     drives=spatial([r for r in roads if r[2]==0])

@@ -3,6 +3,7 @@ import {finish} from './render/finish'
 import {events} from './game/events'
 import {icons} from './world/landmarks'
 import {tube} from './game/tube'
+import {parking} from './world/parking'
 import {switching} from './move/switching'
 import {names} from './move/options'
 import {mapUI} from './ui/worldMap'
@@ -50,10 +51,12 @@ async function start(){
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
  const driver={testInputs,pace:1,stats:()=>({gpu:r.info.memory.total,geometries:r.info.memory.geometries,triangles:r.info.render.triangles})}
  if(scripted)Object.assign(game,driver)
- if(import.meta.env.DEV)Object.assign(game,{streamed:wet.ready})
+ const streamed=()=>Promise.all([wet.ready(),lamps.ready()])
+ if(import.meta.env.DEV)Object.assign(game,{streamed})
  const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
  const map=mapUI(scene,player)
+ const bays=parking(scene,world,player)
  const transport=switching(scene,player,map)
  const rail=tube(scene,player,transport)
  const race=events(scene,player,map,rail,bus)
@@ -76,7 +79,7 @@ async function start(){
  const present=finish(r,scene,camera)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
- if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,reviewReady:wet.ready,async pose(p:number[],interior?:()=>void){
+ if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,reviewReady:streamed,async pose(p:number[],interior?:()=>void){
   show('photo')
   interiorShot=interior;view=p
   if(!interior){
@@ -130,7 +133,8 @@ async function start(){
    }
    mixSound(car.speed,car.kind,prefs.sound&&active)
   }
-  lamps()
+  if(world.expanded)bays.update(camera.position)
+  lamps.update(camera.position,active&&!countdown?dt:0)
   wet.update(camera.position)
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)

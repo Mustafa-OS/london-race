@@ -5,7 +5,7 @@ import {readTile,tileBytes,decode,type Packet} from './readTile'
 import {key} from './origin'
 export type Point=[number,number]
 export type Spot=[number,number,string]
-export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:Spot[],shops?:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
+export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:[number,number,string,number?][],signals?:number[][],shops?:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
 type Index={tiles:string[],water:number}
 type Data={walls:Point[][],roads:number[][],heights:number[],props?:[string,number,number,number,number,number][]}
 type Pos={x:number,z:number}

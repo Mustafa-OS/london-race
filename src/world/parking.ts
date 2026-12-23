@@ -1,0 +1,144 @@
+import * as T from 'three/webgpu'
+import {radial} from '../render/post'
+import type {Mode} from '../move/options'
+import type {Player} from '../move/drive'
+import type {TileWorld} from './tiles'
+
+export type Parked={id:string,mode:Mode,position:T.Vector3,angle:number}
+const modes:Mode[]=['hatch','sport','taxi','electric','bike','boat']
+
+// Batch static club vehicles by model. Removing one from a bay must not
+// allocate a second GLB or leave brake sprites or the rider in the road.
+export function bodyGeometry(root:T.Object3D){
+ const p:number[]=[],n:number[]=[],c:number[]=[],tri:number[]=[]
+ const pos=new T.Vector3(),normal=new T.Vector3()
+ root.updateMatrixWorld(true)
+ const local=new T.Matrix4().copy(root.matrixWorld).invert()
+ function read(o:T.Object3D){
+  if(o.name==='Rider'||o.userData.effect)return
+  if(o instanceof T.Mesh){
+   const m=o.material
+   if(!Array.isArray(m)&&m.color&&(!m.transparent||m.opacity>.32)&&!m.map){
+    const g=o.geometry as T.BufferGeometry
+    const transform=new T.Matrix4().multiplyMatrices(local,o.matrixWorld)
+    const normals=new T.Matrix3().getNormalMatrix(transform)
+    const start=p.length/3
+    const {position,normal:ns,color}=g.attributes
+    const col=m.color as T.Color
+    for(let j=0;j<position.count;j++){
+     pos.fromBufferAttribute(position,j).applyMatrix4(transform)
+     p.push(pos.x,pos.y,pos.z)
+     if(ns)normal.fromBufferAttribute(ns,j).applyNormalMatrix(normals)
+     else normal.set(0,1,0)
+     n.push(normal.x,normal.y,normal.z)
+     c.push(col.r*(color?color.getX(j):1),col.g*(color?color.getY(j):1),col.b*(color?color.getZ(j):1))
+    }
+    const count=g.index?.count??position.count
+    for(let j=0;j<count;j++)tri.push(start+(g.index?g.index.getX(j):j))
+   }
+  }
+  for(const ch of o.children)read(ch)
+ }
+ read(root)
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ geo.setAttribute('normal',new T.Float32BufferAttribute(n,3))
+ geo.setAttribute('color',new T.Float32BufferAttribute(c,3))
+ geo.setIndex(tri)
+ geo.computeBoundingBox()
+ return geo
+}
+
+export function stock(w:TileWorld,at:T.Vector3,r:number){
+ const rows:Parked[]=[]
+ for(let i=Math.floor((at.x-r)/250);i<=Math.floor((at.x+r)/250);i++){
+  for(let j=Math.floor((at.z-r)/250);j<=Math.floor((at.z+r)/250);j++){
+   const items=w.loaded.get(i+'_'+j)?.props
+   if(!items)continue
+   for(const [kind,x,y,z,angle] of items){
+    if((x-at.x)**2+(z-at.z)**2>r*r)continue
+    const id=kind+'@'+x+'/'+z
+    if(kind==='dock'||kind==='cycle'){
+     const n=kind==='dock'?6:2
+     for(let k=0;k<n;k++){
+      if(n===6&&(Math.floor(x+z)+k)%3===0)continue
+      const s=(k-(n-1)*.5)*.8+(n===2?.151:0),u=Math.sin(angle),v=Math.cos(angle)
+      const position=new T.Vector3(x+v*s+u*.93,y,z-u*s+v*.93)
+      rows.push({id:id+'#'+k,mode:'bike',position,angle})
+     }
+    }else if(modes.includes(kind as Mode))rows.push({id,mode:kind as Mode,position:new T.Vector3(x,y,z),angle})
+   }
+  }
+ }
+ return rows
+}
+
+const paints=[0xf8fafb,0xb7c9ee,0x83605b,0xc5c0a1,0xc2c7cb,0xd3e6e3]
+export function parking(scene:T.Scene,w:TileWorld,player:Player){
+ const list=new Map<Mode,T.InstancedMesh>()
+ const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.283,metalness:.37,side:T.DoubleSide})
+ const drop=new T.InstancedMesh(new T.PlaneGeometry().rotateX(-Math.PI/2),
+  new T.MeshBasicMaterial({map:radial(),transparent:true,depthWrite:false,color:0x090812,opacity:.98}),168)
+ drop.frustumCulled=false
+ drop.count=0
+ scene.add(drop)
+ function batch(mode:Mode){
+  if(!list.has(mode)){
+   const mesh=new T.InstancedMesh(bodyGeometry(player.rigs[mode].root),mat,mode==='bike'?120:58)
+   mesh.count=0
+   mesh.frustumCulled=false
+   mesh.castShadow=mesh.receiveShadow=true
+   mesh.name='Club '+mode
+   scene.add(mesh)
+   list.set(mode,mesh)
+  }
+  return list.get(mode)!
+ }
+ const start=new T.Vector3(Infinity,0,Infinity),temp=new T.Object3D()
+ const color=new T.Color()
+ const taken=new Set<string>()
+ const saved=new Map<string,Parked>()
+ let nearby:Parked[]=[]
+ let revision=-1
+ function refresh(){start.x=Infinity}
+ function update(p:T.Vector3){
+  if((p.x-start.x)**2+(p.z-start.z)**2<25&&w.loaded.size===revision)return
+  start.copy(p)
+  revision=w.loaded.size
+  for(const m of list.values())m.count=0
+  drop.count=0
+  nearby=stock(w,p,167).filter(v=>!taken.has(v.id))
+  for(const v of saved.values())if(v.position.distanceToSquared(p)<167**2)nearby.push(v)
+  nearby.sort((a,b)=>a.position.distanceToSquared(p)-b.position.distanceToSquared(p))
+  for(const {position,angle,mode} of nearby){
+   const bike=mode==='bike',boat=mode==='boat'
+   if(bike&&position.distanceToSquared(p)>94**2)continue
+   const mesh=batch(mode)
+   if(mesh.count>=mesh.instanceMatrix.count)continue
+   const {x,y,z}=position
+   const dx=Math.sin(angle),dz=Math.cos(angle)
+   const slope=(u:number,v:number,d:number)=>{
+    const a=w.surface(x+u*d,z+v*d,y).y,b=w.surface(x-u*d,z-v*d,y).y
+    return Math.abs(b-a)<.32?Math.atan2(b-a,d*2):0
+   }
+   temp.rotation.set(boat?0:slope(dx,dz,bike?.586:1.347),angle,bike||boat?0:-slope(dz,-dx,.876),'YXZ')
+   temp.position.copy(position)
+   temp.scale.set(1,1,1);temp.updateMatrix()
+   mesh.setMatrixAt(mesh.count,temp.matrix)
+   color.setHex(bike?0xffffff:paints[Math.abs(Math.round(73*x+821*z))%paints.length])
+   mesh.setColorAt(mesh.count,color);mesh.count++
+   if(!boat&&drop.count<drop.instanceMatrix.count){
+    temp.scale.set(bike?1.37:4.29,1,bike?3.38:7.37)
+    temp.position.y+=.04;temp.updateMatrix()
+    drop.setMatrixAt(drop.count++,temp.matrix)
+   }
+  }
+  for(const mesh of [...list.values(),drop]){
+   mesh.visible=!!mesh.count
+   mesh.instanceMatrix.needsUpdate=true
+   if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+  }
+ }
+ return {update,refresh,taken,saved,get nearby(){return nearby}}
+}
+export type Parking=ReturnType<typeof parking>

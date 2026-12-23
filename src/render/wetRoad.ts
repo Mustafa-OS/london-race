@@ -7,6 +7,7 @@ import {mirror,tex} from './materials'
 import {ramps} from '../world/ramps'
 import {water} from './water'
 import {cityMaps} from './surfaceAtlas'
+import {contact} from './contact'
 import {architecture} from './elevations'
 import {streetLight} from './spill'
 
@@ -21,7 +22,7 @@ export function roadFinish(mesh:T.Mesh,mat:T.Material,col:number){
 export async function surfaces(scene:T.Scene,world:TileWorld){
  const [grit,colour,rough]=await Promise.all([tex('asphalt_02-nor_gl'),tex('asphalt_02-diff',true),tex('asphalt_02-rough')])
  const lakeLevel=water(scene,grit,world)
- const maps=cityMaps(),spill=streetLight(world)
+ const maps=cityMaps(),spill=streetLight(world),ao=contact(world)
  const rgb=attribute('color','vec4')
  const id=rgb.a.mul(255).round()
  const layer=id.greaterThanEqual(28).and(id.lessThanEqual(31)).select(11,min(id,17)).toInt()
@@ -71,13 +72,21 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const fade=smoothstep(45,225,cameraPosition.sub(p).length()).oneMinus()
  road.normalNode=normal.add(vec3(normalMap.x,0,normalMap.y.negate()).mul(smooth).mul(.69)).transformDirection(cameraViewMatrix)
  const slab=mix(rgb.rgb,sample.mul(info.y).mul(rgb.rgb),ready)
- const pigment=id.equal(31).select(rgb.rgb.mul(asphalt.mul(3).add(.78)),rgb.rgb.mul(asphalt.mul(5.2).add(.36)))
+ const stains=texture(rough,p.xz.mul(1.094)).r.mul(.67).add(coarse.x.mul(.36)).add(wear.mul(.33))
+ const intact=smoothstep(.35,.586,stains).mul(.78).add(.198)
+ const pigment=id.equal(31).select(mix(asphalt,rgb.rgb.mul(asphalt.mul(3).add(.78)),intact),rgb.rgb.mul(asphalt.mul(5.2).add(.36)))
  const treated=id.greaterThanEqual(29).select(pigment,asphalt)
  road.colorNode=slabs.select(slab.mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78))
  road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(slabs.select(.29,.19)))
  const streetSpec=output.rgb.mul(slabs.select(1.07,id.equal(31).select(1.34,.78))).div(output.rgb.mul(id.equal(31).select(.56,1.9)).add(1))
  const reflected=m.rgb.mul(gloss.mul(fade))
- road.outputNode=vec4(streetSpec.add(reflected).add(lamp.mul(.18).mul(asphalt.mul(5).add(.75))),1)
+ const contactShadow=ao.shade.mul(fade).mul(.915).oneMinus()
+ const soil=ao.bed.mul(fade).mul(slabs.select(.897,0))
+ const grate=sin(p.x.mul(54)).mul(sin(p.z.mul(54))).mul(.42).add(.571)
+ const surround=smoothstep(.236,.274,soil).sub(smoothstep(.286,.312,soil))
+ const ironwell=vec3(.043,.037,.033).mul(grate).add(surround.mul(vec3(.079,.07,.057))).add(.011)
+ const pavementLight=streetSpec.add(reflected).add(lamp.mul(.18).mul(asphalt.mul(5).add(.75))).mul(contactShadow)
+ road.outputNode=vec4(mix(pavementLight,ironwell,smoothstep(.207,.234,soil)),1)
 
  // Shape detail and glazing have independent specular response. The per-vertex
  // palette also works during first paint while maps are still streaming.
@@ -110,7 +119,10 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const roughness=paving.select(haze.mul(.51).add(.11),haze.mul(.86).add(.06))
  tile.maskNode=id.greaterThanEqual(13).and(id.lessThanEqual(16)).and(p.y.greaterThan(cameraPosition.y)).and(normal.y.lessThan(0)).not()
  tile.aoNode=film.select(.74,ground.select(.5,.61))
- tile.colorNode=glass.select(windowColor,finish.mul(variation).mul(boost))
+ const hazeStain=texture(rough,wallUV.mul(vec2(.113,.021))).r
+ const shadowBand=hazeStain.sub(.62).mul(.84).add(.897).clamp(.58,1.05)
+ const stain=ground.select(contactShadow,id.lessThan(9).select(shadowBand,1))
+ tile.colorNode=glass.select(windowColor,finish.mul(variation).mul(boost).mul(stain))
  tile.normalNode=normal.add(mapped.mul(painted.select(0,.83))).transformDirection(cameraViewMatrix)
  tile.metalnessNode=metal.select(.55,film.select(.31,0))
  tile.roughnessNode=film.select(frame.mul(.5).add(.18),painted.select(.58,roughness))
@@ -142,6 +154,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
   if(world.expanded&&!requested){requested=true;void maps.start()}
   if(world.expanded&&!world.showFronts)world.showFronts=architecture()
   world.detail(pos)
+  ao.update(pos)
   spill.update(pos)
   lakeLevel(pos)
   const y=bridge(pos.x,pos.z)?deck(pos.x):world.surface(pos.x,pos.z,pos.y).y

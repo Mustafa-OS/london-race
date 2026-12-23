@@ -4,6 +4,7 @@ import {createServer} from 'vite'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {existsSync} from 'node:fs'
 import {strict as assert} from 'node:assert'
+import details from './details.json' with {type:'json'}
 import pilot from './corridor.json' with {type:'json'}
 import spec from './views.json' with {type:'json'}
 const [stage,...pick]=process.argv.slice(2)
@@ -11,7 +12,7 @@ assert.match(stage,/^[a-zA-Z0-9-]+$/)
 const frozen=stage==='before'||stage==='after'
 const root=(frozen?'checks/review/':'checks/out/')+stage
 const corridor=stage.startsWith('pilot-')
-const catalog=corridor?pilot.map(([name,x,z,a,b,fov])=>({name,category:'survey',camera:[x,1.64,z,a,2.07,b,fov]})):spec.views
+const catalog=corridor?(stage.startsWith('pilot-detail-')?details:pilot).map(([name,x,z,a,b,fov])=>({name,category:'survey',camera:[x,1.64,z,a,2.07,b,fov]})):spec.views
 const views=catalog.filter(v=>!pick.length||pick.includes(v.name))
 assert.ok(views.length&&(!pick.length||views.length===pick.length))
 await mkdir(root,{recursive:true})

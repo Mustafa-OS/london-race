@@ -1,0 +1,248 @@
+"""Footway furniture and club vehicle parking, in ground-plan metres.
+Use recorded features first. Infill only in residual pavement space.
+"""
+import math
+from collections import Counter,defaultdict
+import shapely as sh
+import numpy as np
+from paving import _frame
+
+KIND={'post_box':'postbox','telephone':'phonebox','waste_basket':'bin','bench':'bench','bicycle_rental':'dock',
+      'bicycle_parking':'cycle','shelter':'shelter','recycling':'bin'}
+DIM={'postbox':(.55,.55),'phonebox':(.96,.96),'stop':(.6,.2),'shelter':(3.8,1.42),
+     'signal':(.5,.5),'bollard':(.22,.22),'bin':(.6,.6),'bench':(1.9,.7),'dock':(4.8,2.24),
+     'railing':(2.5,.15),'planter':(1.55,.7),'cafe':(2.05,.83),'works':(2.1,.65),
+     'scaffold':(4.95,1.5),'lamp':(.4,.4),'tree':(.93,.93),'cycle':(1.88,2.2),'shrub':(1.42,1.33)}
+CARS=('hatch','sport','electric','taxi')
+DIM.update({k:(2.13,4.99) for k in CARS})
+
+def index(rows):return sh.STRtree([r[0] for r in rows])
+
+def excluded(x,z):
+    return (-220<x<121 and abs(z+11.8-.019*(x+35))<16
+       or 1544<x<1561 and -1253<z<-837
+       or abs(.93156*(x-3173.07)+.36356*(z+615.04))<14 and -793<z<-459
+       or -960<x<-930 and -1010<z<-980 or -512<x<-459 and -793<z<-746)
+
+def bounds(x,z,angle,width,depth):
+    a=math.cos(angle)*width*.5
+    b=-math.sin(angle)*width*.5
+    c=math.sin(angle)*depth*.5
+    d=math.cos(angle)*depth*.5
+    return sh.Polygon([(x-a-c,z-b-d),(x+a-c,z+b-d),(x+a+c,z+b+d),(x-a+c,z-b+d)])
+
+def address(x,z):return math.floor(x/250),math.floor(z/250)
+
+class Layout:
+    def __init__(self,roads,towers,points,lines,area,river,parks):
+        self.area=area
+        self.parks=parks
+        self.water=river
+        self.roads=[row for row in roads if row[2]==0 and row[0].intersects(area)]
+        self.ways=index(self.roads)
+        self.buildings=sh.STRtree([p for p,i,y,l,h,t in towers if l<2.6])
+        self.items=defaultdict(list)
+        self.taken=defaultdict(list)
+        self.count=Counter()
+        self.candidates=defaultdict(list)
+        self.signals=[]
+        self.decisions=[]
+        self.blockers=sh.STRtree([g for g,t,i in points if t.get('highway') in ('bus_stop','crossing','traffic_signals','stop','give_way')
+            or t.get('railway')=='subway_entrance' or t.get('amenity') in ('bicycle_rental','taxi')])
+        for p,t,i in points:
+            if not area.contains(p):continue
+            what=t.get('highway')
+            k=KIND.get(t.get('amenity'))
+            if t.get('natural')=='tree':k='tree'
+            if what=='street_lamp':k='lamp'
+            if what=='traffic_signals' or what=='crossing' and (t.get('crossing')=='traffic_signals' or t.get('crossing:signals')=='yes'):k='signal'
+            if what=='bus_stop':k='stop'
+            if t.get('barrier')=='bollard':k='bollard'
+            if t.get('man_made') in ('planter','street_cabinet'):k='planter' if t['man_made']=='planter' else 'works'
+            if t.get('amenity') in ('bar','cafe','restaurant','pub'):k='cafe'
+            if k:self.candidates[k].append((p,t,i))
+        for k in ['signal','stop','shelter','dock','tree','postbox','phonebox','lamp','bench',
+                  'bollard','bin','planter','cycle','works','cafe']:
+            for p,t,i in self.candidates[k]:self.from_source(k,p,t,i)
+        for g,t,i in lines:
+            if t.get('barrier') not in ('fence','railing','guard_rail') or not area.intersects(g):continue
+            for line in sh.get_parts(g):
+                if line.length<1.7:continue
+                road_id=self.ways.nearest(line)
+                if road_id is None or line.distance(self.roads[road_id][0])>18:continue
+                count=math.ceil(line.length/2.56)
+                for j in range(count):
+                    f=_frame(line,(j+.5)*line.length/count)
+                    self.place('railing',f.x,f.z,math.atan2(-f.dz,f.dx),line.length/count)
+        self.enrich()
+
+    def neighbours(self,x,z,r):
+        for i in range(math.floor((x-r)/9),math.floor((x+r)/9)+1):
+            for j in range(math.floor((z-r)/9),math.floor((z+r)/9)+1):
+                yield from self.taken.get((i,j),())
+
+    def same(self,k,x,z,r):
+        return any(a==k and (b-x)**2+(c-z)**2<r*r for a,b,c,_ in self.neighbours(x,z,r))
+
+    def place(self,k,x,z,angle,span=0,lane=None):
+        x,z=round(x,2),round(z,2)
+        if not sh.contains_xy(self.area,x,z) or excluded(x,z):return False
+        w,d=DIM[k]
+        if k=='railing':w=span
+        shape=bounds(x,z,angle,w,d)
+        if self.water.intersects(shape):return False
+        if self.buildings.query(shape,predicate='dwithin',distance=.11 if k=='scaffold' else .34).size:return False
+        if any(shape.distance(q)<(.005 if name=='railing' and k=='railing' else .22)
+               for name,_,_,q in self.neighbours(x,z,6.2)):return False
+        for j in self.ways.query(shape,predicate='dwithin',distance=12.1):
+            if j==lane:continue
+            line,width,*_=self.roads[j]
+            if shape.distance(line)<width*.5+.069:return False
+        self.taken[math.floor(x/9),math.floor(z/9)].append((k,x,z,shape))
+        if k in ('dock','cycle'):
+            # The model origin is the front-wheel lock, not the centre of the bay.
+            x-=.86*math.sin(angle)
+            z-=.86*math.cos(angle)
+        x,z=round(x,2),round(z,2)
+        row=[k,x,0,z,round(angle,4),round(span,3)]
+        self.items[address(x,z)].append(row)
+        self.count[k]+=1
+        return True
+
+    def from_source(self,k,p,t,i):
+        j=self.ways.nearest(p)
+        if j is None:return
+        g,width,_,name,one,tags=self.roads[j]
+        s=g.project(p)
+        f=_frame(g,s)
+        side=1 if (p.x-f.x)*f.dz-(p.y-f.z)*f.dx>=0 else -1
+        # +Z of each model points at the road. Traffic lights face oncoming traffic.
+        angle=math.atan2(-side*f.dz,side*f.dx)
+        if k=='signal':
+            direction=t.get('traffic_signals:direction')
+            for sign in ((-1,) if direction=='backward' else (1,) if direction=='forward' or one else (1,-1)):
+                a=math.atan2(-f.dx*sign,-f.dz*sign)
+                offset=0 if abs(f.dx)>abs(f.dz) else 20
+                for shift in (0,-2.4,-4.3,-7.8,-11.5,3.2):
+                    x,z=f.at(shift*sign,-sign*(width/2+.632))
+                    if self.same('signal',x,z,4.1):break
+                    if self.place('signal',x,z,a,offset):
+                        self.signals.append([round(f.x,2),round(f.z,2),round(a,4),offset])
+                        break
+            return
+        dist=p.distance(g)
+        if k in ('tree','bench','bollard','lamp','postbox','phonebox','bin','planter','works'):
+            if self.place(k,p.x,p.y,angle):return
+            if dist>width/2+2.21:return
+        if k=='stop':
+            for shift in [0,1.3,-1.3,2.8]:
+                x,z=f.at(shift,-side*(width/2+.547))
+                if self.place(k,x,z,angle+math.pi/2):
+                    if t.get('shelter')!='no':
+                        for move in (-2.66,2.66):
+                            x,z=f.at(shift+move,-side*(width/2+1.653))
+                            if self.place('shelter',x,z,angle):break
+                    break
+            return
+        if k=='shelter' and self.same('shelter',p.x,p.y,7):return
+        if k=='cycle' and self.same('cycle',p.x,p.y,15):return
+        if k=='cafe' and (self.same('cafe',p.x,p.y,24) or dist>13):return
+        if k in ('cycle','dock','shelter') and dist>width/2+3.2 and self.place(k,p.x,p.y,angle):return
+        extra=DIM[k][1]*.5+.41
+        for shift in (0,-1.3,1.3,-3.,3.,-5.,5.):
+            if k in ('tree','bollard') and abs(shift)>1.6:break
+            x,z=f.at(shift,-side*(width/2+extra))
+            if self.place(k,x,z,angle):return
+
+    def enrich(self):
+        for j,(line,w,_,name,one,t) in enumerate(self.roads):
+            cls=t.get('highway')
+            if not name or cls in ('track','service') or line.length<9:continue
+            seed=(round(line.coords[0][0]*21)+round(line.coords[-1][1]*31))%65521
+            arterial=cls in ('trunk','primary','secondary')
+            canpark=not arterial and w>=5.9 and not any(key.startswith(('cycleway','busway')) for key in t)
+            n=max(1,round(line.length/14))
+            for i in range(n):
+                s=(i+.5)*line.length/n
+                f=_frame(line,s)
+                sign=1 if (seed+i)%2 else -1
+                score=(seed+i*19)%127
+                dx,dz=f.dx,f.dz
+                angle=math.atan2(-sign*dz,sign*dx)
+                def kerb(delta,offset):return f.at(delta,-sign*(w/2+offset))
+                x,z=kerb(0,.62)
+                if not self.same('lamp',x,z,24 if not arterial else 19):
+                    for delta in (0,3.6,-3.6):
+                        a,b=kerb(delta,.577)
+                        if self.place('lamp',a,b,angle):break
+                if self.blockers.query(sh.Point(x,z),predicate='dwithin',distance=5).size:continue
+                if score%13==1:self.place('bin',*kerb(-1.016,.622),angle)
+                if score%8==0 or name in ('Jermyn Street','Regent Street') and score%3==1:
+                    self.place('planter',*kerb(3.7,.804),angle)
+                if score%19==0 and not arterial:self.place('works',*kerb(2.13,.826),angle)
+                if score%23==2 and not arterial:
+                    for move in (-3.9,-2.61,-1.32):self.place('bollard',*kerb(move,.46),angle)
+                if score%17==7 and not self.same('bench',x,z,40):
+                    self.place('bench',*kerb(-2.711,1.89),angle)
+                if score%29==5 and not arterial:
+                    x,z=kerb(.936,2.516)
+                    if self.buildings.query(sh.Point(x,z),predicate='dwithin',distance=2).size:self.place('scaffold',x,z,angle,4.95)
+                if score%7==3 and self.parks.distance(sh.Point(x,z))<4:
+                    self.place('shrub',*kerb(-3.2,4.12),angle)
+                if canpark and (score%3==1 or 'parking:lane:left' in t or 'parking:lane:right' in t):
+                    # Reserve a whole 5 m parallel bay clear of traffic controls.
+                    x,z=f.at(0,-sign*(w/2-1.185))
+                    if any(self.same(mode,x,z,8.4) for mode in CARS):continue
+                    if self.blockers.query(sh.Point(x,z),predicate='dwithin',distance=8.6).size:continue
+                    facing=1 if one else sign
+                    a=math.atan2(-facing*dx,-facing*dz)
+                    box=bounds(x,z,a,2.039,4.94)
+                    if any(line.distance(sh.Point(q))>w/2-.051 for q in box.exterior.coords):continue
+                    self.place(CARS[(seed+3*i)%4],x,z,a,0,lane=j)
+
+
+def drape(rows,mesh,ground,places):
+    """Use the exact triangle under each prop, including dropped kerbs."""
+    if not rows:return []
+    points=np.array(mesh.v)+[mesh.x,0,mesh.z]
+    tri=points[np.array(mesh.i).reshape(-1,3)]
+    valid=(np.max(tri[:,:,1],axis=1)-np.min(tri[:,:,1],axis=1)<4)
+    tri=tri[valid]
+    a,b,c=tri[:,0],tri[:,1],tri[:,2]
+    u=b-a;v=c-a
+    den=u[:,0]*v[:,2]-u[:,2]*v[:,0]
+    hit=abs(den)>1e-10
+    west=np.min(tri[:,:,0],axis=1)
+    east=np.max(tri[:,:,0],axis=1)
+    north=np.min(tri[:,:,2],axis=1)
+    south=np.max(tri[:,:,2],axis=1)
+    def at(x,z):
+        base=ground.grid(x,z)
+        candidates=np.flatnonzero(hit&(west<=x)&(x<=east)&(north<=z)&(z<=south))
+        for j in candidates:
+            dx,dz=x-a[j,0],z-a[j,2]
+            s=(dx*v[j,2]-dz*v[j,0])/den[j]
+            t=(dz*u[j,0]-dx*u[j,2])/den[j]
+            if min(s,t,1-s-t)<-1e-6:continue
+            height=a[j,1]+s*u[j,1]+t*v[j,1]
+            if abs(base-height)<1:return float(height)
+        return base
+    props=[]
+    for row in rows:
+        k,x,_,z,angle,span=row
+        y=at(x,z)
+        if k=='tree':
+            places['trees'].append([x,z,round(y,3)])
+        elif k=='lamp':
+            places['lamps'].append([x,z,'',round(y,3)])
+        else:
+            if k in ('bench','phonebox','shelter','railing','scaffold','dock','cycle','cafe','planter','works') or k in CARS:
+                w,d=DIM[k]
+                if k=='railing':w=span
+                if k in ('dock','cycle'):d=.38
+                samples=[at(a,b) for a,b in list(bounds(x,z,angle,w*.873,d*.82).exterior.coords)[:-1]]
+                if max(samples)-min(samples)>(.28 if k in CARS else .167):continue
+                if k not in CARS:y=min(y,min(samples)+.04)
+            row[2]=round(y,3)
+            props.append(row)
+    return props

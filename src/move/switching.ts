@@ -67,7 +67,6 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
    else ($('offers').children[Number(e.key)-1] as HTMLButtonElement)?.click()
   }
  })
- const dockModel=new T.Mesh(new T.BoxGeometry(.2,1,.27),new T.MeshStandardMaterial({color:0x27a585}))
  const visible=new Map<Hub,T.Group>()
  map.features.onTravel=()=>player.use(player.mode==='boat'?'hatch':player.mode)
  const group=new T.Group();scene.add(group)
@@ -93,6 +92,7 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
    const [x,z]=h.p
    if(!w.readyAt({x,z}))continue
    const mode=h.offers[0]
+   if(mode==='bike')continue
    const v=player.rigs[mode].root.clone()
    const q=mode==='boat'?moor(h.p):new T.Vector3(x,w.heightAt(x,z),z)
    if(!q)continue
@@ -103,10 +103,8 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
     }
    }
    v.position.copy(q)
-   if(mode==='bike'){
-    const dock=dockModel.clone()
-    dock.position.set(.26,.51,-.45);v.add(dock)
-   }
+   const rider=v.getObjectByName('Rider')
+   if(rider)rider.visible=false
    group.add(v);visible.set(h,v)
   }
   for(const [h,v] of visible)v.visible=v.position.distanceTo(car.position)>(h.offers[0]===player.mode?10:h.radius===22?7.5:1.7)
