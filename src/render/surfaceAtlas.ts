@@ -8,7 +8,7 @@ export const finishes:[string,number,number][]=[
  ['sandstone',2,.378],['limestone',2.4,.516],['stucco',2,.65],['concrete',2.3,.37],
  ['slate',3,.16],['lead',2.4,.145],['metal',1,.298],['asphalt',2.1,.062],
  ['patch',4.04,.104],['paving',3.6,.194],['flags',2.7,.218],['kerb',.915,.335],
- ['grass',2,.132],['bark',1.5,.067]
+ ['grass',2,.132],['bark',1.5,.067],['setts',3.84,.248]
 ]
 const size=1024
 function layers(colour:boolean){
@@ -36,7 +36,7 @@ function streetMaps(){
   // Keep image decode, channel packing and pixel reads off the render thread.
   const worker=new Worker(new URL('./maps.worker.ts',import.meta.url),{type:'module'})
   try{
-   for(const id of [11,13,0,3,1,16,6,2,7,15,12,8,10,14,4,5,9,17]){
+   for(const id of [11,13,0,3,18,1,16,6,2,7,15,12,8,10,14,4,5,9,17]){
     const {pixels,normals}=await new Promise<{pixels:Uint8Array,normals:Uint8Array}>((accept,reject)=>{
      worker.onmessage=({data})=>data.error?reject(Error(data.error)):accept(data)
      worker.onerror=e=>reject(Error(e.message))

@@ -24,7 +24,9 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const maps=cityMaps(),spill=streetLight(world),ao=spill
  const rgb=attribute('color','vec4')
  const id=rgb.a.mul(255).round()
- const layer=id.greaterThanEqual(28).and(id.lessThanEqual(31)).select(11,min(id,17)).toInt()
+ // The crossing shares the footway contact slot, but has its own granite blocks.
+ const table=id.equal(13).and(rgb.r.sub(57/255).abs().lessThan(.001))
+ const layer=table.select(18,id.greaterThanEqual(28).and(id.lessThanEqual(31)).select(11,min(id,17))).toInt()
  const info=maps.lookup.element(layer)
  const ready=info.z
  const view=cameraPosition.sub(p).normalize()
@@ -32,7 +34,8 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const side=normal.x.abs().greaterThan(.707)
  const wallUV=vec2(side.select(p.z,p.x),p.y)
  const metres=ground.select(vec2(p.x,p.z.negate()),wallUV)
- const st=metres.mul(info.x)
+ const pavingAxis=vec2(metres.y.mul(.866).add(metres.x.mul(.5)),metres.y.mul(.5).sub(metres.x.mul(.866)))
+ const st=table.select(pavingAxis,metres).mul(info.x)
  const sample=texture(maps.albedo,st).depth(layer).rgb
  const packed=texture(maps.detail,st).depth(layer).rgb
  const field=spill.light
@@ -69,13 +72,18 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const gritColour=texture(colour,p.xz.mul(.186)).rgb
  const asphalt=mix(gritColour.mul(.56),sample.mul(gritColour.mul(7).add(.28)),ready)
  const fade=smoothstep(45,225,cameraPosition.sub(p).length()).oneMinus()
- road.normalNode=normal.add(vec3(normalMap.x,0,normalMap.y.negate()).mul(smooth).mul(.69)).transformDirection(cameraViewMatrix)
+ // Filter the LIDAR triangle normals on shallow cambers. Wet highlights
+ // otherwise reveal each triangulated face instead of the aggregate.
+ const camber=normal.mul(vec3(.22,1,.22)).normalize()
+ const nx=normalMap.x,nz=normalMap.y.negate()
+ const local=table.select(vec3(nx.mul(.5).add(nz.mul(.866)),0,nz.mul(.5).sub(nx.mul(.866))),vec3(nx,0,nz))
+ road.normalNode=camber.add(local.mul(smooth).mul(.69)).transformDirection(cameraViewMatrix)
  const slab=mix(rgb.rgb,sample.mul(info.y).mul(rgb.rgb),ready)
  const stains=texture(rough,p.xz.mul(1.094)).r.mul(.67).add(coarse.x.mul(.36)).add(wear.mul(.33))
- const intact=smoothstep(.35,.586,stains).mul(.78).add(.198)
- const pigment=id.equal(31).select(mix(asphalt,rgb.rgb.mul(asphalt.mul(3).add(.78)),intact),rgb.rgb.mul(asphalt.mul(5.2).add(.36)))
+ const intact=smoothstep(.553,.713,stains.add(noise.sub(.62).mul(.6))).mul(.916).add(.082)
+ const pigment=id.equal(31).select(mix(asphalt,rgb.rgb.mul(asphalt.mul(3).add(1.22)),intact),rgb.rgb.mul(asphalt.mul(5.2).add(.36)))
  const treated=id.greaterThanEqual(29).select(pigment,asphalt)
- road.colorNode=slabs.select(slab.mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78))
+ road.colorNode=slabs.select(slab.mul(table.select(1.52,1)).mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78))
  road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(slabs.select(.29,.19)))
  const streetSpec=output.rgb.mul(slabs.select(1.07,id.equal(31).select(1.34,.78))).div(output.rgb.mul(id.equal(31).select(.56,1.9)).add(1))
  const reflected=m.rgb.mul(gloss.mul(fade))
