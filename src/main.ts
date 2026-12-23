@@ -50,6 +50,7 @@ async function start(){
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
  const driver={testInputs,pace:1,stats:()=>({gpu:r.info.memory.total,geometries:r.info.memory.geometries,triangles:r.info.render.triangles})}
  if(scripted)Object.assign(game,driver)
+ if(import.meta.env.DEV)Object.assign(game,{streamed:wet.ready})
  const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
  const map=mapUI(scene,player)
