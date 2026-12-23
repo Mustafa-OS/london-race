@@ -34,7 +34,7 @@ export function streetLight(w:TileWorld){
    }
   }
   for(const [x,z,c,r,e] of lamps)splat(x,z,c,r,e)
-  for(const [x,z,t] of w.places.shops??[])splat(x,z,t==='cool'?2:1,6,.9)
+  for(const [x,z,t] of w.places.shops??[])splat(x,z,t==='cool'?2:1,5.1,t==='cool'?.31:.59)
   field.needsUpdate=true
  }
  return {update,light}

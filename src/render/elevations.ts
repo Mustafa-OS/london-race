@@ -28,7 +28,7 @@ function instance(batch:Elevations[number],m:T.Material,bounds:T.Sphere){
  return mesh
 }
 
-function materials(){
+function materials(display:T.Texture){
  const o=attribute('centre','vec4'),axis=attribute('axis','vec4'),tint=attribute('shade','vec4')
  const id=tint.a.mul(255).round()
  const local=positionGeometry.mul(vec3(o.w,axis.z,axis.w))
@@ -69,11 +69,12 @@ function materials(){
  const view=dist.normalize()
  const up=vec3(0,1,0)
  const across=up.cross(normal)
- const offset=vec2(view.dot(across),view.y.negate()).mul(-.139)
- const scene=id.sub(16).max(0)
- const sample=uv1.sub(.5).mul(.718).add(.5).add(offset).clamp(.009,.991)
- const roomUV=vec2(scene.mod(5),scene.div(5).floor()).add(sample).div(vec2(5,4))
- const room=texture(interiors(),roomUV).rgb
+ const offset=vec2(view.dot(across).mul(.101),view.y.mul(-.197))
+ const scene=id.sub(16).clamp(0,15)
+ const film=vec2(tint.r.add(uv1.x.mul(tint.g)),uv1.y)
+ const sample=film.sub(.5).mul(vec2(.85,.746)).add(.5).add(offset).clamp(.012,.988)
+ const roomUV=vec2(scene.mod(4),scene.div(4).floor()).add(sample).div(4)
+ const room=texture(display,roomUV).rgb.mul(tint.b.mul(.914).add(.052))
  const index=id.sub(blade.select(144,80)).max(0)
  const square=vec2(index.mod(12),index.div(12).floor()).add(uv1).mul(256).add(vec2(0,480))
  const lineUV=vec2(index.mod(8),index.div(8).floor()).add(uv1).mul(vec2(384,64))
@@ -85,21 +86,48 @@ function materials(){
  const scan=vec2(positionWorld.x.add(positionWorld.z),positionWorld.y).mul(.125)
  const ripple=texture(maps.detail,scan).depth(float(9).toInt()).rg.sub(.5).mul(.016)
  const viewN=normal.add(across.mul(ripple.x)).add(up.mul(ripple.y)).normalize()
+ // Project the reflected ray across a street canyon. The opponent's storey
+ // grid has a stable world-space origin. Ripples bend it in the glass.
+ const out=view.negate().reflect(viewN)
+ const incidence=view.dot(viewN).max(.08)
+ const ray=out.mul(float(13).div(incidence))
+ const dest=positionWorld.add(ray)
+ const run=vec2(dest.dot(across),dest.y)
+ const floor=run.mul(vec2(.373,.272))
+ const window=floor.fract().sub(.5).abs()
+ const facing=sin(floor.floor().dot(vec2(7.71,35.7)))
+ const shadow=smoothstep(.27,.308,window.x).max(smoothstep(.29,.324,window.y))
+ const glowMask=smoothstep(.967,.982,facing)
+ const shade=mix(vec3(.037,.042,.047),vec3(.721,.432,.247),glowMask)
+ const masonry=mix(shade,vec3(.397,.316,.253),shadow)
+ const join=smoothstep(.433,.482,window.y)
+ const heights=sin(run.x.mul(.03).floor().mul(23.727)).mul(3).add(19)
+ const reflection=mix(masonry.add(join.mul(.086)),vec3(.653,.599,.592),smoothstep(heights,heights.add(.87),ray.y))
+ const fresnel=incidence.oneMinus().pow(3).mul(.396).add(.152)
+ const gleam=reflection.mul(fresnel).mul(frame.oneMinus())
+ const shadeHeight=roomSeed.mul(.212).add(.254)
+ const fabric=smoothstep(shadeHeight,shadeHeight.add(.018),uv1.y).oneMinus().mul(roomSeed.abs())
+ const depthShade=mix(vec3(.097,.083,.076),vec3(.216,.157,.109),fabric).mul(blinds)
+ const recess=sideMask(uv1)
+ function sideMask(t:typeof uv1){return smoothstep(.01,.15,t.x.min(t.x.oneMinus())).mul(.35).add(.65)}
+ const lightLoss=mix(.27,1,smoothstep(.05,.84,incidence))
  glazing.normalNode=viewN.transformDirection(cameraViewMatrix)
- const glass=mix(tinting,tint.rgb,frame)
- glazing.colorNode=decal.select(tint.rgb,shop.select(room.mul(.45),glass))
- glazing.roughnessNode=decal.select(.31,shop.select(.168,frame.mul(.56).add(.197)))
- glazing.metalnessNode=decal.select(.54,shop.select(.23,mix(.53,.12,frame)))
+ const glass=mix(tinting.mul(.27).add(depthShade.mul(.45)),tint.rgb.mul(.59),frame)
+ glazing.colorNode=decal.select(tint.rgb,shop.select(room.mul(.131),glass))
+ glazing.roughnessNode=decal.select(.31,shop.select(.318,frame.mul(.51).add(.321)))
+ glazing.metalnessNode=decal.select(.54,shop.select(.115,mix(.195,.087,frame)))
  const glow=mix(vec3(1.31,.756,.38),vec3(.86,.824,.65),roomSeed.mul(.45).add(.5))
  const sideLight=smoothstep(.02,.51,edge.x).mul(-.5).add(1)
- const light=glow.mul(blinds).mul(frame.oneMinus()).mul(sideLight).mul(.883)
- glazing.emissiveNode=decal.select(tint.rgb.mul(.476),shop.select(room.mul(1.39),warm.select(light,vec3(0))))
+ const light=glow.mul(blinds).mul(frame.oneMinus()).mul(sideLight).mul(.545).mul(fabric.mul(-.56).add(.98))
+ const reflectionColour=gleam.mul(curtain.select(1.32,.81))
+ glazing.emissiveNode=decal.select(tint.rgb.mul(.382),shop.select(room.mul(.997).mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(.573)),warm.select(light,depthShade.mul(.14)).add(reflectionColour)))
  return {boxes,glazing}
 }
 
 export function architecture(){
- const stock=materials()
- return (parent:T.Mesh,fronts:Elevations,p:{x:number,z:number})=>{
+ const {display,ready}=interiors()
+ const stock=materials(display)
+ return Object.assign((parent:T.Mesh,fronts:Elevations,p:{x:number,z:number})=>{
   for(const record of fronts){
    const {range,x,z}=record
    const visible=!range||Math.abs(x-p.x)<range+25&&Math.abs(z-p.z)<range+25&&Math.hypot(x-p.x,z-p.z)<range+31
@@ -113,5 +141,5 @@ export function architecture(){
    }
    if(record.mesh)record.mesh.visible=visible
   }
- }
+ },{ready})
 }

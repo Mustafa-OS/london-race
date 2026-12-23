@@ -115,7 +115,7 @@ export function elevations(facades:Front[]){
     solid(false,c,cap-.305,span-.02,.663,.229,.112,boutique?wall:paint,boutique?layer:PAINT)
     solid(true,c,cap-.06,span-.01,.055,.06,.24,boutique?trim:brass,boutique?STONE:BRASS)
     solid(false,c,rail,span,.094,.267,.127,paint)
-    pane(c,cap-.307,Math.min(5.6,span*.87),.506,.235,boutique?0x12100a:brass,80+name)
+    pane(c,cap-.307,Math.min(4.5,span*.76),.459,.235,boutique?0x12100a:brass,80+name)
     for(let j=0;j<count;j++){
      const s=(i*span)+(j+.5)*bay,doorway=j===entrance,base=wallHeight(s)
      const pier=j===0||boutique?.29:.142
@@ -128,8 +128,13 @@ export function elevations(facades:Front[]){
      const mid=s+(pier-right)/2,w=bay-pier-right
      const sill=doorway?base+.022:base+.315
      const transom=Math.min(rail-.092,base+2.44)
-     const scene=(code%5)+(trade===2?15:trade===3?10:code%2===1?0:5)
-     pane(mid,(sill+rail)/2,w,rail-sill,.026,paint,16+scene)
+     const scene=trade===2?12+code%3:trade===3?9+code%3:code%9
+     // Window coordinates within one continuous display, left-to-right
+     // from the street. Keep a coherent light setting for all its panes.
+     const lo=Math.round(255*(count-1-j+right/bay)/count)
+     const fraction=Math.round(255*w/span)
+     const brightness=code%7===1?16:code%5===2?96:153+code%102
+     pane(mid,(sill+rail)/2,w,rail-sill,.026,lo<<16|fraction<<8|brightness,16+scene)
      solid(false,mid,(bot+sill)/2,w,sill-bot,.143,.063,doorway?0x47423d:paint,doorway?STONE:PAINT)
      solid(true,mid,sill,w,.071,.176,.099,doorway?0x877156:paint)
      // Transom rails, casements and brass handles.
@@ -153,7 +158,7 @@ export function elevations(facades:Front[]){
       solid(true,mid,base+1.187,w,.045,.041,.058,paint)
      }
     }
-    if(span>5&&cap-ground>3.17&&code%3!==0){
+    if(span>5&&cap-ground>3.17&&code%3===1){
      const s=i*span+.37
      solid(false,s,cap+.015,.055,.059,1.18,.639,0x24221f,IRON)
      solid(false,s,cap-.47,.082,.768,.768,.776,paint)

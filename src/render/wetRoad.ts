@@ -135,7 +135,10 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
   scene.add(slabs)
  }
  let requested=false
- return {ready:maps.start,update(pos:T.Vector3){
+ return {async ready(){
+  if(world.expanded&&!world.showFronts)world.showFronts=architecture()
+  await Promise.all([maps.start(),world.showFronts?.ready])
+ },update(pos:T.Vector3){
   if(world.expanded&&!requested){requested=true;void maps.start()}
   if(world.expanded&&!world.showFronts)world.showFronts=architecture()
   world.detail(pos)
