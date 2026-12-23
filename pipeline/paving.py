@@ -230,7 +230,10 @@ def _lanes(paint, line, width, tags, one, protected):
         r = edges[0]+i*pitch
         if i-1 in buses or i in buses:
             paint[WHITE].append(_strip(line, r-.1, r+.1))
-        else:
+        elif not (local and not one and count==2 and width<6.65 and line.length<74
+                  and not tags.get('turn:lanes') and tags.get('lane_markings')!='yes'):
+            # Two-way access does not establish a painted centre line in
+            # a short mews. Keep the mapped lane count in the routing graph.
             paint[WHITE].extend(_dashes(sh.offset_curve(line, r, quad_segs=2), .117, setback=7.5 if local else 0.))
     turns = tags.get('turn:lanes', '').split('|')
     arrow = None
@@ -573,6 +576,22 @@ def walking_profiles(roads,ground):
                 if lane.distance(sh.Point(x,z))<width*.5+3.6:
                     lower[j]=ground.grid(x,z)+5.6
                     level[j]=max(lower[j],level[j])
+    # A short span over several parallel carriageways is a single girder.
+    # Do not copy the road camber or the gap between the two decks into its
+    # soffit. Preserve a gentle grade while clearing every sampled lane and
+    # propagating the resulting abutment levels into the approach paths.
+    girders=[]
+    for key,(d,chain,samples) in paths.items():
+        if not 9<d[-1]<53 or len(chain)<3:continue
+        if not any(math.isfinite(lower[j]) for j in chain):continue
+        if math.dist(samples[0],samples[-1])<d[-1]*.98:continue
+        girders.append((d,chain))
+        a,b=chain[0],chain[-1]
+        rise=np.clip(level[b]-level[a],-.055*d[-1],.055*d[-1])
+        start=max(level[a],level[b]-rise,max(lower[j]-rise*t/d[-1] for t,j in zip(d,chain)))
+        for t,j in zip(d,chain):
+            level[j]=start+rise*t/d[-1]
+            lower[j]=level[j]
     for _ in range(48):
         peak=0.
         for a,b,limit in links:
@@ -584,6 +603,9 @@ def walking_profiles(roads,ground):
             level[b]=max(lower[b],level[b]-correction)
             peak=max(peak,excess)
         if peak<.001:break
+    for d,chain in girders:
+        for t,j in zip(d[1:-1],chain[1:-1]):
+            level[j]=level[chain[0]]+(level[chain[-1]]-level[chain[0]])*(t/d[-1])
     return {k:(d,np.array([level[j] for j in chain]),samples) for k,(d,chain,samples) in paths.items()}
 
 
@@ -919,6 +941,21 @@ def overpasses(near, mid, box, roads, ground, deck, river):
                             solid(near,f.box(-.28+i*.35,side*(w/2+.097),.046,.063),t,t+2.67,edge)
                         solid(near,f.box(-sign*.469,side*.384,.074,.738),t,t+2.23,0x092c3438)
                         solid(near,f.box(-sign*.514,side*.384,.049,.536),t+.889,t+2.086,dark)
+                    # Project the landing beyond an adjacent bay. A lit
+                    # canopy and the pair of splayed steel knees make the
+                    # load path visible from a low angle along the road.
+                    for m in (near,mid):
+                        solid(m,f.box(-.846*sign,0,2.04,w+.59),t+2.59,t+2.798,beam)
+                        solid(m,f.box(-1.834*sign,0,.121,w+.67),t+2.53,t+2.85,edge)
+                    solid(near,f.box(-1.633*sign,0,.119,w-.22),t+2.54,t+2.596,0x19ecb770)
+                    for side in (-1,1):
+                        r=side*(w/2-.077)
+                        x1,z1=f.at(0,r*.65)
+                        x2,z2=f.at(-sign*2.48,r)
+                        bar(near,(x1,t-2.06,z1),(x2,t-.438,z2),.106,.111,beam)
+                        for depth in (1.643,1.786):
+                            solid(near,f.box(-sign*depth,r,.078,.074),t,t+2.576,beam)
+                        solid(near,f.box(-sign*1.17,r,.86,.056),t+.163,t+.973,dark)
                     for h in (.22,2.34,2.57):
                         solid(near,f.box(0,0,1.58,w+.224),t+h,t+h+.046,edge)
                     near.guards.extend([*f.at(0,-w/2),*f.at(0,w/2),t,t,.59])

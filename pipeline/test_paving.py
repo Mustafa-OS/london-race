@@ -162,3 +162,24 @@ def test_path_bridges_preserve_shared_nodes_and_keep_roof_returns_off_the_deck()
     assert math.isclose(porch(-310,138.13),3.52)
     assert math.isclose(porch(-321,84.74),5.)
 
+
+def test_short_girder_has_no_dips_between_carriageways():
+    from paving import walking_profiles
+    class Scan:
+        def deck(self,x,z):return 11.25 if x<8 else 10.1
+        def grid(self,x,z):return 6.78 if x<9 else 5.71
+    roads=[street([(0,0),(7,0),(14,0),(21,0),(28,0)],2,3),
+           street([(7,-9),(7,9)],7,highway='primary'),
+           street([(21,-9),(21,9)],7,highway='primary')]
+    d,y,_=walking_profiles(roads,Scan())[roads[0][0].wkb]
+    assert y[1]>=6.78+5.6 and y[3]>=5.71+5.6
+    assert np.allclose(y,np.interp(d,[0,28],[y[0],y[-1]]))
+
+def test_short_mews_keeps_yellow_restrictions_but_only_explicit_centre_paint():
+    def markings(**extra):
+        road=street([(80,95),(139,95)],6.2,lanes='2',highway='unclassified',**extra)
+        (mesh,_),_=bake([road])
+        assert plan(mesh,YELLOW).area>6
+        return plan(mesh,WHITE).area
+    assert markings()==0
+    assert markings(lane_markings='yes')>1
