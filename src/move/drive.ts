@@ -9,6 +9,7 @@ import {bike} from './bike'
 import {boat} from './boat'
 import {boatStep,tunings,type Mode} from './options'
 import {tint} from '../render/parked'
+import {dimensions} from '../render/coachwork'
 import {vehicle} from '../render/driveEffects'
 import {prefs} from '../render/quality'
 import {walker} from '../render/walker'
@@ -48,7 +49,7 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
  chase(camera,car,1)
  return {car,model,rigs,human,ready,get mode(){return mode},get walking(){return walking},get foot(){return foot},
   get braking(){return braking&&!walking},get pending(){return pending},brakeForExit(active:boolean){pending=active},
-  configure(space:WalkSpace){foot=new Foot(car.position,space)},
+  configure(space:WalkSpace){foot=new Foot(car.position,space);car.blocked=space.blocked},
   beginFoot(p:T.Vector3,yaw=car.angle){
    walking=true;model.visible=pending=false
    car.clearMotion();car.vista=0;car.angle=yaw
@@ -62,7 +63,11 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    car.kind=mode==='boat'||mode==='bike'?mode:'car'
    car.clearMotion()
    model.remove(rig.root);rig=rigs[mode];model.add(rig.root)
-   if(car.kind==='car')tint(rig.root,id)
+   if(next!=='boat'&&next!=='bike'){
+    tint(rig.root,id)
+    car.radius=dimensions[next].w-.043
+    car.reach=dimensions[next].l-car.radius+.015
+   }
    if(started)void rig.ready().catch(e=>console.warn('Driver unavailable',e))
    chase(camera,car,1)
   },

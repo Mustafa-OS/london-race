@@ -85,3 +85,20 @@ test('the bike camera sits closer and can cut straight to a rear view and back',
  chase(camera,c,1/60,1,0,false)
  expect(camera.position.z).toBeGreaterThan(104)
 })
+
+test('the nose and rear corners detect low posts and allow reversing away',()=>{
+ const c=setup()
+ c.speed=18
+ c.blocked=(x,y,z,r)=>Math.hypot(x-500.47,z-96)<r+.11
+ for(let i=0;i<20&&c.speed>0;i++)c.step({...rest,throttle:1})
+ expect(c.position.z).toBeGreaterThan(97.9)
+ expect(c.speed).toBeLessThan(0)
+ const z=c.position.z
+ c.step(rest)
+ expect(c.position.z).toBeGreaterThan(z)
+ c.kind='bike'
+ c.blocked=(x,y,z,r)=>Math.hypot(x-500,z-99.39)<r+.11
+ c.position.set(500,0,100);c.clearMotion()
+ for(let j=0;j<28;j++)c.step({...rest,brake:1})
+ expect(c.position.z).toBeGreaterThan(100.31)
+})

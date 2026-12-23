@@ -1,5 +1,6 @@
 import {Vector3} from 'three/webgpu'
 import {guardSpeed,inside,bridge,type TileWorld} from '../world/tiles'
+import type {Blocked} from './onFoot'
 import type {DriveInput} from './input'
 export interface Vehicle{
  kind:'car'|'bike'|'boat'
@@ -30,12 +31,30 @@ export class Car implements Vehicle{
  falls=0
  vista=0
  constructor(public world:TileWorld){}
+ blocked?:Blocked
+ radius=.874
+ reach=1.177
+ private obstacle(x:number,y:number,z:number,oldAngle:number){
+  const occupied=this.blocked
+  if(!occupied)return false
+  const bicycle=this.kind==='bike',r=bicycle?.225:this.radius,extent=bicycle?.586:this.reach
+  const h=bicycle?1.649:1.262
+  // Use three overlapping body samples. If a bay is tight at pickup, let
+  // an overlapping end pull away without waiving clearance at the other end.
+  for(let end=-1;end<=1;end++){
+   const d=end*extent
+   if(!occupied(x+d*Math.sin(this.angle),y+.106,z+d*Math.cos(this.angle),r,h))continue
+   const p=this.position
+   if(!occupied(p.x+d*Math.sin(oldAngle),p.y+.106,p.z+d*Math.cos(oldAngle),r,h))return true
+  }
+  return false
+ }
  reset(){this.position.copy(this.world.safeSpotNear(this.position.x,this.position.z));this.clearMotion()}
  step(input:DriveInput){
   const {world:w,tune:t,position:p}=this
   const dt=1/60
   const slow=(amount:number)=>Math.sign(this.speed)*Math.max(0,Math.abs(this.speed)-dt*amount)
-  const v0=this.speed
+  const v0=this.speed,oldAngle=this.angle
   const car=this.kind==='car'
   const lock=car&&input.handbrake&&v0>4
   this.throttle=input.throttle
@@ -78,7 +97,8 @@ export class Car implements Vehicle{
   if(!w.readyAt({x,z})){this.clearMotion();return}
   const {kind,y}=w.surface(x,z,p.y)
   const span=bridge(x,z)
-  if(span&&Math.abs(z+11.8-.019*(x+35))>11.6||!span&&w.solid(x,z,this.kind==='car'?1:.4)||this.kind==='car'&&kind===3){
+  if(span&&Math.abs(z+11.8-.019*(x+35))>11.6||!span&&w.solid(x,z,this.kind==='car'?1:.4)||this.kind==='car'&&kind===3||this.obstacle(x,y,z,oldAngle)){
+   this.angle=oldAngle
    this.speed=Math.max(-t.reverse,-this.speed*t.bounce)
    this.slip=0
    this.velocity.setScalar(0)
