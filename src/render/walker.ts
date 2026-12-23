@@ -161,7 +161,7 @@ export function runningKit(person:T.SkinnedMesh){
 
 // A small waxed-canvas pack. All dimensions are relative to the chest joint.
 // Join the flap, pocket, webbing, clips and reflective tape into one draw.
-function daypack(){
+export function daypack(){
  const panels:T.BufferGeometry[]=[]
  function add(g:T.BufferGeometry,hex:number){
   const c=new T.Color(hex),n=g.attributes.position.count

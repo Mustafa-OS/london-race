@@ -15,9 +15,14 @@ import {orbit} from './orbit'
 
 export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileWorld,read=controls()){
  const car=new Car(world),model=new T.Group(),human=walker(scene)
- const rigs={hatch:await vehicle('hatch'),sport:await vehicle('sport'),electric:await vehicle('electric'),taxi:await vehicle('taxi'),bike:bike(),boat:boat()}
+ const rigs={hatch:await vehicle('hatch'),sport:await vehicle('sport'),electric:await vehicle('electric'),taxi:await vehicle('taxi'),bike:bike(),boat:boat(prefs)}
  let mode:Mode='hatch',rig=rigs[mode] as typeof rigs[Mode]
  let walking=false,braking=false,pending=false,foot:Foot
+ let started=false
+ function ready(){
+  started=true
+  return Promise.all([human.ready(),rigs.bike.ready(),rigs.boat.ready(),rig.ready()])
+ }
  const look=orbit(camera,()=>walking&&document.body.dataset.screen==='drive')
  model.add(rig.root)
  scene.add(model)
@@ -38,7 +43,7 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
   }else if(car.speed||input.throttle||braking||car.steer||input.steer)car.step(pending?stop:input)
  })
  chase(camera,car,1)
- return {car,model,rigs,human,get mode(){return mode},get walking(){return walking},get foot(){return foot},
+ return {car,model,rigs,human,ready,get mode(){return mode},get walking(){return walking},get foot(){return foot},
   get pending(){return pending},brakeForExit(active:boolean){pending=active},
   configure(space:WalkSpace){foot=new Foot(car.position,space)},
   beginFoot(p:T.Vector3,yaw=car.angle){
@@ -53,6 +58,7 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    car.kind=mode==='boat'||mode==='bike'?mode:'car'
    car.speed=car.steer=0;car.velocity.setScalar(0)
    model.remove(rig.root);rig=rigs[mode];model.add(rig.root)
+   if(started)void rig.ready().catch(e=>console.warn('Driver unavailable',e))
    chase(camera,car,1)
   },
   update(dt:number){

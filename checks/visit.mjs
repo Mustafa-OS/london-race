@@ -26,7 +26,9 @@ export async function visit(label,run,{query='',webgl=process.argv.includes('--g
   await page.goto(server.resolvedUrls.local[0]+'?'+(webgl?'webgl=1&':'')+query)
   await page.waitForFunction(()=>window.__game?.ready||document.querySelector('#load button'))
   assert.equal(await page.evaluate(()=>window.__game?.backend),webgl?'webgl2':'webgpu')
-  await page.locator('#play').click()
+  if(query.includes('shots=1')){
+   await page.evaluate(()=>{const g=window.__game;g.state.started=true;g.world.expand()})
+  }else await page.locator('#play').click()
   await page.evaluate(async()=>{
    const g=window.__game
    await g.world.settled()

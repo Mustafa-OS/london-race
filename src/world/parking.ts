@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {parkedBike} from '../move/bike'
 import {radial} from '../render/post'
 import type {Mode} from '../move/options'
 import type {Player} from '../move/drive'
@@ -86,7 +87,8 @@ export function parking(scene:T.Scene,w:TileWorld,player:Player){
  scene.add(drop)
  function batch(mode:Mode){
   if(!list.has(mode)){
-   const mesh=new T.InstancedMesh(bodyGeometry(player.rigs[mode].root),mat,mode==='bike'?120:58)
+   const rig=player.rigs[mode]
+   const mesh=new T.InstancedMesh(bodyGeometry('low' in rig?rig.low:mode==='bike'?parkedBike():rig.root),mat,mode==='bike'?120:58)
    mesh.count=0
    mesh.frustumCulled=false
    mesh.castShadow=mesh.receiveShadow=true

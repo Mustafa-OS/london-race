@@ -51,7 +51,7 @@ async function start(){
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
  const driver={testInputs,pace:1,stats:()=>({gpu:r.info.memory.total,geometries:r.info.memory.geometries,triangles:r.info.render.triangles})}
  if(scripted)Object.assign(game,driver)
- const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.human.ready()])
+ const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
  const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
@@ -102,7 +102,7 @@ async function start(){
   if(state.started||photos)world.expand()
   if(state.started&&!startedAssets){
    startedAssets=true
-   void player.human.ready().catch(e=>console.warn('Walker unavailable',e))
+   void player.ready().catch(e=>console.warn('Rider unavailable',e))
   }
   const countdown=race.tick(dt)
   if(rail.tick(countdown?0:dt,r))return
