@@ -41,6 +41,14 @@ try{
  await page.locator('#courseList button').nth(+course-1).click()
  await page.locator('#jump').click()
  await page.waitForFunction(()=>window.__game.race.elapsed<0)
+ const trace=process.argv.includes('--cpu')
+ let epoch=0
+ if(trace){
+  await session.send('Profiler.enable')
+  await session.send('Profiler.setSamplingInterval',{interval:500})
+  epoch=await page.evaluate(()=>performance.now())
+  await session.send('Profiler.start')
+ }
  const run=await page.evaluate(async({inputs,limit})=>{
   const g=window.__game,w=g.world,c=g.player.car
   g.testInputs.push(...inputs)
@@ -66,6 +74,11 @@ try{
   observer.disconnect()
   return {frames,tasks,hidden,samples,end:g.state.screen,elapsed:g.race.elapsed,remaining:g.testInputs.length}
  },{inputs,limit:+limit})
+ if(trace){
+  const {profile}=await session.send('Profiler.stop')
+  await session.send('Profiler.disable')
+  await writeFile(dir+'/cpu.json',JSON.stringify({epoch,profile}))
+ }
  const {frames,samples,tasks,hidden,end,elapsed,remaining}=run
  const avg=a=>a.length?summarise(a):null
  const ms=frames.map(f=>f[1])
