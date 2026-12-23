@@ -47,7 +47,7 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
  })
  chase(camera,car,1)
  return {car,model,rigs,human,ready,get mode(){return mode},get walking(){return walking},get foot(){return foot},
-  get pending(){return pending},brakeForExit(active:boolean){pending=active},
+  get braking(){return braking&&!walking},get pending(){return pending},brakeForExit(active:boolean){pending=active},
   configure(space:WalkSpace){foot=new Foot(car.position,space)},
   beginFoot(p:T.Vector3,yaw=car.angle){
    walking=true;model.visible=pending=false
@@ -57,7 +57,7 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
   },
   use(next:Mode,id=''){
    walking=pending=human.root.visible=false;model.visible=true
-   pan=0;rear=false
+   pan=0;rear=braking=false
    mode=next;car.tune=tunings[next]
    car.kind=mode==='boat'||mode==='bike'?mode:'car'
    car.clearMotion()

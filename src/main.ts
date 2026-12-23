@@ -135,7 +135,7 @@ async function start(){
     }
     hud(car.speed,player.walking?'On foot':names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
    }
-   mixSound(player.walking&&player.foot.grounded?player.foot.pace:car.speed,player.walking?'foot':car.kind,prefs.sound&&active)
+   mixSound(player.walking&&player.foot.grounded?player.foot.pace:car.speed,player.walking?'foot':player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
   }
   if(world.expanded&&!active)bays.update(camera.position)
   lamps.update(camera.position,active&&!countdown?dt:0)
