@@ -1,0 +1,104 @@
+"""Build the offline map. Cached source features are regenerated on input changes."""
+import json,math
+from pathlib import Path
+from collections import defaultdict
+import shapely as sh
+from coords import bounds,FULL,PLAY
+from geography import Ground,graph,point,ring,lines,road,targets
+from extract import features
+from heights import building_height,metres
+from mesh import Mesh,polys
+from tile import tile
+
+world=bounds(FULL)
+area=bounds(PLAY)
+extent=area.buffer(400)
+sh.prepare(world)
+sh.prepare(area)
+sh.prepare(extent)
+out=Path('public/tiles')
+maps=Path('public/map')
+maps.mkdir(exist_ok=True)
+ground=Ground()
+def dump(path,data):
+    path.write_text(json.dumps(data,separators=(',',':')),encoding='utf8')
+def main():
+    groups=defaultdict(list)
+    places=dict(landmarks=targets(),stations=[],entrances=[],docks=[],piers=[],trees=[],lamps=[])
+    buildings=0
+    for k,i,t,g in features():
+        if k=='outline' and world.intersects(g):buildings+=1
+        if k=='point' and area.contains(g):
+            name=t.get('name','')
+            key={'station':'stations','subway_entrance':'entrances'}.get(t.get('railway'))
+            if key=='stations' and t.get('station')!='subway':continue
+            if not key:key={'bicycle_rental':'docks','ferry_terminal':'piers'}.get(t.get('amenity'))
+            if not key:key='trees' if t.get('natural')=='tree' else 'lamps'
+            places[key].append([*point(g.coords[0]),name])
+        if k in ('part','outline') and world.intersects(g) or k!='point' and extent.intersects(g):
+            if not g.is_valid:g=sh.make_valid(g)
+            groups[k].append((g,t,i))
+    print(buildings,{k:len(v) for k,v in groups.items()},flush=True)
+    roads=[]
+    for g,t,i in groups['line']:
+        if t.get('man_made')=='pier' and area.intersects(g) and t.get('name'):
+            places['piers'].append([*point(g.centroid.coords[0]),t['name']])
+        if t.get('highway'):
+            for piece in lines(g.intersection(area)):
+                row=road(t,piece)
+                if row:roads.append(row)
+    graph_data=graph(roads)
+    print('graph',len(graph_data['nodes']),flush=True)
+    dump(maps/'roads.json',graph_data)
+    river=sh.union_all([g for g,t,i in groups['water'] if t.get('water')=='river' and g.area>100000]).intersection(extent)
+    sh.prepare(river)
+    parks=sh.union_all([g for g,t,i in groups['park']]).intersection(extent)
+    sh.prepare(parks)
+    places['river']=[ring(p) for p in polys(river.simplify(.5))]
+    places['parks']=[ring(p) for p in polys(parks.simplify(1)) if p.area>500]
+    places['lakes']=[ring(p) for g,t,i in groups['water'] if t.get('water') in ('lake','pond') for p in polys(g.simplify(.8)) if p.area>200]
+    places['bounds']=ring(area)
+    dump(maps/'places.json',places)
+    towers=[]
+    pieces=sh.STRtree([g for g,t,i in groups['part']])
+    skyline=[]
+    named={}
+    count=0
+    for g,t,i in groups['outline']+groups['part']:
+        if t.get('building') in ('roof','bridge','construction') or t.get('building:part')=='no':continue
+        c=g.centroid
+        x,z=c.x,c.y
+        y=ground.sample(x,z)
+        height=building_height(t,() if metres(t.get('height')) or metres(t.get('building:levels')) else ground.difference(g))
+        count+=1
+        if not extent.intersects(g):
+            if height>27 and g.area>100:skyline.append([*point((x,z)),round(y,1),round(height,1),round(math.sqrt(g.area),1)])
+            continue
+        if 'name' in t and (g.area>200 or 'Tower' in t['name']):named.setdefault(t['name'],[]).append([*point((x,z)),round(height,1),i])
+        if not t.get('building:part'):
+            candidates=pieces.query(g,predicate='intersects')
+            if len(candidates):
+                parts=[groups['part'][j][0] for j in candidates if g.covers(groups['part'][j][0].representative_point())]
+                if parts:
+                    g=g.difference(sh.union_all(parts))
+                    if g.area<10:continue
+        for p in polys(g.simplify(.18)):
+            if p.area>3:towers.append((p,i,y,metres(t.get('min_height')),height,t))
+    print('measured',count,'local pieces',len(towers),'skyline',len(skyline),flush=True)
+    dump(Path('checks/out/named.json'),named)
+    dump(maps/'skyline.json',skyline)
+    dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
+    trees=[sh.STRtree([r[0] for r in items]) for items in (towers,roads,groups['water'])]
+    index=dict(tiles=[],buildings=buildings,measured=count,bridges=[],water=1.2,bounds=ring(area))
+    x0,z0,x1,z1=area.bounds
+    keys=[(i,j) for i in range(math.floor(x0/250),math.ceil(x1/250)) for j in range(math.floor(z0/250),math.ceil(z1/250))]
+    for i,j in sorted(keys,key=lambda p:math.hypot(*p)):
+        key=f'{i}_{j}'
+        box=sh.box(i*250,j*250,i*250+250,j*250+250)
+        if not area.intersects(box):continue
+        nearby=[[items[k] for k in tree.query(box.buffer(12))] for items,tree in zip((towers,roads,groups['water']),trees)]
+        tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index)
+        index['tiles'].append(key)
+        if len(index['tiles'])%50==0:print(len(index['tiles']),'tiles',flush=True)
+    dump(out/'index.json',index)
+if __name__=='__main__':main()

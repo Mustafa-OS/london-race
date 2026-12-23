@@ -1,0 +1,92 @@
+from collections import defaultdict
+from coords import to_local
+from heights import metres
+import shapely as sh
+import numpy as np
+import math
+
+TARGETS={'Big Ben':(-.12457,51.5007),'Parliament':(-.1245,51.4995),'Westminster Bridge':(-.1218,51.5009),
+'Westminster Abbey':(-.12735,51.49928),'London Eye':(-.11967,51.5033),'Buckingham Palace':(-.14189,51.501),
+'Trafalgar Square':(-.12807,51.50804),'Piccadilly Circus':(-.13425,51.51),"St Paul's":(-.09835,51.51385),
+'Tate Modern':(-.09945,51.50765),'Millennium Bridge':(-.09853,51.50953),'The Shard':(-.0865,51.5045),
+'Tower of London':(-.0761,51.5081),'Tower Bridge':(-.07537,51.50552),'Hyde Park':(-.1562,51.5054),
+"St James's Park":(-.133,51.5032),'Hyde Park Corner':(-.15275,51.5028)}
+WIDTH={'trunk':11,'primary':10,'secondary':9,'tertiary':8,'unclassified':6,'living_street':5,'residential':6,'service':4,'pedestrian':5,'cycleway':2.4,'footway':2,'path':2,'bridleway':2.5,'track':3}
+def point(v):
+    return tuple(round(float(x),2) for x in v)
+def ring(g):
+    return [point(p) for p in g.exterior.coords[:-1]]
+def lines(g):
+    if g.is_empty:return
+    if g.geom_type=='LineString':yield g
+    elif hasattr(g,'geoms'):
+        for part in g.geoms:yield from lines(part)
+def graph(roads):
+    adj=defaultdict(set)
+    segments=[]
+    for g,w,kind,name,one in roads:
+        if kind not in (0,1,-1):continue
+        coords=list(map(point,g.coords))
+        for a,b in zip(coords,coords[1:]):
+            if a==b:continue
+            adj[a].add(b)
+            adj[b].add(a)
+            segments.append((a,b,round(w,1),kind,one))
+    todo=[max(adj,key=lambda k:len(adj[k]))]
+    idx={}
+    while todo:
+        p=todo.pop()
+        if p in idx:continue
+        idx[p]=len(idx)
+        todo.extend(sorted(adj[p]))
+    return dict(nodes=list(idx),edges=[[idx[a],idx[b],w,k,one] for a,b,w,k,one in segments if a in idx])
+def road(t,g):
+    key=t.get('highway','').removesuffix('_link')
+    if key not in WIDTH or t.get('access')=='private':return
+    path=key in ('footway','path','pedestrian','bridleway','cycleway')
+    kind=int(t.get('bridge','no')!='no')+2*path
+    if t.get('tunnel')=='yes':kind=-1 if not path else -2
+    w=metres(t.get('width')) or max(WIDTH[key],metres(t.get('lanes'))*3.1)
+    return g,min(w,24),kind,t.get('name',''),int(t.get('oneway')=='yes')
+def targets():
+    return {k:point(to_local(*v)) for k,v in TARGETS.items()}
+
+class Ground:
+    def __init__(self):
+        self.cache={}
+    def raster(self,x,z,mode):
+        import rasterio
+        e,n=math.floor((x+530500)/1000)*1000,math.floor((179650-z)/1000)*1000
+        key=mode,e,n
+        if key not in self.cache:
+            if not(525000<=e<540000 and 177000<=n<187000):return None,0,0
+            with rasterio.open(f'data/raw/{mode}/{e}_{n}.tif') as r:
+                data=r.read(1).astype('float32')
+                data[(data<-10)|(data>400)]=np.nan
+                self.cache[key]=data
+        return self.cache[key],int(x+530500-e),min(999,int(n+1000-179650+z))
+    def sample(self,x,z,mode='dtm'):
+        a,i,j=self.raster(x,z,mode)
+        if a is None or not math.isfinite(a[j,i]):return 4.
+        return float(a[j,i])
+    def difference(self,g):
+        x,z,u,v=g.bounds
+        step=max(1,int(math.sqrt(max(0,(u-x)*(v-z)))/40))
+        xx,zz=np.meshgrid(np.arange(math.floor(x)+.5,u+1,step),np.arange(math.floor(z)+.5,v+1,step))
+        mask=sh.contains_xy(g,xx,zz)
+        xx,zz=xx[mask],zz[mask]
+        e,n=(xx+530500).astype(int)//1000,(179650-zz).astype(int)//1000
+        values=[]
+        for code in np.unique(e*1000+n):
+            m=e*1000+n==code
+            a,b=xx[m],zz[m]
+            dtm,i,j=self.raster(a[0],b[0],'dtm')
+            if dtm is None:continue
+            dsm,_,_=self.raster(a[0],b[0],'dsm')
+            i,j=(a+530500).astype(int)%1000,999-(179650-b).astype(int)%1000
+            values.extend(dsm[j,i]-dtm[j,i])
+        return values
+    def deck(self,x,z):
+        if -165<x<95 and abs(z+11.8-.019*(x+35))<15:return 10.59-.000114*(x+40)**2
+        y=self.sample(x,z,'dsm')
+        return y if 3<y<22 else max(5,self.sample(x,z)+1)
