@@ -1,3 +1,4 @@
+import {icons} from './world/landmarks'
 import {tube} from './game/tube'
 import {switching} from './move/switching'
 import {names} from './move/options'
@@ -39,8 +40,9 @@ async function start(){
  camera.position.set(62,13.8,-9)
  camera.lookAt(-228,35,5)
  world.update(camera.position,{x:0,z:0})
- const [city]=await Promise.all([westminster(scene),base(scene,world),bridgeArt(scene),world.settled()])
- const [wet,bus]=await Promise.all([surfaces(scene),traffic(scene),surroundings(scene,world)])
+ const [city,monuments]=await Promise.all([westminster(scene),icons(scene,world),base(scene,world),bridgeArt(scene),world.settled()])
+ const [wet,bus]=await Promise.all([surfaces(scene,world),traffic(scene),surroundings(scene,world)])
+ await monuments.stream(camera.position,true)
  const player=await drive(scene,camera,world)
  settings()
  const map=mapUI(scene,player)
@@ -66,7 +68,7 @@ async function start(){
   view=cameras[name]
   if(view){
    world.update({x:view[0],z:view[2]},{x:0,z:0})
-   await world.settled()
+   await Promise.all([world.settled(),monuments.stream(new T.Vector3().fromArray(view))])
   }
  }} )
  run(r,(dt,at)=>{
@@ -98,8 +100,9 @@ async function start(){
    canvas.style.filter='contrast(1.12) saturate(1.18) blur('+(active&&prefs.blur?Math.max(0,Math.abs(car.speed)-19)*.052:0)+'px)'
   }
   wet(camera.position)
+  monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)
-  light(player.car.position)
+  light(camera.position)
   r.render(scene,camera)
  })
  game.ready=true

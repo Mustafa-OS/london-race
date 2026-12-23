@@ -14,4 +14,6 @@ export function water(scene:T.Scene,normal:T.Texture){
  material.colorNode=mix(vec3(.035,.064,.055).add(ripple.y.mul(.12)),m.rgb.mul(vec3(.83,.89,.86)),fresnel)
  const river=scene.getObjectByName('Thames') as T.Mesh
  river.material=material
+ for(const obj of scene.children)if(obj.name==='ParkLake')(obj as T.Mesh).material=material
+ return (p:T.Vector3)=>{m.target.position.y=p.x< -2390?15.21:p.x< -1580?5.6:p.x< -600?1.73:1.2}
 }

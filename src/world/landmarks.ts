@@ -1,0 +1,55 @@
+import * as T from 'three/webgpu'
+import {loader} from '../render/westminster'
+import type {TileWorld} from './tiles'
+export const landmarks:Record<string,[string,number,number]>={
+ eye:['London Eye',104.08,-293.24],hyde:['Hyde Park',-2436.48,-457.65],james:["St James's Park",-820.19,-253.82],
+ palace:['Buckingham Palace',-1474.45,31.61],abbey:['Westminster Abbey',-421.45,158.39],piccadilly:['Piccadilly Circus',-926.22,-1007.79],trafalgar:['Trafalgar Square',-481.26,-769.6],
+ pauls:["St Paul's",1556.8,-1493],shard:['The Shard',2403.7,-478.1],millennium:['Millennium Bridge',1553.9,-1026],tate:['Tate Modern',1503,-837],
+ fortress:['Tower of London',3116,-898.3],towerbridge:['Tower Bridge',3173.07,-615.04]
+}
+const model=async (name:string)=>(await loader.loadAsync('/art/'+name+'.glb')).scene
+export async function icons(scene:T.Scene,world:TileWorld){
+ const centre=new T.Group()
+ centre.position.set(104.08,71,-293.24);centre.rotation.y=-.104
+ const [rim,pod,support]=await Promise.all(['rim','capsule','eye'].map(model))
+ centre.add(rim);scene.add(centre,support)
+ const pods=Array.from({length:32},()=>pod.clone())
+ centre.add(...pods)
+ const loaded=new Map<string,Promise<T.Group>>()
+ const displayed=new Map<string,T.Group>()
+ const rows=Object.entries(landmarks).filter(([id])=>id!=='eye')
+ function stream(p:T.Vector3,initial=false){
+  const pending:Promise<unknown>[]=[]
+  for(const [id,[,x,z]] of rows){
+   const d=Math.hypot(x-p.x,z-p.z)
+   const wanted=initial?d<520:d<(id==='shard'?3300:1750)
+   if(wanted&&!loaded.has(id))loaded.set(id,model(id).then(m=>{
+    m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
+    scene.add(m);displayed.set(id,m);return m
+   }))
+   const mesh=displayed.get(id)
+   if(mesh)mesh.visible=d<2300||id==='shard'
+   if(wanted)pending.push(loaded.get(id)!)
+  }
+  return Promise.all(pending)
+ }
+ for(const [i,y] of [[0,15.21],[1,5.6],[2,15.21],[3,1.73]]){
+  const line=world.places.lakes[i]
+  const shape=new T.Shape(line.map(([x,z])=>new T.Vector2(x,-z)))
+  const lake=new T.Mesh(new T.ShapeGeometry(shape),new T.MeshStandardMaterial({color:0x214445,roughness:.21,metalness:.63}))
+  lake.rotation.x=-Math.PI/2;lake.position.y=y;lake.name="ParkLake";scene.add(lake)
+ }
+ let spin=0
+ const last=new T.Vector3(Infinity,0,Infinity)
+ return {stream,update(dt:number,p:T.Vector3,expand:boolean){
+  if(expand&&p.distanceTo(last)>60){last.copy(p);void stream(p)}
+  centre.visible=support.visible=centre.position.distanceTo(p)<2500
+  if(!centre.visible)return
+  spin+=dt*Math.PI/900
+  rim.rotation.x=spin
+  for(let i=0;i<pods.length;i++){
+   const a=i*Math.PI/16+spin
+   pods[i].position.set(0,65.75*Math.cos(a),65.75*Math.sin(a))
+  }
+ }}
+}

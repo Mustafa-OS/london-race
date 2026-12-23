@@ -20,14 +20,18 @@ export async function surroundings(scene:T.Scene,w:TileWorld){
  }
  const floor=new T.Mesh(new T.PlaneGeometry(15000,15000),new T.MeshLambertMaterial({color:0x524f46}))
  floor.rotation.x=-Math.PI/2;floor.position.y=-1.1;scene.add(floor)
- const trees=w.places.trees
+ const trees=w.places.trees.slice()
+ // Extend the park belt to the skyline beyond the western edge of the driveable map.
+ for(let i=0;i<160;i++){
+  const z=-720+430*Math.sin(i*44.6)
+  trees.push([-3833+Math.sin(i*193.7)*35,z,16])
+ }
  const texture=await new T.TextureLoader().loadAsync('/art/canopy.png')
  texture.colorSpace=T.SRGBColorSpace
  const mat=new T.Matrix4(),color=new T.Color()
  const tree=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshLambertMaterial({map:texture,alphaTest:.43,side:T.DoubleSide}),trees.length*2)
- trees.forEach(([x,z],i)=>{
-  const y=w.heightAt(x,z)||5
-  const size=9+Math.sin(i*39.2)*4.2
+ trees.forEach(([x,z,y],i)=>{
+  const size=(x< -2350||x< -600&&z> -420?13:9.6)+Math.sin(i*39.2)*4.2
   for(let j=0;j<2;j++){
    mat.makeRotationY(i*2.3+j*Math.PI/2).scale(new T.Vector3(size,size,1)).setPosition(x,y+size*.44,z)
    tree.setMatrixAt(i*2+j,mat)

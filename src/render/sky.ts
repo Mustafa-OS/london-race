@@ -12,12 +12,28 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  const sun=new T.DirectionalLight(0xffb374,2.6)
  sun.position.set(-97,7.51,24)
  const hemi=new T.HemisphereLight(0x9fc4ff,0xd69d8e,.66)
- scene.add(sun,hemi)
+ scene.add(sun,hemi,sun.target)
+ r.shadowMap.enabled=true
+ sun.castShadow=true
+ sun.shadow.mapSize.set(2048,2048)
+ Object.assign(sun.shadow.camera,{left:-210,right:210,top:120,bottom:-100,near:1,far:1450})
+ sun.shadow.camera.updateProjectionMatrix()
+ sun.shadow.bias=-.00024
+ sun.shadow.normalBias=.23
+ sun.shadow.autoUpdate=false
+ const previous=new T.Vector3(Infinity,0,Infinity)
+ let refresh=0
  r.toneMappingExposure=1.03
  const probe=new T.DirectionalLight(0xffc399,1)
  probe.position.set(0,8,3)
  scene.add(probe)
  return (p:T.Vector3)=>{
+  if(previous.distanceTo(p)>18||performance.now()>refresh){
+   previous.copy(p);refresh=performance.now()+1450
+   sun.target.position.set(Math.round(p.x/4)*4,20,Math.round(p.z/4)*4)
+   sun.position.copy(sun.target.position).addScaledVector(new T.Vector3(-97,7.51,24),9)
+   sun.shadow.needsUpdate=true
+  }
   const sample=field[Math.min(25,Math.max(0,Math.round((p.x+160)/10)))*9+4]
   probe.color.setRGB(...sample.slice(2) as [number,number,number])
  }

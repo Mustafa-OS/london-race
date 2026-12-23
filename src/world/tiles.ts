@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {key} from './origin'
 export type Point=[number,number]
 export type Spot=[number,number,string]
-export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:Spot[],lamps:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
+export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
 type Index={tiles:string[],water:number}
 type Data={walls:Point[][],roads:number[][],heights:number[]}
 type Pos={x:number,z:number}
@@ -13,6 +13,9 @@ export function inside(x:number,z:number,p:Point[]){
   if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)hit=!hit
  }
  return hit
+}
+export function towerCoords(x:number,z:number){
+ return {u:.93156*(x-3173.07)+.36356*(z+615.04),s:-.36356*(x-3173.07)+.93156*(z+615.04)}
 }
 export function guardSpeed(v:number,ready:boolean){return ready?v:Math.sign(v)*Math.max(0,Math.abs(v)-1)}
 export function bridge(x:number,z:number){return x>=-160&&x<=90&&Math.abs(z+11.8-.019*(x+35))<12.8}
@@ -41,7 +44,7 @@ export class TileWorld{
  private queue:string[]=[]
  private active=0
  private last=new T.Vector3(Infinity,0,Infinity)
- private material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
+ material:T.Material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
  private failure?:unknown
  group=new T.Group()
  expanded=false
@@ -105,6 +108,7 @@ export class TileWorld{
     geo.setIndex(new T.BufferAttribute(new Uint32Array(data,offset(2),doc.accessors[2].count),1))
     const mesh=new T.Mesh(geo,this.material)
     const [i,j]=id.split('_').map(Number)
+    mesh.castShadow=mesh.receiveShadow=level==='near'
     mesh.position.set(250*i,0,250*j)
     mesh.updateMatrix()
     mesh.matrixAutoUpdate=false
@@ -120,6 +124,11 @@ export class TileWorld{
   const data=this.loaded.get(key(x,z))
   if(!data)return {y:0,kind:9}
   if(bridge(x,z))return {y:deck(x),kind:1}
+  const {u:across,s:along}=towerCoords(x,z)
+  if(Math.abs(across)<8.7&&along>-163&&along<158)return {kind:1,y:13.64-.0137*Math.abs(along)-.0115*Math.max(0,along-46)}
+  if(z< -916&&z> -1189.3&&Math.abs(x-1552.3+.01427*(z+916))<2.1)
+   return {kind:3,y:13.62-.00015*(z+1053)**2}
+  if(z<=-864.6&&z>=-916&&x>1545&&x<1558)return {kind:3,y:7.96+(-864.6-z)*.0448}
   let best=Infinity,y=0,kind=9
   for(const r of data.roads){
    const [d,t]=distance(x,z,r)
@@ -138,6 +147,8 @@ export class TileWorld{
  solid(x:number,z:number,r=.75){
   const d=this.loaded.get(key(x,z))
   if(!d||!inside(x,z,this.places.bounds))return true
+  const {u,s}=towerCoords(x,z)
+  if(s>-158&&s<151&&Math.abs(u)>5.2&&Math.abs(u)<11&&r>=.75)return true
   return d.walls.some(poly=>inside(x,z,poly)||poly.some(([a,b],i)=>{
    const [u,v]=poly[(i+1)%poly.length]
    return x>Math.min(a,u)-r&&x<Math.max(a,u)+r&&z>Math.min(b,v)-r&&z<Math.max(b,v)+r&&distance(x,z,[a,b,u,v])[0]<r

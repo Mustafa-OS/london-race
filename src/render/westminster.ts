@@ -61,6 +61,7 @@ export async function westminster(scene:T.Scene){
   loading.add(i)
   try{
    const m=(await loader.loadAsync('/art/westminster-'+i+'.glb')).scene
+   m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
    m.visible=false;scene.add(m);levels[i]=m
   }finally{loading.delete(i)}
  }

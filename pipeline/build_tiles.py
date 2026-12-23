@@ -8,7 +8,7 @@ from geography import Ground,graph,point,ring,lines,road,targets
 from extract import features
 from heights import building_height,metres
 from mesh import Mesh,polys
-from tile import tile
+from tile import tile, masks
 
 world=bounds(FULL)
 area=bounds(PLAY)
@@ -54,12 +54,19 @@ def main():
     sh.prepare(river)
     parks=sh.union_all([g for g,t,i in groups['park']]).intersection(extent)
     sh.prepare(parks)
+    places['landmarks'].update({"London Eye":[104.08,-293.24],"Tate Modern":[1503,-837],"St Paul's":[1556.8,-1493],"The Shard":[2403.7,-478.1],"Tower of London":[3116,-898.3],"Millennium Bridge":[1553.9,-1026],"Tower Bridge":[3173.07,-615.04],"Westminster Abbey":[-419,158],"Buckingham Palace":[-1474.45,31.61],"Trafalgar Square":[-481.26,-769.6]})
     places['river']=[ring(p) for p in polys(river.simplify(.5))]
     places['parks']=[ring(p) for p in polys(parks.simplify(1)) if p.area>500]
     places['lakes']=[ring(p) for g,t,i in groups['water'] if t.get('water') in ('lake','pond') for p in polys(g.simplify(.8)) if p.area>200]
     places['bounds']=ring(area)
+    places['trees']=[[x,z,round(ground.sample(x,z),2)] for x,z,_ in places['trees']]
     dump(maps/'places.json',places)
     towers=[]
+    for geom,tags,oid in groups['outline']:
+        if oid in {49285138,738323974}:
+            shape=geom.buffer(1)
+            sh.prepare(shape)
+            masks.append(shape)
     pieces=sh.STRtree([g for g,t,i in groups['part']])
     skyline=[]
     named={}
