@@ -7,6 +7,7 @@ import type {TileWorld} from '../world/tiles'
 import {bike} from './bike'
 import {boat} from './boat'
 import {boatStep,tunings,type Mode} from './options'
+import {tint} from '../render/parked'
 import {vehicle} from '../render/driveEffects'
 import {prefs} from '../render/quality'
 import {walker} from '../render/walker'
@@ -52,12 +53,13 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    foot.start(p,yaw);look.start(p,yaw)
    human.update(0,p,yaw,0,true,0,look.update(foot,0))
   },
-  use(next:Mode){
+  use(next:Mode,id=''){
    walking=pending=human.root.visible=false;model.visible=true
    mode=next;car.tune=tunings[next]
    car.kind=mode==='boat'||mode==='bike'?mode:'car'
    car.speed=car.steer=0;car.velocity.setScalar(0)
    model.remove(rig.root);rig=rigs[mode];model.add(rig.root)
+   if(car.kind==='car')tint(rig.root,id)
    if(started)void rig.ready().catch(e=>console.warn('Driver unavailable',e))
    chase(camera,car,1)
   },

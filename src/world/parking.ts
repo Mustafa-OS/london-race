@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {parkedBike} from '../move/bike'
+import {bays,finishFor} from '../render/parked'
 import {radial} from '../render/post'
 import type {Mode} from '../move/options'
 import type {Player} from '../move/drive'
@@ -76,8 +77,8 @@ export function stock(w:TileWorld,at:T.Vector3,r:number){
  return rows
 }
 
-const paints=[0xf8fafb,0xb7c9ee,0x83605b,0xc5c0a1,0xc2c7cb,0xd3e6e3]
 export function parking(scene:T.Scene,w:TileWorld,player:Player){
+ const detail=bays(scene)
  const list=new Map<Mode,T.InstancedMesh>()
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.283,metalness:.37,side:T.DoubleSide})
  const drop=new T.InstancedMesh(new T.PlaneGeometry().rotateX(-Math.PI/2),
@@ -110,6 +111,7 @@ export function parking(scene:T.Scene,w:TileWorld,player:Player){
   if((p.x-start.x)**2+(p.z-start.z)**2<25&&w.loaded.size===revision&&terrain===w.terrainVersion)return
   start.copy(p)
   revision=w.loaded.size;terrain=w.terrainVersion
+  detail.reset()
   for(const m of list.values())m.count=0
   drop.count=0
   nearby=stock(w,p,167).filter(v=>!taken.has(v.id))
@@ -134,9 +136,11 @@ export function parking(scene:T.Scene,w:TileWorld,player:Player){
    temp.rotation.set(boat?0:slope(dx,dz,bike?.586:1.347),angle,bike||boat?0:-slope(dz,-dx,.876),'YXZ')
    temp.position.copy(position)
    temp.scale.set(1,1,1);temp.updateMatrix()
-   mesh.setMatrixAt(mesh.count,temp.matrix)
-   color.setHex(bike||saved.has(id)?0xffffff:paints[Math.abs(Math.round(73*x+821*z))%paints.length])
-   mesh.setColorAt(mesh.count,color);mesh.count++
+   if(!detail.show(mode,id,player.rigs[mode].root,position.distanceToSquared(p),temp)){
+    mesh.setMatrixAt(mesh.count,temp.matrix)
+    color.setHex(bike||boat?0xffffff:finishFor(id))
+    mesh.setColorAt(mesh.count,color);mesh.count++
+   }
    if(!boat&&drop.count<drop.instanceMatrix.count){
     temp.scale.set(bike?1.37:4.29,1,bike?3.38:7.37)
     temp.position.y+=.04;temp.updateMatrix()

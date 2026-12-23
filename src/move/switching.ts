@@ -46,7 +46,7 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
   parking.saved.delete(row.id)
   activeId=row.id;previous=undefined;atExit=undefined
   p.copy(row.position);car.angle=row.angle
-  player.use(row.mode)
+  player.use(row.mode,row.id)
   refresh();show('drive')
   offers.replaceChildren();signature=''
   tip(names[row.mode]+'  ·  E to get out')
@@ -163,7 +163,7 @@ export function switching(scene:T.Scene,player:Player,map:ReturnType<typeof mapU
  }
  map.features.onTravel=()=>{
   if(player.walking)onFoot()
-  else player.use(player.mode==='boat'?'hatch':player.mode)
+  else player.use(player.mode==='boat'?'hatch':player.mode,activeId)
  }
  function update(){
   jet.update(p)
