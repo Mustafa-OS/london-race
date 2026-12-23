@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {crowd,type CrowdMember} from '../render/crowd'
+import {crowd,luggage,rigOf,type CrowdMember} from '../render/crowd'
 import {bridge,deck,type TileWorld} from './tiles'
 import {clearance} from './clearance'
 import {signalPhase} from './fittings'
@@ -216,6 +216,37 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
   }
   return false
  }
+ // Choose clothes just once, on joining the pavement. Favour a silhouette
+ // missing from the immediate group. Hard hats and crests are distinctive
+ // at street scale, even where two models have different proportions.
+ const nearest=new Float32Array(10)
+ function streetStyle(id:number,x:number,z:number){
+  nearest.fill(60*60)
+  for(const other of agents){
+   const d=sq(x-other.x,z-other.z)
+   if(d>=60*60)continue
+   const rig=rigOf(other.style)
+   nearest[rig]=min(d,nearest[rig])
+   if(rig>=6)nearest[rig^1]=min(d,nearest[rig^1])
+  }
+  const start=Math.floor(hash(id+6)*6)
+  let slot=start,distance=-1
+  for(let i=0;i<6;i++){
+   const option=(start+i)%6,rig=rigOf(option)
+   // The two bob haircuts use the same mesh above the collar.
+   const hair=rig===0||rig===4?nearest[4-rig]*2:Infinity
+   const clearance=min(nearest[rig],hair)
+   if(clearance>distance){slot=option;distance=clearance}
+   if(distance>=16*16)break
+  }
+  const special=12+Math.floor(hash(id+47)*4)
+  if(hash(id+45)<.05&&nearest[rigOf(special)]>=45*45)slot=special
+  const style=24*Math.floor(hash(id+39)*2730)+slot
+  const bag=luggage(style)
+  const carrying=bag!==undefined&&(style&256)!==0&&!agents.some(other=>
+   other.carrying&&sq(x-other.x,z-other.z)<12*12&&luggage(other.style)===bag)
+  return {style,carrying}
+ }
  function populate(initial:boolean){
   // Release the farthest members for nearer footways as the player
   // advances. Never repopulate immediately beside a moving player.
@@ -249,7 +280,7 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
    if(!p||obstruct(x,p.y,z,.435,1.89)||nearCar(x,p.y,z,true)||risk(x,p.y,z,1,.43))continue
    const rest=!route&&hash(id+7)<.14?2.4+8*hash(id+32):0
    const a:Member={
-    id,x,z,y:p.y,scale:.876+hash(id+9)*.145,style:Math.floor(hash(id+6)*65536),
+    id,x,z,y:p.y,scale:.876+hash(id+9)*.145,...streetStyle(id,x,z),
     phase:hash(id+13),walk,pace:rest||route&&!crossing?0:walk,rest,leg:8+hash(id+28)*26,
     course:yaw,yaw,steer:0,side:0,crossing,route,escape:0,nextCross:0,
     checked:0,heading:yaw,planar:false,refresh:time+hash(id+19)*.42

@@ -19,7 +19,24 @@ const swatches:Record<string,number[]>={
 }
 export type Baked={
  position:Float32Array,normal:Float32Array,colour:Float32Array,uv:Float32Array,
- near:Uint32Array,mid:Uint32Array,poses:Uint16Array,stride:number,frames:number
+ near:Uint32Array,mid:Uint32Array,poses:Uint16Array,soles:Float32Array,stride:number,frames:number
+}
+
+// The four-component colour stream stores linear albedo (or fold shading)
+// and the swatch to use. Assign whole garments by source material. Splitting
+// a single trouser leg by height used to leave an orange gradient at the hem.
+const top=1,skinTone=2,hairTone=3,trousers=4,shoes=5
+function fabricSlot(name:string,hex:number,y:number,coat:number){
+ if(name==='casual-f'&&hex===0xb4b4b4)return top
+ if(name==='casual-f'&&hex===coat||hex===0x324047||hex===0x766340)return trousers
+ if(name==='formal'&&hex===0x68220d&&y<.3||name==='casual'&&hex===0x7d2635||
+  name==='hoodie'&&hex===coat&&y<.3||hex===0x404040)return shoes
+ if(hex===coat){
+  // The women's suit uses the same dye in the shoes and jacket.
+  if(name==='suit-f'&&y<.13||name==='punk'&&y<.3)return shoes
+  return top
+ }
+ return 0
 }
 
 // Bind optional commuting kit to the same spine joints. Encode it in
@@ -93,15 +110,28 @@ function hand(skeleton:T.Skeleton,side:string,target:T.Vector3,grip:boolean,turn
  wrist.quaternion.setFromRotationMatrix(pose).premultiply(elbow.getWorldQuaternion(new T.Quaternion()).invert())
 }
 
+// The exported shoe controls are children of Root, independent of the
+// shins. Turn each shin toward the new ankle and keep its shoe level.
+function settleFoot(skeleton:T.Skeleton,side:string,dx:number,dz:number,turn:number){
+ const ankle=skeleton.getBoneByName('Foot'+side)!,shin=skeleton.getBoneByName('LowerLeg'+side)!
+ const knee=shin.getWorldPosition(new T.Vector3()),foot=ankle.getWorldPosition(new T.Vector3())
+ const target=foot.clone().add(new T.Vector3(dx,0,dz))
+ const bend=new T.Quaternion().setFromUnitVectors(foot.sub(knee).normalize(),target.clone().sub(knee).normalize())
+ bend.multiply(shin.getWorldQuaternion(new T.Quaternion()))
+ shin.quaternion.copy(shin.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(bend))
+ ankle.position.copy(ankle.parent!.worldToLocal(target))
+ ankle.rotateOnWorldAxis(new T.Vector3(0,1,0),turn)
+}
+
 // Gaze, inclination and wrist landmarks for each costume. Let the palms
 // rest independently, across each other or on the fabric over the knee.
 const seatedPose:Record<string,[number,number,number[],number[]]>={
- 'suit-f':[.36,.14,[.078,.684,-.119,-.94],[-.073,.728,-.120,.99]],
- suit:[-.26,-.094,[.111,.628,-.098,-.12],[-.106,.632,-.111,.07]],
+ 'suit-f':[.36,.218,[.078,.684,-.119,-.94],[-.073,.728,-.120,.99]],
+ suit:[-.38,-.092,[.129,.628,-.081,-.16],[-.094,.63,-.1,.52]],
  formal:[.17,.10,[.079,.814,-.139,-1.04],[-.074,.768,-.145,.98]],
  hoodie:[-.16,.28,[.116,.658,-.132,-.21],[-.113,.647,-.093,.15]],
- casual:[.44,.018,[.105,.644,-.122,-.66],[-.094,.632,-.112,.42]],
- 'casual-f':[-.32,.15,[.094,.673,-.095,-.06],[-.092,.678,-.114,.24]],
+ casual:[.21,.302,[.119,.623,-.077,-.29],[-.096,.662,-.156,1]],
+ 'casual-f':[.55,.08,[.076,.687,-.085,-1.09],[-.071,.731,-.105,1.1]],
  punk:[-.48,-.02,[.083,.649,-.117,-.93],[-.081,.692,-.12,.92]],
  'punk-f':[.21,.20,[.093,.685,-.121,-.18],[-.105,.675,-.093,.21]],
  worker:[.13,-.10,[.112,.644,-.095,-.12],[-.118,.64,-.097,.1]],
@@ -136,33 +166,46 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
   c.fromBufferAttribute(color,i)
   const hex=c.getHex()
   const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
-  if(hex===skin||hex===0xdbae88){
-   // Keep natural warmth without doubling the red of the low sun.
-   c.r*=.93;c.g*=1.1;c.b*=1.17
-  }
+  // Matching ankle socks cover the strip of skin below these cropped
+  // trousers, including the part of the ankle inside the rolled hem.
+  const sock=name==='casual-f'&&hex===skin&&y<.2
+  const slot=sock?trousers:fabricSlot(name,hex,y,coat)
   // Replace the separate eye cuboids with a skin decal. Preserve the
   // similarly coloured sideburns and eyebrows outside the face.
   if((hex===0x32261c||hex===0x3d352a)&&y>1.65&&z>.12){
    removed[i]=1
-  }else if((hex===skin||hex===0xdbae88)&&y>1.5&&Math.abs(x)<.12){
-   const front=z>.1||(Math.abs(x)>.066&&z>.07&&normal.getZ(i)>.8)
-   uv[2*i]=(128+x*1000)/1024
-   uv[2*i+1]=front?T.MathUtils.clamp((y-1.55)*1000,4,252)/512:.01
-  }else if(hex===hair&&y>1.56){
-   c.multiplyScalar(.52+.71*T.MathUtils.smoothstep(y,1.56,1.85)+.13*Math.sin(127*x+66*z))
-  }else if(hex===coat&&y>.3&&y<1.6){
+  }else if((hex===skin||hex===0xdbae88)&&!sock){
+   const head=y>1.5&&Math.abs(x)<.12
+   const neck=head?1-T.MathUtils.smoothstep(y,1.55,1.65):0
+   const shade=1-.3*neck+.064*normal.getY(i)
+   c.setRGB(.94*shade,1.053*shade,1.09*shade)
+   colour[4*i+3]=skinTone
+   if(head){
+    // Keep UVs continuous around both cheekbones. A front-facing mask
+    // fades to zero before the markings can reach the back of the head.
+    uv[2*i]=(128+x*1000)/1024
+    uv[2*i+1]=(512+T.MathUtils.clamp((y-1.55)*1000,4,252))/1024
+   }
+  }else if((hex===hair&&y>1.51&&name!=='punk-f')||
+   (name==='punk-f'&&hex===coat&&y>1.55)||(name==='punk'&&hex===0x7d2635)){
+   const shade=.5+.68*T.MathUtils.smoothstep(y,1.54,1.85)+.106*Math.sin(127*x+66*z)
+   c.setRGB(shade,shade,shade)
+   colour[4*i+3]=hairTone
+   // Project fine strokes from the crown down either side of each lock.
+   uv[2*i]=(128+T.MathUtils.clamp((x-.74*z+.04)*493,-119,119))/1024
+   uv[2*i+1]=T.MathUtils.clamp((y-1.5)*1024,6,504)/1024
+  }else if(slot){
    const arm=Math.abs(x)
    const fold=Math.exp(-((arm-.42)**2)/.018)+.74*Math.exp(-((y-1.04)**2)/.006)
-   const light=.9+.075*normal.getY(i)-.15*fold*(1+Math.sin(arm*119+y*92+z*74))
+   const light=.89+.12*normal.getY(i)-.14*fold*(1+Math.sin(arm*119+y*92+z*74))-
+    .26*(1-T.MathUtils.smoothstep(y,.02,.13))
    c.setRGB(light,light,light)
-   colour[4*i+3]=1
-   if(name.startsWith('suit')||name==='hoodie'||name==='casual'){
+   colour[4*i+3]=slot
+   if(slot===top&&(name.startsWith('suit')||name==='hoodie'||name.startsWith('casual'))){
     const column=name.startsWith('suit')?1:name==='hoodie'?2:3
     uv[2*i]=(column*256+128+T.MathUtils.clamp(x*666,-125,125))/1024
-    uv[2*i+1]=T.MathUtils.clamp((y-.987)*924,4,508)/512
+    uv[2*i+1]=T.MathUtils.clamp((y-.987)*924,4,508)/1024
    }
-  }else if(name==='hoodie'&&hex===coat&&y<.2){
-   c.setHex(z<.05?0x393841:0x604237)
   }
   c.toArray(colour,4*i)
  }
@@ -176,6 +219,26 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
  const primary=Uint32Array.from(kept)
  const xyz=new Float32Array(n*3),norm=new Float32Array(n*3)
  xyz.set(position.array);norm.set(normal.array)
+ // Soften hard splits between the sculpted locks with the curvature of
+ // the whole haircut. Leave the tips, hats and shorter facial hair alone.
+ const radial=new T.Vector3(),base=new T.Vector3()
+ const feet:number[][]=[[],[]]
+ for(let i=0;i<position.count;i++){
+  const x=position.getX(i),y=position.getY(i),z=position.getZ(i)
+  if(y<.11)feet[Number(x>0)].push(i)
+  if(colour[4*i+3]===skinTone&&y>1.56&&Math.abs(x)<.11&&z>.085){
+   // Smooth the split normals on the bridge of the nose and chin while
+   // retaining the strong angle beneath the jaw.
+   radial.set(x,(y-1.68)*.67,z-.074).normalize()
+   const bridge=1-T.MathUtils.smoothstep(Math.abs(x),.012,.034)
+   base.fromBufferAttribute(normal,i)
+   base.lerp(radial,.34+.31*bridge).normalize().toArray(norm,3*i)
+  }
+  if(colour[4*i+3]!==hairTone||name.startsWith('punk')||name==='worker')continue
+  radial.set(x,(y-1.695)*.72,z-.039).normalize()
+  base.fromBufferAttribute(normal,i)
+  base.lerp(radial,.62*T.MathUtils.smoothstep(y,1.53,1.68)).normalize().toArray(norm,3*i)
+ }
  xyz.set(kit.xyz,position.count*3);norm.set(kit.norm,position.count*3)
  colour.set(kit.colour,position.count*4)
  for(let i=position.count;i<body;i++){
@@ -204,8 +267,13 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
  const clips:[string,number][]=[['Idle',4],['Walk',16],['Run',12],['StandUp',2],['Interact',2]]
  const stride=2048*Math.ceil(n/2048),frames=clips.reduce((sum,c)=>sum+c[1],0)
  const poses=new Uint16Array(8*stride*frames)
+ const soles=new Float32Array(6*frames)
  const half=T.DataUtils.toHalfFloat
  const hands=p.skeleton.bones.filter(b=>b.name.startsWith('Wrist'))
+ const head=p.skeleton.getBoneByName('Head')!,neck=p.skeleton.getBoneByName('Neck')!,chest=p.skeleton.getBoneByName('Chest')!
+ const legs=p.skeleton.bones.filter(b=>/^(Foot|LowerLeg)/.test(b.name))
+ const jointsToRestore=[head,neck,chest,...legs,...hands,...hands.map(wrist=>wrist.parent!)]
+ const rest=jointsToRestore.map(()=>new T.Matrix4())
  const fingers=p.skeleton.bones.filter(b=>/^(Index|Middle|Ring|Pinky)[234]/.test(b.name))
  const original=fingers.map(()=>new T.Quaternion())
  let row=0
@@ -217,16 +285,28 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
    const t=seated?0:pole?.5:(frame/count+(clip==='Run'?11/24:0))%1
    action.time=action.getClip().duration*t
    mixer.update(0)
+   for(let j=0;j<rest.length;j++){
+    const b=jointsToRestore[j]
+    rest[j].compose(b.position,b.quaternion,b.scale)
+   }
+   const [yaw,pitch,left,right]=seatedPose[name]
    if(seated||pole){
     const nod=frame===0?1:-1
-    const [yaw,pitch,left,right]=seatedPose[name]
-    p.skeleton.getBoneByName('Head')!.rotateY((seated?yaw:0)+nod*.14)
-    p.skeleton.getBoneByName('Neck')!.rotateX((seated?pitch:.025)+nod*.044)
+    head.rotateY((seated?yaw:0)+nod*.14)
+    neck.rotateX((seated?pitch*1.19:.025)+nod*.044)
     if(seated){
-     p.skeleton.getBoneByName('Chest')!.rotateX(nod*.024+pitch*.21)
+     chest.rotateX(nod*.024+pitch*.66)
+     // Offset one heel and vary toe-out without narrowing the aisle.
+     const retreat=.031+.04*Math.abs(yaw),turn=.062+.21*Math.abs(pitch)
+     settleFoot(p.skeleton,'L',yaw*.031,yaw>0?-retreat:-.004,turn)
+     settleFoot(p.skeleton,'R',yaw*.031,yaw<0?-retreat:-.004,-turn*.74)
      hand(p.skeleton,'L',new T.Vector3().fromArray(left),false,left[3])
      hand(p.skeleton,'R',new T.Vector3().fromArray(right),false,right[3])
     }else hand(p.skeleton,'R',new T.Vector3(-.198,1.354,.476),true)
+   }else{
+    const idle=clip==='Idle'
+    head.rotateY(yaw*(idle?.69:.22)+(idle?.17*Math.sin(t*2*Math.PI):0))
+    neck.rotateX(pitch*(idle?.46:.22))
    }
    // Relax the outstretched fingers. Restore local transforms immediately
    // after skinning, including joints with no keyframes of their own.
@@ -240,7 +320,10 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
    }
    g.scene.updateMatrixWorld(true)
    p.skeleton.update()
-   for(const wrist of hands)wrist.scale.multiplyScalar(1/.805)
+   for(let j=0;j<rest.length;j++){
+    const b=jointsToRestore[j]
+    rest[j].decompose(b.position,b.quaternion,b.scale)
+   }
    for(let j=0;j<fingers.length;j++)fingers[j].quaternion.copy(original[j])
    const bone=p.skeleton.boneMatrices!
    let floor=Infinity,seat=Infinity
@@ -296,11 +379,25 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
     }
     poses[i]=half(y)
    }
+   // Average just the lowest 15 mm, so the contact moves from heel to
+   // toe as each foot rolls. Keep the height for fading a lifted foot.
+   for(let side=0;side<2;side++){
+    const at=row/(8*stride)*6+3*side
+    let x=0,z=0,y=Infinity,count=0
+    for(const i of feet[side])y=Math.min(y,T.DataUtils.fromHalfFloat(poses[row+4*i+1]))
+    for(const i of feet[side]){
+     const a=row+4*i
+     if(T.DataUtils.fromHalfFloat(poses[a+1])>y+.015)continue
+     x+=T.DataUtils.fromHalfFloat(poses[a]);z+=T.DataUtils.fromHalfFloat(poses[a+2])
+     count++
+    }
+    soles[at]=x/count;soles[at+1]=y;soles[at+2]=z/count
+   }
    row+=8*stride
   }
   action.stop()
  }
- return {position:xyz,normal:norm,near,mid,colour,uv,poses,stride,frames}
+ return {position:xyz,normal:norm,near,mid,colour,uv,poses,soles,stride,frames}
 }
 
 if(typeof self!=='undefined'&&typeof document==='undefined'){

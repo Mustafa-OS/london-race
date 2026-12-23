@@ -1,10 +1,10 @@
 import * as T from 'three/webgpu'
-import {attribute,ivec2,mix,positionGeometry,smoothstep,texture,textureLoad,transformNormalToView,varying,vec3,vertexIndex} from 'three/tsl'
+import {attribute,ivec2,mix,positionGeometry,smoothstep,texture,textureLoad,transformNormalToView,varying,vec2,vec3,vertexIndex} from 'three/tsl'
 import type {Baked} from './crowd.worker'
 
 export type CrowdMember={
  x:number,y:number,z:number,yaw:number,scale:number,style:number,
- phase:number,pace:number,slopeX?:number,slopeZ?:number,pose?:'seated'|'pole'
+ phase:number,pace:number,slopeX?:number,slopeZ?:number,pose?:'seated'|'pole',carrying?:boolean
 }
 // Return a floor origin for a rider's right hand around a 34 mm pole.
 export function poleStance(xPole:number,zPole:number,yaw:number,scale=.94){
@@ -13,20 +13,55 @@ export function poleStance(xPole:number,zPole:number,yaw:number,scale=.94){
 }
 const names=['casual-f','casual','formal','hoodie','suit-f','suit','worker-f','worker','punk-f','punk']
 const styles=[0,1,4,5,2,3,1,0,3,4,5,2,6,7,8,9,4,1,2,5,3,0,4,5]
+export function rigOf(style:number){return styles[(style>>>0)%styles.length]}
+export function luggage(style:number){
+ const rig=rigOf(style)
+ if(rig===0||rig===4||rig===5)return 'satchel'
+ if(rig===1||rig===3||rig===9)return 'backpack'
+}
 // First frame of each sequence baked in crowd.worker.ts. Each frame
 // consumes one block of positions followed by a block of normals.
 const walkStart=4,runStart=20,seatStart=32,poleStart=34
 const swatches=[
- [0x234169,0x933e34,0xc69a5b,0x1d615e,0x454c58,0x8b6444,0xe4d6c3,0x7b3e56,0x96779a,0x24364b],
+ [0x234169,0x933e34,0xb6894e,0x1d615e,0x454c58,0x8b6444,0xd8cfbf,0x7b3e56,0x89758c,0x24364b,0x9db1b9,0x3d5547],
  [0x4f4250,0x27354b,0x403e42,0x5a564b,0x243945,0x222329,0x3e4549,0x493433,0x214446,0x30364a],
  [0xb9632a,0x1c4b65,0x2a5450,0xae5728],
- [0x652462,0x1b2b36,0x222223,0x732337,0x294761]
+ [0x652462,0x1b2b36,0x222223,0x732337,0x294761],
+ [0xe4ad89,0x814b38,0xad7151,0x643b2d,0xd28e68,0xc9886a,0xeab896,0xd2a381,0xe0aa8e,0xc3906a],
+ [0x2a1f1a,0x66412d,0x76422e,0x40342d,0x8f7047,0x302624,0x1d1918,0x574337,0x857d73,0x493224],
+ [0x343b44,0x253452,0x54423b,0x283047,0x3e4856,0x252224,0x5c5a51,0x565039,0x43556e,0x202931],
+ [0x3c2a23,0x1b1b1f,0x553628,0x4a2630,0x28242a,0x303643,0x473632,0x2b3031,0x1e2226,0x304661,0x803b38,0xa8a498]
 ].map(row=>row.map(c=>new T.Color(c)))
+
+type Look={rig:number,skin:T.Color,hair:T.Color,top:T.Color,trousers:T.Color,shoes:T.Color,face:number,width:number}
+const looks=new Map<number,Look>()
+// Keep the established role slots in the trains and platforms. Derive
+// independent dyes from the same stable identifier in every scene.
+export function wardrobe(style:number):Look{
+ const cached=looks.get(style)
+ if(cached)return cached
+ const rig=rigOf(style)
+ let seed=style
+ function pick(n:number){
+  seed=(Math.imul(seed,1664525)+1013904223)>>>0
+  return (seed>>>8)%n
+ }
+ const tops=swatches[rig<4?0:rig<6?1:rig<8?2:3]
+ const look={
+  rig,skin:swatches[4][pick(10)],hair:swatches[5][pick(10)],
+  top:tops[pick(tops.length)],trousers:swatches[6][pick(10)],
+  shoes:swatches[7][pick(rig===1||rig===3?12:9)],
+  face:pick(rig===2||names[rig].endsWith('-f')?6:8),width:.934+pick(16)*.009
+ }
+ if(looks.size>=1024)looks.clear()
+ looks.set(style,look)
+ return look
+}
 
 // Transparent paint over the original skin tones. UVs are projected onto
 // the head in bind space, so the details stay with the animated face.
 function tailoring(){
- const size=1024,pixels=new Uint8Array(size*512*4)
+ const size=1024,pixels=new Uint8Array(size*size*4)
  function brush(x:number,y:number,w:number,h:number,hex:number,opacity=1,curve=0,tilt=0){
   const c=new T.Color(hex)
   for(let i=-w;i<=w;i++){
@@ -43,23 +78,60 @@ function tailoring(){
    }
   }
  }
- for(const side of [-1,1]){
-  const x=side*37
-  brush(x,147,27,16,0x512519,.17,-1,side)
-  brush(47*side,113,22,11,0xda6750,.046,1,side)
-  brush(97*side,134,7,14,0x702f28,.47,-2,4*side)
-  brush(x,139,15,7,0x5b3026,1,-2,side)
-  brush(x,139,14,6,0xe0d8d2,1,-2,side)
-  brush(x,139,7,7,0x40291d)
-  brush(x,140,5,5,0x231a17)
-  brush(x,144,16,2,0x361f18,1,-6,side)
-  brush(x-2,142,2,2,0xffecd6)
-  brush(39*side,158,23,4,0x39281f,1,-5,-side)
-  brush(9*side,97,4,2,0x61291b,.57,0,side)
+ // Eight 256 px portraits in the upper half. Subtle sockets, lids,
+ // cheek flush and reflected pin lights keep the features legible at dusk.
+ for(let id=0;id<8;id++){
+  const u=id%4*256,v=512+Math.floor(id/4)*256
+  const brow=[0x473229,0x3c2821,0x684533,0x2b201b][id%4]
+  const iris=[0x483026,0x384b4c,0x504337,0x30221d][id%4]
+  const space=[36,37,34,39,35,36,37,35][id],rise=[2,5,1,4,6,3,1,4][id]
+  for(const side of [-1,1]){
+   const x=u+side*space,y=v+137+id%3,h=id%3===0?6:7
+   for(let k=0;k<8;k++){
+    brush(x,y+6,30-k,20-k,0x512519,.043,-1,side)
+    brush(u+47*side,v+113,29-k,18-k,0xd4523c,.012,1,side)
+    brush(u+14*side,v+111,8,21-k,0x642b1d,.021,0,side)
+   }
+   brush(u+91*side,v+134,7,14,0x702f28,.47,-2,4*side)
+   brush(x,y,16,h,0x5b3026,1,-2,side)
+   brush(x,y,15,h-1,0xe0d8d2,1,-2,side)
+   brush(x,y,7,h,iris)
+   brush(x,y+1,4,4,0x201814)
+   brush(x,y+5,16,2,0x361f18,1,-6,side)
+   brush(x,y+9,16,1,0x633b2a,.47,-6,side)
+   brush(x-2,y+3,2,2,0xffecd6)
+   brush(x+side,v+156+rise,23,id>5?5:4,brow,.91,-rise,-side)
+   brush(u+9*side,v+97,4,2,0x61291b,.57,0,side)
+   if(id===1||id===5){
+    for(let t=0;t<140;t++){
+     const a=t*Math.PI/70
+     brush(x+Math.round(27*Math.sin(a)),y-2+Math.round(19*Math.cos(a)),2,2,0x272127,.78)
+    }
+    brush(x+side*38,y+4,12,2,0x352b27,.91)
+    brush(x-12,y+10,7,2,0xf7f4e3,.39,0,2)
+   }
+   if(id>=6){
+    brush(u+15*side,v+82,20,6,brow,.61,-4,-side*3)
+    if(id===6)for(let k=0;k<9;k++){
+     brush(u+45*side,v+69,18-k,39-k,brow,.094,0,side*17)
+     brush(u+19*side,v+43,27-k,15-k,brow,.13,2,side*8)
+    }
+   }
+  }
+  if(id===1||id===5)brush(u,v+142,12,2,0x2d2523,.95,-3)
+  const curve=id%3===0?1:5
+  brush(u,v+70,24+id%4,6,0xa54c45,id===4?.72:.46,curve)
+  brush(u,v+71,25+id%4,2,0x522a27,.91,curve,1)
+  brush(u,v+58,17,4,0x74392c,.28,1)
  }
- brush(0,70,24,6,0xb05e53,.44,4)
- brush(0,70,25,2,0x522a27,.92,5,1)
- brush(0,58,17,4,0x74392c,.26,1)
+ // A fine lock pattern in bind space, including alternating ribbons of
+ // shine. It modulates each person's own hair colour on all sides.
+ for(let j=2;j<510;j++)for(let i=2;i<254;i++){
+  const wave=i+9*Math.sin(.014*j+i*.006)+4*Math.sin(.031*j)
+  const level=123+16*Math.sin(wave*.37)+23*Math.sin(wave*1.62)+11*Math.sin(wave*2.84)
+  const k=4*(size*j+i)
+  pixels[k]=pixels[k+1]=pixels[k+2]=level;pixels[k+3]=255
+ }
  // The other three columns are projected in bind space onto jackets,
  // hoodies and T-shirts. Lapel edges, pocket welts and stitched seams
  // follow the fabric as it bends at the waist.
@@ -98,7 +170,7 @@ function tailoring(){
  stitch(1,42,315,85,320,2,linen,.076)
  stitch(2,-88,75,88,75,2,ink,.13)
  for(const y of [293,311,341])stitch(3,-106,y,106,y,4,linen,.11)
- const t=new T.DataTexture(pixels,size,512)
+ const t=new T.DataTexture(pixels,size,size)
  t.magFilter=T.LinearFilter
  t.minFilter=T.LinearMipmapLinearFilter
  t.generateMipmaps=t.needsUpdate=true
@@ -113,6 +185,9 @@ function appearance(b:Baked,face:T.Texture){
  const m=new T.MeshStandardNodeMaterial({roughness:.78})
  const centre=attribute('feet','vec4'),pose=attribute('pose','vec4')
  const swatch=attribute('swatch','vec4'),pigment=attribute('pigment','vec4')
+ const skin=attribute('skinTone','vec4'),hair=attribute('hairTone','vec4')
+ const trousers=attribute('trousers','vec4'),shoes=attribute('shoes','vec4')
+ const fit=attribute('fit','vec3')
  const i=vertexIndex.toFloat()
  const col=i.mod(2048),row=i.div(2048).floor()
  const rows=b.stride/2048
@@ -121,7 +196,8 @@ function appearance(b:Baked,face:T.Texture){
   const p=textureLoad(atlas,ivec2(col.toInt(),at.add(pose.z).toInt())).xyz
   const q=textureLoad(atlas,ivec2(col.toInt(),at.add(pose.w).toInt())).xyz
   const v=mix(p,q,swatch.w)
-  return vec3(v.x.mul(pose.x).add(v.z.mul(pose.y)),v.y,v.z.mul(pose.x).sub(v.x.mul(pose.y)))
+  const x=offset?v.x.div(fit.x):v.x.mul(fit.x)
+  return vec3(x.mul(pose.x).add(v.z.mul(pose.y)),v.y,v.z.mul(pose.x).sub(x.mul(pose.y)))
  }
  const hidden=pigment.a.lessThan(0).and(centre.w.lessThan(0))
  const seated=pose.z.greaterThanEqual(2*seatStart*rows).and(pose.z.lessThan(2*poleStart*rows))
@@ -129,13 +205,25 @@ function appearance(b:Baked,face:T.Texture){
  // Sitting members use the floor directly beneath the seat centre.
  // Keep the soles at zero and the seat at .45 m for every body scale.
  const cushion=seated.select(point.y.min(.45).mul(scale.oneMinus()),0)
- const vertex=point.mul(scale).add(vec3(0,cushion,0))
+ // Follow the actual grade under both shoes, tapering to zero at the
+ // hips. The upper body stays upright even on the arched bridges.
+ const grade=point.x.mul(fit.y).add(point.z.mul(fit.z)).mul(scale)
+ const elevation=grade.mul(smoothstep(.12,.96,point.y).oneMinus()).add(cushion)
+ const vertex=point.mul(scale).add(vec3(0,elevation,0))
  m.positionNode=hidden.select(vec3(0),vertex).add(centre.xyz)
  m.normalNode=varying(transformNormalToView(sample(rows))).normalize()
- const paint=texture(face)
- const colour=varying(mix(pigment.rgb,pigment.rgb.mul(swatch.rgb),pigment.a.max(0)))
- const front=varying(smoothstep(.048,.109,positionGeometry.z))
- m.colorNode=mix(colour,paint.rgb,paint.a.mul(front))
+ const slot=pigment.a
+ const dye=slot.equal(1).select(swatch.rgb,slot.equal(2).select(skin.rgb,slot.equal(3).select(hair.rgb,
+  slot.equal(4).select(trousers.rgb,slot.equal(5).select(shoes.rgb,vec3(1))))))
+ const colour=varying(pigment.rgb.mul(dye))
+ const uv=attribute('uv','vec2')
+ const portrait=uv.y.greaterThan(.5)
+ const coords=varying(portrait.select(uv.add(vec2(skin.w,hair.w)),uv))
+ const paint=texture(face,coords)
+ const isHair=slot.equal(3)
+ const front=varying(isHair.select(1,uv.x.greaterThan(0).select(smoothstep(.054,.112,positionGeometry.z),0)))
+ const strands=varying(isHair.select(1,0))
+ m.colorNode=mix(colour,mix(paint.rgb,colour.mul(paint.rgb).mul(2),strands),paint.a.mul(front))
  return m
 }
 
@@ -164,7 +252,7 @@ async function loadPeople(){
     position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3),
     pigment:new T.BufferAttribute(b.colour,4),uv:new T.BufferAttribute(b.uv,2)
    }
-   costumes.push({stride:b.stride,material:appearance(b,face),attributes,
+   costumes.push({stride:b.stride,soles:b.soles,material:appearance(b,face),attributes,
     near:new T.BufferAttribute(b.near,1),mid:new T.BufferAttribute(b.mid,1)})
   }
   return costumes
@@ -177,19 +265,25 @@ function batch(b:Costume,near:boolean,capacity:number){
  const g=new T.InstancedBufferGeometry()
  g.setIndex(near?b.near:b.mid)
  for(const [name,attribute] of Object.entries(b.attributes))g.setAttribute(name,attribute)
- const instance=new T.InstancedInterleavedBuffer(new Float32Array(capacity*12),12)
+ const stride=31
+ const instance=new T.InstancedInterleavedBuffer(new Float32Array(capacity*stride),stride)
  instance.setUsage(T.DynamicDrawUsage)
  g.setAttribute('feet',new T.InterleavedBufferAttribute(instance,4,0))
  g.setAttribute('pose',new T.InterleavedBufferAttribute(instance,4,4))
  g.setAttribute('swatch',new T.InterleavedBufferAttribute(instance,4,8))
+ g.setAttribute('skinTone',new T.InterleavedBufferAttribute(instance,4,12))
+ g.setAttribute('hairTone',new T.InterleavedBufferAttribute(instance,4,16))
+ g.setAttribute('trousers',new T.InterleavedBufferAttribute(instance,4,20))
+ g.setAttribute('shoes',new T.InterleavedBufferAttribute(instance,4,24))
+ g.setAttribute('fit',new T.InterleavedBufferAttribute(instance,3,28))
  g.instanceCount=0
  const mesh=new T.Mesh(g,b.material)
  mesh.receiveShadow=true
  mesh.frustumCulled=false
  mesh.name=near?'Street faces':'Passing crowd'
- function write(p:CrowdMember,c:T.Color){
-  const j=g.instanceCount++*12,a=instance.array
-  const carrying=p.pose!=='seated'&&(p.style&256)!==0
+ function write(p:CrowdMember,look:Look,shadow:T.InstancedMesh,range:number){
+  const j=g.instanceCount++*stride,a=instance.array
+  const carrying=p.pose!=='seated'&&(p.carrying??(p.style&256)!==0)
   a[j]=p.x;a[j+1]=p.y;a[j+2]=p.z;a[j+3]=carrying?p.scale:-p.scale
   a[j+4]=Math.cos(p.yaw);a[j+5]=Math.sin(p.yaw)
   // Interpolate neighbouring samples. During starts and stops blend
@@ -209,14 +303,54 @@ function batch(b:Costume,near:boolean,capacity:number){
    t=T.MathUtils.smoothstep(p.pace,1.88,2.35)
   }
   a[j+6]=one*b.stride/1024;a[j+7]=two*b.stride/1024
-  a[j+8]=c.r;a[j+9]=c.g;a[j+10]=c.b;a[j+11]=t
+  look.top.toArray(a,j+8);a[j+11]=t
+  look.skin.toArray(a,j+12);a[j+15]=.25*(look.face%4)
+  look.hair.toArray(a,j+16);a[j+19]=.25*Math.floor(look.face/4)
+  look.trousers.toArray(a,j+20)
+  look.shoes.toArray(a,j+24)
+  const width=p.pose?1:look.width
+  a[j+28]=width;a[j+29]=p.slopeX??0;a[j+30]=p.slopeZ??0
+  if(range<55*55)footfalls(shadow,p,width,a[j+4],a[j+5],b.soles,one,two,t,range<26*26)
  }
  return {mesh,write,flush(){
   mesh.visible=g.instanceCount>0
-  if(mesh.visible)instance.needsUpdate=true
+  if(mesh.visible){
+   // Each costume reserves enough room for the entire crowd. Upload
+   // just the packed prefix occupied by this costume this frame.
+   instance.clearUpdateRanges()
+   instance.addUpdateRange(0,g.instanceCount*stride)
+   instance.needsUpdate=true
+  }
  }}
 }
 
+const shadowMatrix=new T.Matrix4()
+function footfalls(mesh:T.InstancedMesh,p:CrowdMember,width:number,c:number,s:number,soles:Float32Array,
+ one:number,two:number,t:number,near:boolean){
+ const gradeX=p.slopeX??0,gradeZ=p.slopeZ??0
+ const across=c*gradeX-s*gradeZ,along=s*gradeX+c*gradeZ
+ function stamp(x:number,z:number,w:number,d:number){
+  const dx=c*x+s*z,dz=c*z-s*x
+  shadowMatrix.set(
+   c*w,0,s*d,p.x+dx,
+   across*w,1,along*d,p.y+.013+dx*gradeX+dz*gradeZ,
+   -s*w,0,c*d,p.z+dz,
+   0,0,0,1)
+  mesh.setMatrixAt(mesh.count++,shadowMatrix)
+ }
+ const scale=p.scale
+ stamp(0,p.pose==='seated'?.42*scale:0,.98*scale,1.13*scale)
+ if(!near)return
+ for(let side=0;side<2;side++){
+  const a=6*one+side*3,b=6*two+side*3
+  const y=soles[a+1]*(1-t)+soles[b+1]*t
+  const weight=scale*(1-T.MathUtils.smoothstep(y,.008,.122))
+  if(weight<.04)continue
+  const x=(soles[a]*(1-t)+soles[b]*t)*scale*width
+  const z=(soles[a+2]*(1-t)+soles[b+2]*t)*scale
+  stamp(x,z,.37*weight,.54*weight)
+ }
+}
 function shadows(capacity:number){
  const g=new T.PlaneGeometry(1.08,1.27,8,8).rotateX(-Math.PI/2)
  const p=g.attributes.position,c=new T.BufferAttribute(new Float32Array(4*p.count),4)
@@ -225,7 +359,7 @@ function shadows(capacity:number){
  }
  g.setAttribute('color',c)
  const m=new T.MeshBasicMaterial({vertexColors:true,color:0x100f1b,transparent:true,depthWrite:false})
- const mesh=new T.InstancedMesh(g,m,capacity)
+ const mesh=new T.InstancedMesh(g,m,capacity*3)
  mesh.frustumCulled=false
  mesh.count=0
  mesh.name='Footfalls'
@@ -240,7 +374,7 @@ export function crowd(scene:T.Object3D,capacity=96){
  root.name='Pedestrians'
  scene.add(root)
  const batches:ReturnType<typeof batch>[]=[]
- const shadow=shadows(capacity),matrix=new T.Matrix4()
+ const shadow=shadows(capacity)
  let loading:Promise<void>|undefined
  async function setup(){
   const costumes=await (people??=loadPeople())
@@ -258,23 +392,16 @@ export function crowd(scene:T.Object3D,capacity=96){
   for(const b of batches)b.mesh.geometry.instanceCount=0
   for(let i=0;i<Math.min(capacity,agents.length);i++){
    const p=agents[i]
-   const style=p.style>>>0
-   const id=styles[style%styles.length]
-   const dyes=swatches[id<4?0:id<6?1:id<8?2:3]
-   const dye=dyes[Math.floor(style/styles.length)%dyes.length]
+   const look=wardrobe(p.style)
    const range=(p.x-eye.x)**2+(p.z-eye.z)**2
-   batches[2*id+(range<26*26?0:1)].write(p,dye)
-   if(range<55*55){
-    matrix.makeRotationY(p.yaw)
-    const a=matrix.elements
-    a[1]=a[0]*(p.slopeX??0)+a[2]*(p.slopeZ??0)
-    a[9]=a[8]*(p.slopeX??0)+a[10]*(p.slopeZ??0)
-    const d=p.pose==='seated'?.42*p.scale:0
-    shadow.setMatrixAt(shadow.count++,matrix.setPosition(p.x+d*a[8],p.y+.016,p.z+d*a[10]))
-   }
+   batches[2*look.rig+(range<26*26?0:1)].write(p,look,shadow,range)
   }
   shadow.visible=shadow.count>0
-  if(shadow.visible)shadow.instanceMatrix.needsUpdate=true
+  if(shadow.visible){
+   shadow.instanceMatrix.clearUpdateRanges()
+   shadow.instanceMatrix.addUpdateRange(0,shadow.count*16)
+   shadow.instanceMatrix.needsUpdate=true
+  }
   for(const b of batches)b.flush()
  }
  return {root,ready:()=>loading??=setup(),update}
