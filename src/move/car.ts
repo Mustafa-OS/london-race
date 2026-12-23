@@ -13,6 +13,16 @@ export class Car implements Vehicle{
  kind:Vehicle['kind']='car'
  speed=0
  steer=0
+ // Slip angle is the difference between direction of travel and heading.
+ slip=0
+ longitudinal=0
+ lateral=0
+ throttle=0
+ private reverseHold=0
+ clearMotion(){
+  this.reverseHold=this.slip=this.longitudinal=this.lateral=this.throttle=this.speed=this.steer=0
+  this.velocity.setScalar(0)
+ }
  angle=Math.PI/2-.019
  position=new Vector3(45,9.77,-7)
  velocity=new Vector3()
@@ -20,27 +30,58 @@ export class Car implements Vehicle{
  falls=0
  vista=0
  constructor(public world:TileWorld){}
- reset(){this.position.copy(this.world.safeSpotNear(this.position.x,this.position.z));this.speed=0;this.velocity.setScalar(0)}
+ reset(){this.position.copy(this.world.safeSpotNear(this.position.x,this.position.z));this.clearMotion()}
  step(input:DriveInput){
   const {world:w,tune:t,position:p}=this
   const dt=1/60
   const slow=(amount:number)=>Math.sign(this.speed)*Math.max(0,Math.abs(this.speed)-dt*amount)
-  if(input.handbrake)this.speed=slow(t.brake*.75)
-  else if(input.brake)this.speed=this.speed>0?slow(t.brake*input.brake):Math.max(-t.reverse,this.speed-input.brake*t.accel*dt*.6)
-  else if(input.throttle)this.speed=Math.min(t.max,this.speed+dt*t.accel*(1-.55*Math.abs(this.speed)/t.max)*input.throttle)
-  else this.speed=slow(t.coast)
+  const v0=this.speed
+  const car=this.kind==='car'
+  const lock=car&&input.handbrake&&v0>4
+  this.throttle=input.throttle
+  if(!input.brake)this.reverseHold=0
+  // At a stop allow time to release the service brake before backing up.
+  if(input.handbrake){
+   const braking=lock&&input.throttle?.36:.75
+   this.speed=slow(t.brake*braking)
+  }else if(input.brake){
+   if(this.speed>0){
+    this.speed=slow(t.brake*input.brake)
+    if(this.speed===0)this.reverseHold=12
+   }else if(this.reverseHold)this.reverseHold--
+   else this.speed=Math.max(-t.reverse,this.speed-input.brake*t.accel*dt*.6)
+  }else if(input.throttle){
+   this.speed=v0<0?slow(t.brake*input.throttle):Math.min(t.max,this.speed+dt*t.accel*(1-.55*Math.abs(this.speed)/t.max)*input.throttle)
+  }else this.speed=slow(t.coast)
   this.steer+=(input.steer-this.steer)*t.response
-  this.angle-=dt*t.turn*this.steer*Math.tanh(this.speed/5)/(1+Math.abs(this.speed)*.027)*(input.handbrake?t.slide:1)
-  const dx=-Math.sin(this.angle),dz=-Math.cos(this.angle)
+  const yaw=dt*t.turn*this.steer*Math.tanh(this.speed/5)/(1+Math.abs(this.speed)*.027)
+  const spin=yaw*(lock?1+(t.slide-1)*Math.min(1,(v0-4)*.16):1)
+  this.angle-=spin
+  // The locked rear tyres can slew out while the mass keeps moving along
+  // the previous tangent. Unwind more quickly under countersteer.
+  const old=this.slip
+  if(lock){
+   const max=Math.min(.85,(v0-4)*.064)*(.64+.18*t.slide)
+   this.slip=Math.max(-max,Math.min(max,(old+spin)*Math.exp(-dt*.78)))
+  }else if(old){
+   const k=old*this.steer<0?11:5.7
+   this.slip=Math.abs(old)<.0001||this.speed<1?0:old*Math.exp(-dt*k)
+  }
+  if(this.slip)this.speed=slow(3.8*Math.abs(this.slip))
+  this.longitudinal=(this.speed-v0)/dt
+  this.lateral=(spin+old-this.slip)*this.speed/dt
+  const dx=-Math.sin(this.angle+this.slip),dz=-Math.cos(this.angle+this.slip)
   const ready=w.readyAt({x:p.x+dx*this.speed*.65,z:p.z+dz*this.speed*.65})
   this.speed=guardSpeed(this.speed,ready)
   this.velocity.set(dx*this.speed,0,dz*this.speed)
   const x=p.x+this.velocity.x*dt,z=p.z+this.velocity.z*dt
-  if(!w.readyAt({x,z})){this.speed=0;return}
+  if(!w.readyAt({x,z})){this.clearMotion();return}
   const {kind,y}=w.surface(x,z,p.y)
   const span=bridge(x,z)
   if(span&&Math.abs(z+11.8-.019*(x+35))>11.6||!span&&w.solid(x,z,this.kind==='car'?1:.4)||this.kind==='car'&&kind===3){
-   this.speed*=-t.bounce
+   this.speed=Math.max(-t.reverse,-this.speed*t.bounce)
+   this.slip=0
+   this.velocity.setScalar(0)
    return
   }
   if(kind!==1&&kind!==3&&w.wet(x,z)){this.falls++;this.reset();return}

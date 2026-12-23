@@ -17,12 +17,14 @@ export const optionsAt=(p:Point,hubs:Hub[])=>hubs.filter(h=>distance(h.p,p)<=h.r
 export const canSwap=(a:Mode,b:Mode,offers:Mode[])=>a!==b&&offers.includes(b)
 export function boatStep(c:Car,input:DriveInput){
  const {world:w,position:p}=c,t=tunings.boat
+ c.throttle=input.throttle
  c.steer+=(input.steer-c.steer)*t.response
  c.angle-=c.steer*t.turn/60
  c.speed=Math.max(-t.reverse,Math.min(t.max,c.speed+(input.throttle*t.accel-input.brake*t.brake)/60))
- if(!input.throttle&&!input.brake)c.speed*=.996
+ if(input.handbrake)c.speed=Math.sign(c.speed)*Math.max(0,Math.abs(c.speed)-.208)
+ else if(!input.throttle&&!input.brake)c.speed*=.996
  c.velocity.set(-Math.sin(c.angle)*c.speed,0,-Math.cos(c.angle)*c.speed)
  const x=p.x+c.velocity.x/60,z=p.z+c.velocity.z/60
  if(w.wet(x,z)&&inside(x,z,w.places.bounds))p.set(x,w.index.water,z)
- else c.speed*=-.38
+ else c.speed=Math.max(-t.reverse,-c.speed*.38)
 }

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {Car} from './car'
+import {bikeGrade} from './suspension'
 import {fixed} from './loop'
 import {chase} from './chaseCamera'
 import {controls,type DriveInput} from './input'
@@ -19,7 +20,7 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
  const rigs={hatch:await vehicle('hatch'),sport:await vehicle('sport'),electric:await vehicle('electric'),taxi:await vehicle('taxi'),bike:bike(),boat:boat(prefs)}
  let mode:Mode='hatch',rig=rigs[mode] as typeof rigs[Mode]
  let walking=false,braking=false,pending=false,foot:Foot
- let started=false
+ let started=false,pan=0,rear=false
  function ready(){
   started=true
   return Promise.all([human.ready(),rigs.bike.ready(),rigs.boat.ready(),rig.ready()])
@@ -37,11 +38,12 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    car.angle=foot.facing
    return
   }
+  pan=input.look??0;rear=!!input.rear
   braking=pending||input.brake>0||input.handbrake
   if(mode==='boat'){
    if(pending)car.speed=Math.sign(car.speed)*Math.max(0,Math.abs(car.speed)-.184)
    boatStep(car,pending?stop:input)
-  }else if(car.speed||input.throttle||braking||car.steer||input.steer)car.step(pending?stop:input)
+  }else if(car.speed||input.throttle||braking||car.steer||input.steer||car.longitudinal||car.lateral)car.step(pending?stop:input)
  })
  chase(camera,car,1)
  return {car,model,rigs,human,ready,get mode(){return mode},get walking(){return walking},get foot(){return foot},
@@ -49,15 +51,16 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
   configure(space:WalkSpace){foot=new Foot(car.position,space)},
   beginFoot(p:T.Vector3,yaw=car.angle){
    walking=true;model.visible=pending=false
-   car.speed=car.steer=car.vista=0;car.angle=yaw;car.velocity.setScalar(0)
+   car.clearMotion();car.vista=0;car.angle=yaw
    foot.start(p,yaw);look.start(p,yaw)
    human.update(0,p,yaw,0,true,0,look.update(foot,0))
   },
   use(next:Mode,id=''){
    walking=pending=human.root.visible=false;model.visible=true
+   pan=0;rear=false
    mode=next;car.tune=tunings[next]
    car.kind=mode==='boat'||mode==='bike'?mode:'car'
-   car.speed=car.steer=0;car.velocity.setScalar(0)
+   car.clearMotion()
    model.remove(rig.root);rig=rigs[mode];model.add(rig.root)
    if(car.kind==='car')tint(rig.root,id)
    if(started)void rig.ready().catch(e=>console.warn('Driver unavailable',e))
@@ -71,8 +74,9 @@ export async function drive(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    }else{
     model.position.copy(car.position)
     model.rotation.y=car.angle
+    if(mode==='bike')bikeGrade(car,rig.root)
     rig.update(car,dt,braking)
-    chase(camera,car,dt,Number(prefs.camera))
+    chase(camera,car,dt,Number(prefs.camera),pan,rear)
    }
   }
  }
