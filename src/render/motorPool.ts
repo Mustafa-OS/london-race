@@ -261,7 +261,7 @@ function pause(){
  })
 }
 
-export function motorPool(scene:T.Scene,player:Player,bus:T.Group,camera?:T.Camera,useReflections=false){
+export function motorPool(scene:T.Scene,player:Pick<Player,'rigs'>,bus:T.Group,camera?:T.Camera,useReflections=false){
  const group=new T.Group()
  group.name='Road users'
  const layers=new RoadLayers(group)

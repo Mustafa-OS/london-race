@@ -11,6 +11,9 @@ export const landmarks:Record<string,[string,number,number]>={
  pauls:["St Paul's",1556.8,-1493],shard:['The Shard',2403.7,-478.1],millennium:['Millennium Bridge',1553.9,-1026],tate:['Tate Modern',1503,-837],
  fortress:['Tower of London',3116,-898.3],towerbridge:['Tower Bridge',3173.07,-615.04]
 }
+// Keep the full hand-built model for close views and swap only after
+// the replacement has loaded. The largest parks extend far from their pin.
+export const horizon:Record<string,number>={palace:630,abbey:500,james:820,piccadilly:540,trafalgar:580,fortress:610,pauls:590,towerbridge:690,hyde:1600,millennium:690,arch:470}
 const model=async (name:string)=>(await loader.loadAsync('/art/'+name+'.glb')).scene
 export async function icons(scene:T.Scene,world:TileWorld){
  const centre=new T.Group()
@@ -20,6 +23,7 @@ export async function icons(scene:T.Scene,world:TileWorld){
  const movePods=capsules(centre,pod)
  const loaded=new Map<string,Promise<T.Group>>()
  const displayed=new Map<string,T.Group>()
+ const requested=new Map<string,string>()
  const rows=Object.entries(landmarks).filter(([id])=>id!=='eye')
  rows.push(['arch',['Wellington Arch',-2054.95,-148.59]])
  rows.push(['moored-east',['Belfast',2757,-722]])
@@ -31,7 +35,9 @@ export async function icons(scene:T.Scene,world:TileWorld){
    const d=Math.hypot(x-p.x,z-p.z)
    const span=id.startsWith('span-')
    const wanted=initial?d<520:d<(id==='shard'?3300:span?1530:1750)
-   if(wanted&&!loaded.has(id))loaded.set(id,model(id).then(m=>{
+   const asset=d>horizon[id]?id+'-horizon':id
+   requested.set(id,wanted?asset:'')
+   if(wanted&&!loaded.has(asset))loaded.set(asset,model(asset).then(m=>{
     if(id==='shard')m.traverse(o=>{
      if(o instanceof T.Mesh&&!o.material.emissive.getHex()){
       o.material.roughness=.17
@@ -46,11 +52,18 @@ export async function icons(scene:T.Scene,world:TileWorld){
      if(o.material.name==='45414a')roadFinish(o,world.road!,0x0b1c1c21)
      if(o.material.name==='a59584')roadFinish(o,world.road!,0x0d46413c)
     })
-    scene.add(m);displayed.set(id,m);return m
+    m.name=asset
+    m.visible=false
+    scene.add(m);return m
    }))
    const mesh=displayed.get(id)
    if(mesh)mesh.visible=d<(span?1580:2300)||id==='shard'
-   if(wanted)pending.push(loaded.get(id)!)
+   if(wanted&&mesh?.name!==asset)pending.push(loaded.get(asset)!.then(next=>{
+    if(requested.get(id)!==asset)return
+    const previous=displayed.get(id)
+    if(previous)previous.visible=false
+    displayed.set(id,next);next.visible=true
+   }))
   }
   return Promise.all(pending)
  }

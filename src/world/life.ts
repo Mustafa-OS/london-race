@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import type {Point} from './tiles'
-import type {Player} from '../move/drive'
+import type {Racer} from '../move/racer'
 import type {Parking} from './parking'
 import type {traffic} from './traffic'
 import {readLanes} from './laneGraph'
@@ -9,9 +9,10 @@ import {pedestrians} from './pedestrians'
 import {riverLife} from './riverLife'
 import {motorPool} from '../render/motorPool'
 
-export function neighbourhood(scene:T.Scene,player:Player,bus:Awaited<ReturnType<typeof traffic>>,parking:Parking,camera:T.PerspectiveCamera){
+export function neighbourhood(scene:T.Scene,player:Racer,bus:Awaited<ReturnType<typeof traffic>>,parking:Parking,camera:T.PerspectiveCamera){
  const c=player.car,w=c.world,still=new T.Vector3()
- const pedestriansOnStreet=pedestrians(scene,w,player.foot.space.blocked)
+ const fixed=c.blocked!
+ const pedestriansOnStreet=pedestrians(scene,w,fixed)
  const river=riverLife(scene,w)
  const motors=motorPool(scene,player,bus.bus,camera,true)
  let lanes:ReturnType<typeof flow>|undefined
@@ -25,10 +26,7 @@ export function neighbourhood(scene:T.Scene,player:Player,bus:Awaited<ReturnType
   // bodies project a distinct shape in broken water.
   crowd?.traverse(o=>{if(o.name==='Footfalls'||o.name==='Passing crowd')o.layers.set(1)})
  }
- const fixed=player.foot.space.blocked
- // Shared obstacle queries also keep the door and the first step out
- // of a moving lane. Only kerbside stock is eligible for interaction.
- player.foot.space.blocked=c.blocked=(x,y,z,r,h,id)=>{
+ c.blocked=(x,y,z,r,h,id)=>{
   if(fixed(x,y,z,r,h,id))return true
   if(lanes)for(const a of lanes.cars){
    const u=x-a.x,v=z-a.z
@@ -62,7 +60,7 @@ export function neighbourhood(scene:T.Scene,player:Player,bus:Awaited<ReturnType
   if(dt>0){dt=Math.max(1,Math.floor(accumulated*60+.03))/60;accumulated-=dt}
   bus.bus.visible=false
   const pos=eye??c.position,v=eye?still:c.velocity
-  const walking=player.walking||!!eye
+  const walking=!!eye
   const rows=lanes.update(pos,v,c.angle,walking?'foot':c.kind,dt,seconds,parking.nearby,pedestriansOnStreet.agents)
   motors.update(rows,pos,dt)
   pedestriansOnStreet.update(pos,v,dt,seconds,rows,walking?undefined:player.mode,c.angle)

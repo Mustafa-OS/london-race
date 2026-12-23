@@ -1,6 +1,7 @@
 import {request,type Places,type Point} from '../world/tiles'
 import {gazetteer,streets,type Features} from '../game/gazetteer'
-import {directions,loadPaths,loadRail} from '../game/directions'
+import {loadPaths,type Plan} from '../game/directions'
+import {streetNetwork,describe} from '../game/routeNetwork'
 import {type Roads,project} from '../game/places'
 import {artwork,type View} from './paper'
 import {lettering,type Scene} from './inscriptions'
@@ -12,22 +13,26 @@ export function zoomAt(v:View,factor:number,x:number,y:number,width:number,heigh
  return {scale,cx:v.cx+(x-width/2)*(1/v.scale-1/scale),cz:v.cz+(y-height/2)*(1/v.scale-1/scale)}
 }
 export async function atlas(p:Places,features:Features,roads:Roads){
- const [blocks,rail,paths,route]=await Promise.all([
-  request('/map/blocks.json') as Promise<number[][]>,loadRail(),loadPaths(),directions(roads,p)])
+ const [blocks,paths]=await Promise.all([request('/map/blocks.json') as Promise<number[][]>,loadPaths()])
+ const streetsForCar=streetNetwork(roads.graph,paths)
+ const rail={stations:[],lines:[]}
+ function route(from:Point,to:Point):Plan|undefined{
+  const r=streetsForCar('car',from,to)
+  if(r)return {metres:r.metres,seconds:r.seconds,steps:describe('car',r,to),legs:[{mode:'car',points:r.points}]}
+ }
  const named=streets(roads.graph)
- const {entries,search}=gazetteer(p,named,rail,features)
+ const {entries,search}=gazetteer(p,named,rail,features,true)
  const signs=lettering(entries,named,rail)
  const base=artwork(p,roads.graph,blocks,paths,rail)
- const lines=[...new Map(rail.lines.map(l=>[l.name,l.color]))].sort(([a],[b])=>a.localeCompare(b))
  function draw(canvas:HTMLCanvasElement,view:View,scene:Scene){
   const w=innerWidth,h=innerHeight,dpr=min(2,devicePixelRatio)
   canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr)
   const g=canvas.getContext('2d')!
   g.scale(dpr,dpr)
-  base(g,view,w,h,scene.layers.has('Tube'),scene.plan?.legs.some(l=>l.mode==='bike')??false,scene.highlight)
+  base(g,view,w,h,false,false)
   return signs(g,view,w,h,scene)
  }
- return {search,entries,draw,lines,route,rail}
+ return {search,entries,draw,route}
 }
 
 // Transform the existing print while panning. Re-ink all vector layers at

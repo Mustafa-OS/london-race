@@ -4,10 +4,9 @@ import type {Sample} from './ghost'
 import {recording} from './recording'
 import {type Roads,distance} from './places'
 import type {Point} from '../world/tiles'
-import type {Player} from '../move/drive'
-import type {Mode} from '../move/options'
+import type {Racer} from '../move/racer'
+import type {Model} from '../render/coachwork'
 import type {mapUI} from '../ui/worldMap'
-import type {tube} from './tube'
 import {show,state,$,tip} from '../ui/settings'
 import '../ui/races.css'
 
@@ -16,7 +15,7 @@ function button(label:string,action:()=>void){
  b.textContent=label;b.onclick=action
  return b
 }
-export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,rail:ReturnType<typeof tube>,traffic:{reset:(path:Point[])=>void,ready:()=>Promise<void>,open:()=>void}){
+export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,traffic:{reset:(path:Point[])=>void,ready:()=>Promise<void>,open:()=>void}){
  const c=player.car,w=c.world
  const here=():Point=>[c.position.x,c.position.z]
  const list=$('courseList')
@@ -36,7 +35,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
  const quit=button('Leave race',end)
  quit.hidden=true;$('resume').after(quit)
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
- let path:Point[]=[],roads:Roads,at=0,next=0,mode:Mode='hatch',best=Infinity
+ let path:Point[]=[],roads:Roads,at=0,next=0,mode:Model='sport',best=Infinity
  const {clear,show:ghost}=recording(scene,player)
  function unlock(){
   clear();map.features.locked=false;map.pin()
@@ -50,8 +49,8 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
  const key=(r:Course)=>'lr.race.1.'+r.from
  async function start(r:Course,retry=false){
   if(state.screen==='loading')return
-  if(!retry)mode=player.mode==='boat'?'hatch':player.mode
-  show('loading');clear();rail.reset()
+  if(!retry)mode=player.mode
+  show('loading');clear()
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
   try{
@@ -62,7 +61,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
    c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0);c.vista=0
    c.angle=launchHeading(r,path)
    player.use(mode);player.update(0)
-   traffic.reset([r.start,...path,r.end]);rail.reset();elapsed=-3;track=[];at=next=0
+   traffic.reset([r.start,...path,r.end]);elapsed=-3;track=[];at=next=0
    const stored=JSON.parse(localStorage.getItem(key(r))??'{}')
    best=stored.time??Infinity;record=stored.track??[]
    map.pin(r.end,[r.start,...path,r.end],r.to)
@@ -75,9 +74,6 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
  map.features.start=name=>void start(courses.find(r=>title(r)===name)!)
  $('again').onclick=()=>start(contest!,true)
  $('roam').onclick=end
- addEventListener('keydown',e=>{
-  if(contest&&elapsed<0&&e.code==='KeyE')e.stopImmediatePropagation()
- },true)
  addEventListener('keydown',e=>{
   if(e.repeat)return
   if(e.code==='KeyR'&&contest&&state.screen!=='loading')void start(contest,true)
@@ -107,7 +103,7 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
   if(!path.length)return
   let best=Infinity,idx=0
   path.forEach((p,i)=>{const delta=distance(here(),p);if(delta<best){best=delta;idx=i}})
-  if(best>58&&player.mode!=='boat'){path=roads.route(here(),r.end);idx=0}
+  if(best>58){path=roads.route(here(),r.end);idx=0}
   at=idx
   g.clearRect(0,0,208,172);g.save();g.translate(104,119);g.rotate(c.angle);g.scale(.65,.65);g.translate(-x,-z)
   const draw=(points:Point[],col:string,width:number)=>{
@@ -135,11 +131,11 @@ export function events(scene:T.Scene,player:Player,map:ReturnType<typeof mapUI>,
   $('elapsed').textContent=timeString(elapsed)
   if(performance.now()>next){guide(contest);next=performance.now()+110}
   if(elapsed<0)return true
-  ghost(record,elapsed,dt)
+  ghost(record,elapsed)
   const over=state.screen==='drive'&&finished(contest,here())
   if(over||!track.length||elapsed-track.at(-1)![0]>=.1){
    const {x,y,z}=c.position
-   track.push([elapsed,+x.toFixed(2),+y.toFixed(2),+z.toFixed(2),+c.angle.toFixed(4),player.walking?'foot':player.mode])
+   track.push([elapsed,+x.toFixed(2),+y.toFixed(2),+z.toFixed(2),+c.angle.toFixed(4),player.mode])
   }
   if(over)finish(contest)
   return false

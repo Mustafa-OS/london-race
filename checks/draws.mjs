@@ -33,7 +33,7 @@ try{
    w.expand()
    await g.pose(c)
    player.car.position.fromArray(c)
-   g.transport.update()
+   g.frontages(player.car.position);g.bays.update(player.car.position)
    if(g.reviewReady)await g.reviewReady()
    for(let i=0;i<45;i++)await new Promise(requestAnimationFrame)
    const log={},passes={}

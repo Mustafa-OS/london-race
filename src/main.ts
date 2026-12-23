@@ -3,9 +3,10 @@ import {mirrors} from './render/materials'
 import {finish} from './render/finish'
 import {events} from './game/events'
 import {icons} from './world/landmarks'
-import {tube} from './game/tube'
+import {stationEntrances} from './render/entrances'
 import {parking} from './world/parking'
-import {switching} from './move/switching'
+import {clearance} from './world/clearance'
+import {jetty} from './world/jetty'
 import {names} from './move/options'
 import {mapUI} from './ui/worldMap'
 import {settings,state,hud,show} from './ui/settings'
@@ -25,7 +26,7 @@ import {createRenderer,info} from './render/renderer'
 import {loadError} from './ui/loadError'
 import {game,run} from './debug'
 import cameras from '../checks/cameras.json'
-import {drive} from './move/drive'
+import {racer} from './move/racer'
 performance.setResourceTimingBufferSize(20000)
 async function start(){
  try{
@@ -56,21 +57,23 @@ async function start(){
  if(import.meta.env.DEV&&new URLSearchParams(location.search).has('profile'))Object.assign(game,{r})
  const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready(),life.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
- const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
+ const player=await racer(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings()
  const map=mapUI(scene,player)
  const bays=parking(scene,world,player)
- const transport=switching(scene,player,map,bays)
- const rail=tube(scene,player,transport,camera)
+ const piers=jetty(scene,world)
+ const frontages=stationEntrances(scene,world)
+ player.car.blocked=clearance(world,()=>bays.nearby).blocked
+ map.features.onTravel=()=>{player.car.clearMotion();player.update(0)}
  const life=neighbourhood(scene,player,bus,bays,camera)
- const race=events(scene,player,map,rail,{
+ const race=events(scene,player,map,{
   ready:()=>life.ready().catch(e=>console.warn('Traffic omitted',e)),
   reset(path){life.reset(path);lamps.reset()},
   open:life.open
  })
  async function prepareVehicles(){
   if(game.backend!=='webgpu')return
-  const [pier]=await Promise.all([transport.jet.sample(),lamps.ready(),life.ready()])
+  const [pier]=await Promise.all([piers.sample(),lamps.ready(),life.ready()])
   try{
    const plants=scene.children.filter(o=>o.name==='shrub'||o.name==='Wet grass')
    await warm(r,scene,[...monuments.capsuleSamples,player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
@@ -102,7 +105,7 @@ async function start(){
  const present=finish(r,scene,camera)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
- if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,reviewReady:streamed,async pose(p:number[],interior?:()=>void){
+ if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,frontages,bays,reviewReady:streamed,async pose(p:number[],interior?:()=>void){
   show('photo')
   if(!view||Math.hypot(view[0]-p[0],view[2]-p[2])>55)life.reset()
   interiorShot=interior;view=p
@@ -112,7 +115,7 @@ async function start(){
    await Promise.all([world.settled(),monuments.stream(new T.Vector3().fromArray(p))])
   }
  }})
- Object.assign(game,{world,player,map,transport,rail,bus,life,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
+ Object.assign(game,{world,player,map,bus,life,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
   if(String(name)==='menu')show('title')
   else if(photos)show('photo')
   view=cameras[name]
@@ -131,7 +134,6 @@ async function start(){
    void player.ready().catch(e=>console.warn('Rider unavailable',e))
   }
   const countdown=race.tick(dt)
-  if(rail.tick(countdown?0:dt,r))return
   const active=state.screen==='drive'||at!==undefined
   if(at!==undefined){
    const x=-35+102*Math.cos(at*.286)
@@ -152,20 +154,20 @@ async function start(){
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
    const car=player.car
-   if(active){map.discover();transport.update();rail.update()}
+   if(active){map.discover();frontages(car.position);piers.update(car.position);bays.update(car.position)}
    if(active){
     let nearest=Infinity,place=''
     for(const [name,[x,z]] of Object.entries(world.places.landmarks)){
      const d=Math.hypot(car.position.x-x,car.position.z-z)
      if(d<nearest){nearest=d;place=name}
     }
-    hud(car.speed,player.walking?'On foot':names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
+    hud(car.speed,names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
    }
-   if(!rail.crossing)mixSound(player.walking&&player.foot.grounded?player.foot.pace:car.speed,player.walking?'foot':player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
-   if(active&&prefs.sound)mixStreet(car,life.cars,!player.walking&&car.kind==='car',camera)
+   mixSound(car.speed,player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
+   if(active&&prefs.sound)mixStreet(car,life.cars,true,camera)
   }
   if(world.expanded&&!active)bays.update(camera.position)
-  const step=(active||rail.crossing&&!rail.crossing.paused)&&!countdown?Math.min(.12,dt):0
+  const step=active&&!countdown?Math.min(.12,dt):0
   const time=lamps.update(camera.position,step)
   if(state.started)life.update(step,time,view?camera.position:undefined)
   wet.update(camera.position)

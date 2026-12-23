@@ -1,9 +1,32 @@
 import * as T from 'three/webgpu'
-import {positionWorld,texture,screenUV,vec2,vec3,time,cameraPosition,mix} from 'three/tsl'
+import {positionWorld,texture,vec2,vec3,vec4,uniform,time,cameraPosition,mix} from 'three/tsl'
 import type {TileWorld} from '../world/tiles'
 import {mirror} from './materials'
 export function water(scene:T.Scene,normal:T.Texture,w:TileWorld){
  const m=mirror(scene,1.2)
+ // Keep a view-projection matrix alongside the last reflected frame.
+ // Project world-space water into that frame even as the chase camera
+ // moves. Ripples continue at display rate, including on stationary views.
+ const basis=uniform(new T.Matrix4()),last=new T.Vector3(),rotation=new T.Quaternion()
+ const base=m.reflector,render=base.updateBefore.bind(base)
+ let timeOfCapture=-Infinity,level=0,focal=0
+ base.updateBefore=frame=>{
+  const c=frame.camera
+  if(!c||!c.layers.isEnabled(1))return render(frame)
+  const now=performance.now(),focus=c.projectionMatrix.elements[5]
+  const since=now-timeOfCapture
+  const fast=last.distanceToSquared(c.position)>.81||Math.abs(rotation.dot(c.quaternion))<.99991
+  if(base.hasOutput&&!base.forceUpdate&&level===m.target.position.y&&!fast&&
+     Math.abs(focal-focus)<.04&&since<(base.resolutionScale>.8?22:44))return
+  const result=render(frame)
+  if(result!==false&&base.hasOutput){
+   basis.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse)
+   timeOfCapture=now;level=m.target.position.y;focal=focus;last.copy(c.position);rotation.copy(c.quaternion)
+  }
+  return result
+ }
+ const clip=basis.mul(vec4(positionWorld,1))
+ const reflectedUV=clip.xy.div(clip.w.max(.01)).mul(-.5).add(.5)
  const p=positionWorld.xz
  const a=texture(normal,p.mul(vec2(.043,.088)).add(time.mul(vec2(.006,.017)))).rg.sub(.5)
  const b=texture(normal,p.yx.mul(vec2(.084,.13)).add(time.mul(vec2(-.018,.012)))).gr.sub(.5)
@@ -14,7 +37,7 @@ export function water(scene:T.Scene,normal:T.Texture,w:TileWorld){
  const ripple=a.mul(.48).add(b.mul(.26)).add(swell.mul(.52))
  const view=cameraPosition.sub(positionWorld).normalize()
  const fresnel=view.y.abs().oneMinus().pow(3).mul(.48).add(.28)
- m.uvNode=screenUV.flipX().add(ripple.mul(vec2(.069,.411)))
+ m.uvNode=reflectedUV.add(ripple.mul(vec2(.069,.411))).clamp(.001,.999)
  const material=new T.MeshBasicNodeMaterial()
  material.colorNode=mix(vec3(.035,.064,.055).add(ripple.y.mul(.12)),m.rgb.mul(vec3(.83,.89,.86)),fresnel)
  const river=scene.getObjectByName('Thames') as T.Mesh

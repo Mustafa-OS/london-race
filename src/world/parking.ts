@@ -77,7 +77,7 @@ export function stock(w:TileWorld,at:T.Vector3,r:number){
  return rows
 }
 
-export function parking(scene:T.Scene,w:TileWorld,player:Player){
+export function parking(scene:T.Scene,w:TileWorld,player:Pick<Player,'rigs'>){
  const detail=bays(scene)
  const list=new Map<Mode,T.InstancedMesh>()
  const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:.283,metalness:.37,side:T.DoubleSide})

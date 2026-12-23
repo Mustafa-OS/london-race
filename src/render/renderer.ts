@@ -1,6 +1,9 @@
 import {WebGPURenderer,ACESFilmicToneMapping} from 'three/webgpu'
 export async function createRenderer(canvas:HTMLCanvasElement,{forceWebGL=false}={}){
- const r=new WebGPURenderer({canvas,forceWebGL,antialias:true})
+ // The HDR scene pass owns 4x MSAA. Its resolved, graded output is
+ // a single full-screen triangle. A second multisample resolve here adds
+ // bandwidth, but cannot improve any edge in the already resolved image.
+ const r=new WebGPURenderer({canvas,forceWebGL,antialias:false})
  await r.init()
  r.toneMapping=ACESFilmicToneMapping
  return r

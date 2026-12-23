@@ -2,24 +2,22 @@ import * as T from 'three/webgpu'
 import {Roads,distance} from '../game/places'
 import {arrive} from '../game/travel'
 import {inside,request,type Point} from '../world/tiles'
-import type {Player} from '../move/drive'
+import type {Racer} from '../move/racer'
 import {show,state,$,tip} from './settings'
-import {lines as rides} from '../game/transit'
-import {canRide,nextBend,type Entry} from '../game/gazetteer'
-import {type Mode,type Plan} from '../game/directions'
+import {nextBend,type Entry} from '../game/gazetteer'
+import {type Plan} from '../game/directions'
 import {type Layer,type Hit} from './inscriptions'
 import {atlas,motion,centre} from './atlas'
 import type {View} from './paper'
 import './map.css'
 
-const filters:Layer[]=['Places','Tube','Vehicles','Races']
-const modes:Mode[]=['car','bike','foot','tube']
+const filters:Layer[]=['Places','Races']
 function span(text:string){
  const label=document.createElement('span');label.textContent=text
  return label
 }
 export function lengthText(m:number){return m<1000?Math.round(m)+' m':(m/1000).toFixed(m<10000?2:1)+' km'}
-export function mapUI(scene:T.Scene,player:Player){
+export function mapUI(scene:T.Scene,player:Pick<Racer,'car'>){
  const {world:w}=player.car,p=w.places
  const section=document.createElement('section')
  section.dataset.view='map';section.id='map';section.hidden=true
@@ -34,18 +32,14 @@ export function mapUI(scene:T.Scene,player:Player){
  <aside id="selection" hidden>
  <header><small id="explored"></small><button id="unselect" aria-label="Dismiss selection">×</button></header>
  <h3 id="target"></h3><p id="detail"></p>
- <div id="ways" aria-label="Travel mode"></div>
  <div id="estimate"></div><ol id="steps"></ol>
  <footer><button id="route">Mark route</button><button id="jump">Travel here</button></footer>
  </aside>
- <aside id="lineDetails" hidden><header><b></b><span></span><button aria-label="Show all lines">×</button></header><nav></nav></aside>
- <div id="tubeKey" aria-label="Select a Tube line" hidden></div>
  <div id="windrose"><b>N</b><i></i><i></i></div>
  <aside id="zoom"><button id="plus" aria-label="Zoom in">+</button><button id="minus" aria-label="Zoom out">−</button><button aria-label="Centre on player" id="self">◎</button><button aria-label="Whole map" id="extent">⛶</button></aside>
  <footer id="mapFoot">
  <div id="ruler"><span></span></div>
- <div class="legend"><span>Bike dock</span><span>Pier</span><span>Car bay</span><span>Rideable station</span><span>Other station</span><span>Race</span></div>
- <button id="keyToggle">Tube lines</button>
+ <div class="legend"><span>Race start</span></div>
  <small id="legal">© OpenStreetMap contributors<br>Contains Environment Agency data</small>
  </footer><div id="indexLoad">Opening street atlas…</div>`
  document.querySelector('main')!.append(section)
@@ -64,8 +58,8 @@ export function mapUI(scene:T.Scene,player:Player){
  let loading:Promise<Roads>|undefined,roads:Roads|undefined
  let compiling:ReturnType<typeof atlas>|undefined,book:Awaited<ReturnType<typeof atlas>>|undefined
  let hits:Hit[]=[],focus:Entry|undefined,mark:Entry|undefined
- let mode:Mode='car',chosen:Mode='car',plan:Plan|undefined,active:Plan|undefined
- let highlight:string|undefined,showKey:boolean|undefined,results:Entry[]=[],cursor=0
+ let plan:Plan|undefined,active:Plan|undefined
+ let results:Entry[]=[],cursor=0
  const map=motion(c,draw,hit)
  async function getRoads(){
   loading??=request('/map/roads.json').then(data=>new Roads(data)).catch(e=>{loading=undefined;throw e})
@@ -80,8 +74,6 @@ export function mapUI(scene:T.Scene,player:Player){
   const b=button(k,()=>{
    if(layers.has(k))layers.delete(k);else layers.add(k)
    b.setAttribute('aria-pressed',String(layers.has(k)))
-   if(k==='Tube'){highlight=undefined;showKey=undefined}
-   else if(highlight){highlight=undefined;showKey=false}
    map.redraw()
   })
   b.setAttribute('aria-pressed','true')
@@ -91,14 +83,9 @@ export function mapUI(scene:T.Scene,player:Player){
   if(state.screen!=='map'||!book)return
   const s=v.scale
   const cap=innerHeight/2+(-1787-v.cz)*s
-  $('cartouche').hidden=!!focus||!!highlight||cap<(innerHeight<910?167:223)||s>.32
-  $('lineDetails').hidden=!highlight
-  for(const b of $('tubeKey').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.textContent===highlight))
-  const foot=innerHeight/2-(400-v.cz)*s
-  $('tubeKey').hidden=!layers.has('Tube')||!(showKey??(!focus&&foot>=184&&s<=.32))
-  $('keyToggle').setAttribute('aria-expanded',String(!$('tubeKey').hidden))
+  $('cartouche').hidden=!!focus||cap<(innerHeight<910?167:223)||s>.32
   const blocked:number[][]=[]
-  for(const id of ['lineDetails','selection','zoom','windrose','tubeKey','mapFoot','cartouche']){
+  for(const id of ['selection','zoom','windrose','mapFoot','cartouche']){
    const el=$(id)
    if(el.hidden)continue
    const r=el.getBoundingClientRect()
@@ -109,7 +96,7 @@ export function mapUI(scene:T.Scene,player:Player){
   const units=[1000,500,250,200,100,50,25,20,10,5].find(n=>n*s<=136)!
   $('ruler').style.width=units*s+'px'
   $('ruler').firstElementChild!.textContent=lengthText(units)
-  hits=book.draw(c,v,{here:here(),yaw:player.car.angle,focus,layers,highlight,mark:highlight?undefined:mark?.pt,plan:highlight?undefined:course??(focus?plan:active),blocked})
+  hits=book.draw(c,v,{here:here(),yaw:player.car.angle,focus,layers,mark:mark?.pt,plan:course??(focus?plan:active),blocked})
  }
  function hit(x:number,y:number){
   dismissSearch()
@@ -119,48 +106,6 @@ export function mapUI(scene:T.Scene,player:Player){
   const pt=map.world(x,y)
   if(!inside(...pt,p.bounds)){dismiss();return}
   inspect({name:'Map pin',pt,kind:'Map pin'})
- }
- function selectLine(name?:string){
-  highlight=name===highlight?undefined:name
-  focus=undefined;plan=undefined
-  $('selection').hidden=$('courseList').hidden=true
-  showKey=true
-  dismissSearch()
-  if(!highlight){map.finish(centre());return}
-  const services=book!.rail.lines.filter(l=>l.name===name)
-  const panel=$('lineDetails'),stops=panel.querySelector('nav')!
-  panel.querySelector('b')!.textContent=name+' line'
-  const ride=rides.find(l=>l.name===name)
-  panel.querySelector('span')!.textContent=ride?'Ride between '+ride.stops[0]+' and '+ride.stops.at(-1):'Map only'
-  stops.replaceChildren()
-  for(const service of services){
-   const row=document.createElement('div')
-   for(const n of service.stops){
-    const e=book!.entries.find(e=>e.kind==='Station'&&e.name===n)
-    if(!e)continue
-    const b=button(n,()=>inspect(e,true))
-    b.classList.toggle('ride',!!ride?.stops.includes(n))
-    row.append(b)
-   }
-   if(!row.children.length)row.textContent='No stops inside the city boundary'
-   stops.append(row)
-  }
-  let l=Infinity,r=-Infinity,t=Infinity,b=-Infinity
-  for(const line of services)for(const path of line.paths)for(const [x,z] of path){
-   l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,z);b=Math.max(b,z)
-  }
-  const scale=Math.min((innerWidth-195)/(r-l+10),(innerHeight-432)/(b-t+10),2.3)
-  const view=centre()
-  map.finish(scale>view.scale?{cx:(l+r)/2,cz:(t+b)/2,scale}:view)
- }
- $('lineDetails').querySelector('button')!.onclick=()=>selectLine()
- function key(){
-  $('tubeKey').replaceChildren()
-  for(const [name,colour] of book!.lines){
-   const item=button(name,()=>selectLine(name))
-   item.style.setProperty('--rail',name==='Jubilee'?'#727d8a':name==='Piccadilly'?'#273eab':colour)
-   $('tubeKey').append(item)
-  }
  }
  function dismissSearch(){
   $('matches').hidden=true;search.blur()
@@ -191,7 +136,7 @@ export function mapUI(scene:T.Scene,player:Player){
   for(const [i,b] of [...$('matches').children].entries())b.classList.toggle('highlight',i===cursor)
   $('matches').children[cursor].scrollIntoView({block:'nearest'})
  }
- const same=()=>!!mark&&!!focus&&distance(mark.pt,focus.pt)<2&&mode===chosen
+ const same=()=>!!mark&&!!focus&&distance(mark.pt,focus.pt)<2
  function details(){
   if(!focus)return
   const {name,kind,pt,hint}=focus,race=kind==='Race',known=kind==='Landmark'&&found.has(name)
@@ -200,16 +145,15 @@ export function mapUI(scene:T.Scene,player:Player){
   $('explored').textContent=(known?'Discovered':kind)+'   /   '+lengthText(distance(here(),pt))
   $('jump').hidden=features.locked||(!known&&!race)
   $('jump').textContent=race?'Start race':'Travel here'
-  $('detail').textContent=kind==='Station'?((hint||'Tube')+'   ·   '+(canRide(name)?'Rideable station':'Map only')):hint??''
-  $('ways').hidden=$('route').hidden=features.locked
+  $('detail').textContent=hint??''
+  $('route').hidden=features.locked
   $('steps').replaceChildren()
   $('estimate').textContent=''
   if(features.locked)return
-  for(const b of $('ways').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.mode===mode))
   $('route').textContent=same()?'Clear route':'Mark route'
   ;($('route') as HTMLButtonElement).disabled=!!book&&!plan&&!same()
   if(!plan){
-   $('estimate').textContent=book?'No '+(mode==='tube'?'rideable Tube':mode)+' route here':'Finding a route…'
+   $('estimate').textContent=book?'No driving route here':'Finding a route…'
    return
   }
   const seconds=Math.round(plan.seconds)
@@ -222,23 +166,15 @@ export function mapUI(scene:T.Scene,player:Player){
  }
  function plot(){
   if(!focus||features.locked){plan=undefined;return}
-  plan=book?.route(mode,here(),focus.pt)
+  plan=book?.route(here(),focus.pt)
  }
  function inspect(e:Entry,refocus=false){
-  search.value='';dismissSearch();showKey=false;highlight=undefined
+  search.value='';dismissSearch()
   focus=e;plot();details();map.redraw()
   if(refocus||map.view.scale*(e.pt[0]-map.view.cx)+innerWidth/2<$('selection').getBoundingClientRect().right+28){
    const scale=Math.max(1.38,map.view.scale)
    map.glide({cx:e.pt[0]-Math.min(innerWidth*.136,180)/scale,cz:e.pt[1],scale})
   }
- }
- const labels={car:'Car',bike:'Bike',foot:'Foot',tube:'Tube'}
- for(const m of modes){
-  const b=button(labels[m],()=>{
-   mode=m;plot();details();map.redraw()
-   if(plan)fitPlan(plan)
-  })
-  b.dataset.mode=m;$('ways').append(b)
  }
  function fitPlan(route:Plan){
   let [a,b]=here(),u=a,v=b
@@ -257,14 +193,13 @@ export function mapUI(scene:T.Scene,player:Player){
  function pin(v?:Point,path?:Point[],label='Destination'){
   course=path?{metres:0,seconds:0,steps:[],legs:[{points:path,mode:'car'}]}:undefined
   mark=v?(!features.locked&&focus&&distance(focus.pt,v)<2?focus:{name:label,kind:'Map pin',pt:v}):undefined
-  chosen=mode
-  active=mark&&!features.locked?(mark===focus?plan:book?.route(mode,here(),mark.pt)):undefined
+  active=mark&&!features.locked?(mark===focus?plan:book?.route(here(),mark.pt)):undefined
   beam.visible=!!mark;guide.hidden=true
   if(mark)beam.position.set(mark.pt[0],66,mark.pt[1])
   details();map.redraw()
  }
  function dismiss(){
-  focus=undefined;plan=undefined;showKey=undefined;highlight=undefined
+  focus=undefined;plan=undefined
   $('selection').hidden=true;map.redraw()
  }
  function close(){
@@ -272,16 +207,10 @@ export function mapUI(scene:T.Scene,player:Player){
   show('drive')
  }
  $('unselect').onclick=dismiss
- $('keyToggle').onclick=()=>{
-  const hidden=$('tubeKey').hidden
-  if(!layers.has('Tube'))($('filters').children[1] as HTMLButtonElement).click()
-  if(!hidden)highlight=undefined
-  showKey=!!hidden;map.redraw()
- }
  $('plus').onclick=()=>map.zoom(1.48)
  $('minus').onclick=()=>map.zoom(1/1.48)
  $('self').onclick=()=>{const [cx,cz]=here();map.glide({cx,cz,scale:1.36})}
- $('extent').onclick=()=>{highlight=undefined;showKey=undefined;map.glide(centre())}
+ $('extent').onclick=()=>{map.glide(centre())}
  $('route').onclick=()=>{
   if(!focus||features.locked)return
   if(same()){pin();dismiss();return}
@@ -300,8 +229,7 @@ export function mapUI(scene:T.Scene,player:Player){
  $('closeMap').onclick=close
  addEventListener('resize',()=>{if(state.screen==='map')map.redraw()})
  async function open(){
-  focus=mark;plan=undefined;showKey=undefined;highlight=undefined
-  mode=mark?chosen:player.walking?'foot':player.mode==='bike'?'bike':'car'
+  focus=mark;plan=undefined
   search.value='';dismissSearch()
   $('courseList').hidden=true
   $('selection').hidden=!focus
@@ -313,7 +241,6 @@ export function mapUI(scene:T.Scene,player:Player){
     const graph=await getRoads()
     compiling??=atlas(p,features,graph)
     book=await compiling
-    key()
    }
    if(state.screen!=='map')return
    plot();active=plan;details()

@@ -63,7 +63,7 @@ export function along(road:Street,at:number):Point{
  return p.at(-1)!
 }
 export const canRide=(name:string)=>entrances.some(e=>e.name===name)
-export function gazetteer(p:Places,roads:Street[],rail:RailData,features:Features){
+export function gazetteer(p:Places,roads:Street[],rail:RailData,features:Features,drivingOnly=false){
  const entries:Entry[]=[]
  function add(kind:IndexKind,name:string,pt:Point,hint?:string){
   entries.push({kind,name,pt,hint})
@@ -73,13 +73,13 @@ export function gazetteer(p:Places,roads:Street[],rail:RailData,features:Feature
   const services=new Set(rail.lines.filter(l=>l.stops.includes(name)).map(l=>l.name))
   add('Station',name,[x,z],[...services].join(' · '))
  }
- for(const e of entrances)add('Entrance',e.name+' entrance',e.exit)
+ if(!drivingOnly)for(const e of entrances)add('Entrance',e.name+' entrance',e.exit)
  for(const [name,pt] of features.races)add('Race',name,pt)
- for(const [x,z,n] of p.piers){
+ if(!drivingOnly)for(const [x,z,n] of p.piers){
   if(entries.some(e=>e.kind==='Pier'&&distance(e.pt,[x,z])<41))continue
   add('Pier',n||'River pier',[x,z])
  }
- for(const [x,z,n] of p.docks)add('Bike dock',n||'Hire bikes',[x,z])
+ if(!drivingOnly)for(const [x,z,n] of p.docks)add('Bike dock',n||'Hire bikes',[x,z])
  for(const [i,[name,v]] of features.bays.entries())add('Car bay',name,v,Object.keys(p.landmarks)[i])
  const longest=new Map<string,Street>()
  for(const row of roads)if((longest.get(row.name)?.length??0)<row.length)longest.set(row.name,row)
