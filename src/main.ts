@@ -53,6 +53,7 @@ async function start(){
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
  const driver={testInputs,pace:1,stats:()=>({gpu:r.info.memory.total,geometries:r.info.memory.geometries,triangles:r.info.render.triangles})}
  if(scripted)Object.assign(game,driver)
+ if(import.meta.env.DEV&&new URLSearchParams(location.search).has('profile'))Object.assign(game,{r})
  const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready(),life.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
  const player=await drive(scene,camera,world,scripted?()=>testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
