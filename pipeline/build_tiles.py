@@ -10,7 +10,7 @@ from extract import features
 from heights import building_height,metres
 from mesh import Mesh,polys
 from tile import tile, masks
-from architecture import carve
+from architecture import carve,corner_lots
 from streetscape import Layout
 
 world=bounds(FULL)
@@ -72,7 +72,6 @@ def main():
     places['parks']=[ring(p) for p in polys(parks.simplify(1)) if p.area>500]
     places['lakes']=[ring(p) for g,t,i in groups['water'] if t.get('water') in ('lake','pond') for p in polys(g.simplify(.8)) if p.area>200]
     places['bounds']=ring(area)
-    places['trees']=[[x,z,round(ground.sample(x,z),2)] for x,z,_ in places['trees']]
     if pilot:places=json.loads((maps/'places.json').read_text(encoding='utf8'))
     places['shops']=[]
     for field in ('trees','lamps'):
@@ -124,11 +123,13 @@ def main():
                 if h>6:cut.append((p,i,y,5.8,h,t))
                 continue
         cut.append((p,i,y,low,h,t))
-    towers=cut
+    towers=list(corner_lots(cut,roads))
+    names={}
     print('measured',count,'local pieces',len(towers),'skyline',len(skyline),flush=True)
     if not pilot:
         dump(Path('checks/out/named.json'),named)
         dump(maps/'skyline.json',skyline)
+        dump(maps/'blocks.json',[[round(coord*2) for a,b in list(p.simplify(.73).exterior.coords)[:-1] for coord in (a,b)] for p,i,y,m,h,t in towers if p.area>20 and m<2.6 and area.intersects(p)])
         dump(Path('checks/out/footprints.json'),[[i,ring(p),round(y,2),h,t.get('name')] for p,i,y,m,h,t in towers if p.area>20])
     layout=Layout(roads,towers,groups['point'],groups['line'],test if pilot else area,river,parks)
     places['signals']=layout.signals
@@ -145,10 +146,13 @@ def main():
         if not area.intersects(box):continue
         if pilot and not test.contains(box.centroid):continue
         nearby=[[items[k] for k in tree.query(box.buffer(30))] for items,tree in zip(layers,trees)]
-        tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index,places,layout.items.get((i,j),()))
+        try:tile(out/key,i*250,j*250,ground,box,river,parks,*nearby,index,places,names,layout.items.get((i,j),()))
+        except Exception as error:
+            raise RuntimeError(f'Failed tile {key}') from error
         if pilot:print(key,round(sum(f.stat().st_size for f in (out/key).glob('*.glb'))/1e6,3),flush=True)
         index['tiles'].append(key)
         if len(index['tiles'])%50==0:print(len(index['tiles']),'tiles',flush=True)
     if not pilot:dump(out/'index.json',index)
+    places['streetNames']=list(names)
     dump(maps/'places.json',places)
 if __name__=='__main__':main()

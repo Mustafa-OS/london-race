@@ -13,7 +13,7 @@ def tower_bridge(x,z,half):
     s=-.36356*(x-3173.07)+.93156*(z+615.04)
     return abs(u)<half and -163<s<158
 
-def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,index,places,props):
+def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,index,places,names,props):
     folder.mkdir(exist_ok=True,parents=True)
     near,mid,far=meshes=[Mesh(x,z) for _ in range(3)]
     collision=dict(walls=[],roads=[],heights=[])
@@ -26,6 +26,7 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
         collision['heights'].extend(ground.knot(x+i*10,z+j*10) for i in range(26))
     height=ground.grid
     paths=pave(near,mid,box,roads,points,height,ground,river,parks)
+    def apron_height(a,b):return height(a,b)+.075
     def surface(g,col):
         if g.is_empty:return
         # Clip to each terrain cell so no park triangles span carriageways.
@@ -33,7 +34,7 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
             xs,zs=np.meshgrid(x+np.arange(0,250,step),z+np.arange(0,250,step))
             cells=sh.box(xs.ravel(),zs.ravel(),xs.ravel()+step,zs.ravel()+step)
             for piece in sh.intersection(cells,g):
-                if piece.area>1e-6:m.polygon(piece,height,col)
+                if piece.area>1e-6:m.polygon(piece,apron_height,col)
     surface(land.difference(grass).simplify(.15).difference(paths),0x524940)
     surface(grass.simplify(.15).difference(paths),0x233713)
     for lake,t,_ in waters:
@@ -90,7 +91,7 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,points,stores,ind
         if 74<cx<134 and -368<cz<-221:continue
         if -293<cx<-208 and -90<cz<-29:continue
         if i in (3579933,1433652200) or 108<cx<230 and -218<cz<-40:continue
-        building(meshes,p,base,low,h,t,ground,neighbours,drives,shops,river)
+        building(meshes,p,base,low,h,t,ground,neighbours,drives,shops,river,names)
     for a,b,u,v,*rest in near.faces:
         if not rest[8]:continue
         length=math.dist((a,b),(u,v))

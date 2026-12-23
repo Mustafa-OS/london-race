@@ -179,6 +179,47 @@ def carve(towers):
         for piece in polys(p.difference(sh.union_all(overlap))):
             if piece.area>1:yield (piece,i,y,low,h,t)
 
+def corner_lots(towers,roads):
+    """Trim sharp singular vertices at a pair of retail street fronts.
+
+    Real surveyed round corners already have short facets and are preserved.
+    Long edges on a pair of adjacent streets can receive a splayed shop door.
+    """
+    lanes=[r for r in roads if r[2]==0 and r[3]]
+    tree=sh.STRtree([r[0] for r in lanes])
+    for p,i,y,low,h,t in towers:
+        if low or h<8 or p.area<94 or p.area>5200 or t.get('building:part'):
+            yield p,i,y,low,h,t
+            continue
+        pts=list(p.exterior.coords[:-1])
+        result=[]
+        for j,(x,z) in enumerate(pts):
+            u,v=pts[j-1]
+            a,b=pts[(j+1)%len(pts)]
+            d,e=math.hypot(x-u,z-v),math.hypot(a-x,b-z)
+            if min(d,e)>9 and (x-u)*(b-z)-(z-v)*(a-x)>.952*d*e:
+                vx,vz=(u-x)/d,(v-z)/d
+                wx,wz=(a-x)/e,(b-z)/e
+                point=sh.Point(x,z)
+                ids=tree.query(point,predicate='dwithin',distance=13.)
+                if len(ids)>1 and any(lanes[k][3] in FRONTS for k in ids):
+                    def street(dx,dz):
+                        for k in ids:
+                            line=lanes[k][0]
+                            q=line.interpolate(line.project(point))
+                            if q.distance(point)<1.65:continue
+                            if abs((q.x-x)*dx+(q.y-z)*dz)<.27*q.distance(point):return lanes[k][3]
+                    near,far=street(vx,vz),street(wx,wz)
+                    if near and far and near!=far:
+                        amount=min(2.31,d*.16,e*.16)
+                        result.extend([(x+vx*amount,z+vz*amount),(x+wx*amount,z+wz*amount)])
+                        continue
+            result.append((x,z))
+        if len(result)>len(pts):
+            q=sh.Polygon(result,p.interiors)
+            if q.is_valid and p.area-q.area<.068*p.area:p=q
+        yield p,i,y,low,h,t
+
 def surveyed_setback(meshes,p,base,top,style,t,ground,roof):
     if p.area<125 or top-base<13 or top-base>76 or style==WAREHOUSE:return
     if 'roof:shape' in t or t.get('building:part') in ('roof','spire'):return
@@ -217,7 +258,7 @@ def surveyed_setback(meshes,p,base,top,style,t,ground,roof):
         m.polygon(p.difference(setback),edge,grey)
     return edge
 
-def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river):
+def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river,names):
     near,mid,far=meshes
     cx,cz=p.centroid.coords[0]
     base,h=base_heights(p,t,base,low,h,ground)
@@ -276,22 +317,29 @@ def building(meshes,p,base,low,h,t,ground,neighbours,roads,shops,river):
                 q=path.interpolate(path.project(front))
                 onstreet=(q.x-front.x)*dz-(q.y-front.y)*dx>1.2 and q.distance(front)<26 and blocked<=base+1
                 if onstreet:name=row[3]
+            plate=0
+            if onstreet and name and not low and length>7:
+                for j,corner in enumerate([a,b]):
+                    crossing=roads[1].query(sh.Point(corner),predicate='dwithin',distance=12.4)
+                    if any(roads[0][k][3] and roads[0][k][3]!=name for k in crossing):
+                        plate=(1 if j==0 else -1)*names.setdefault(name,len(names)+1)
+                        break
             local=nearest(shops,front)
             store=None
             if local and local[0].distance(front)<8:store=local[1]
             if not store and (t.get('shop') or t.get('amenity') in HOSPITALITY):store=t
             trade=0
-            if onstreet and length>=3.4 and top-base>=3.4 and not low:
+            if onstreet and length>=2.25 and top-base>=3.4 and not low:
                 if store:
                     kind=store.get('amenity')
                     trade=(2 if kind in ('pub','bar') else 3 if kind in ('restaurant','cafe','fast_food') else 1)
-                elif name in FRONTS or style==VICTORIAN or t.get('building')=='retail':trade=1
+                elif name in FRONTS or style==VICTORIAN or (street in FRONTS and style==PORTLAND and length<17) or t.get('building')=='retail':trade=1
             # Make the accent colours stable under tile boundaries and source ID changes.
-            grand=2 if name.startswith('Regent Street') or name=='Piccadilly' else 1 if name in FRONTS else 0
+            grand=2 if name.startswith('Regent Street') or name=='Piccadilly' else 1 if name in FRONTS or street in FRONTS else 0
             seed=abs(round((cx*13+cz*17)*10))%65521
             frontage=1 if onstreet else 0
             if low:frontage=0
             ya,yb=(base+low,base+low) if low else (ground.grid(x,z)+.21,ground.grid(u,v)+.21)
             if min(ya,yb)>top-1.9:continue
             near.faces.append([round(f,3) for f in (x,z,u,v,ya,yb,top,blocked)]+
-                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand])
+                              [style,wall,trim,floors,trade,seed,frontage,2 if stepped else 1 if profile else 0,grand,plate])

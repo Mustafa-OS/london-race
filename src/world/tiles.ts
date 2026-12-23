@@ -5,7 +5,7 @@ import {readTile,tileBytes,decode,type Packet} from './readTile'
 import {key} from './origin'
 export type Point=[number,number]
 export type Spot=[number,number,string]
-export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:[number,number,string,number?][],signals?:number[][],shops?:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
+export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:[number,number,string,number?][],streetNames?:string[],signals?:number[][],shops?:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
 type Index={tiles:string[],water:number}
 type Data={walls:Point[][],roads:number[][],heights:number[],props?:[string,number,number,number,number,number][]}
 type Pos={x:number,z:number}
@@ -135,12 +135,14 @@ export class TileWorld{
   }).sort((a,b)=>a.d-b.d)
   this.queue=[]
   for(const {id,d} of list){
-   if(d<850&&!this.pending.has(id)&&!this.loaded.has(id)){
+   if(d<(this.expanded||!this.visual?850:475)&&!this.pending.has(id)&&!this.loaded.has(id)){
     this.pending.set(id,retry(()=>this.read('/tiles/'+id+'/collision.bin')).then(data=>{this.loaded.set(id,data)})
      .catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{this.pending.delete(id)}))
    }else if(d>1000)this.loaded.delete(id)
    if(!this.visual)continue
-   const level=d<500?'near':d<1500?'mid':d<2580&&this.expanded?'far':''
+   // The title camera is fixed. Stage the full drive envelope after Play.
+   const level=this.expanded?(d<500?'near':d<1500?'mid':d<2580?'far':''):
+    d<322?'near':d<732?'mid':d<1270?'far':''
    this.desired.set(id,level)
    if(!level)this.release(id)
    else if(this.drawn.get(id)?.level!==level&&!this.inflight.has(id))this.queue.push(id)
