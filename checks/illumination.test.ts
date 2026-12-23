@@ -6,6 +6,8 @@ test('lighting follows the camera without stale seams and retains tiles across t
  const origin=bake(0,0,[{key:'0_0',data:{walls:[[[0,7],[30,7],[25,10]]],props:[['lamp',6,2,0,0,0]]}}])
  const {bytes,pixels}=origin
  const at=4*(192*384+192)
+ expect(bytes[at+3]).toBeGreaterThan(110)
+ expect(bytes[at+4*27+3]).toBe(0)
  expect(bytes[at-6*4+2]).toBeGreaterThan(30)
  expect(bytes[at+6*4]).toBeGreaterThan(80)
  const centre=2*(384*768+384)

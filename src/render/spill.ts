@@ -12,7 +12,7 @@ export function streetLight(w:TileWorld){
  const origin=new T.Vector2(),previous=new T.Vector2(Infinity,Infinity)
  const coord=positionWorld.xz.sub(uniform(origin))
  const sample=texture(atlas,coord.mul(6/n).add(.5))
- const light=texture(field,coord.div(size).add(.5)).rgb
+ const light=texture(field,coord.div(size).add(.5))
  const worker=new Worker(new URL('./contact.worker.ts',import.meta.url),{type:'module'})
  const {lamps,trees,shops}=w.places
  worker.postMessage({places:{lamps,trees,shops}})

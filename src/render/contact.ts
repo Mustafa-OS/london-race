@@ -86,6 +86,15 @@ export function lightMaps(places:Lights){
     }
    }
   }
+  // The spare fourth channel holds broad sky occlusion beyond the precise
+  // contact field. Lobes lean east-northeast with the late sun.
+  for(const [x,z] of places.trees){
+   if(Math.abs(x-origin.x)>192||Math.abs(z-origin.y)>192)continue
+   const reach=6.6+1.86*Math.cos(x+z)
+   splat(x,z,3,reach*.93,.545)
+   splat(x+3.35,z-.81,3,reach,.33)
+   splat(x+7.25,z-1.81,3,reach*1.04,.157)
+  }
   for(const [x,z,c,r,e] of lamps)splat(x,z,c,r,e)
   for(const [x,z,t] of places.shops??[])splat(x,z,t==='cool'?2:1,5.1,t==='cool'?.31:.59)
   return bytes

@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {attribute,cameraViewMatrix,cameraPosition,positionGeometry as p,uniform,vec2,vec3,sin,smoothstep,mix} from 'three/tsl'
+import {attribute,cameraPosition,positionGeometry as p,uniform,vec2,vec3,sin,smoothstep,mix} from 'three/tsl'
 import {underfoot,type Pavement} from '../world/pavement'
 
 type Ground={pavement(i:number,j:number):Pavement|undefined,terrainVersion:number}
@@ -20,11 +20,11 @@ export function tuft(){
    const a=random()*Math.PI*2
    const dx=Math.cos(a),dz=Math.sin(a),reach=.024+.072*random()
    const w=.0035+.0045*random(),j=points.length/3
-   for(const [level,offset,tone] of [[0,-1,.14],[0,1,.14],[.63,-.62,.78],[.63,.62,.78],[1,0,1.25]]){
+   for(const [level,offset,tone] of [[0,-1,.373],[0,1,.373],[.63,-.62,.84],[.63,.62,.84],[1,0,1.36]]){
     const forward=level*level*reach
     points.push(x+forward*dx-offset*w*dz,h*level,z+forward*dz+offset*w*dx)
     normals.push(dx*.187,.9824,dz*.187)
-    colors.push(size*tone*.179,size*tone*.239,size*tone*.041)
+    colors.push(size*tone*.081,size*tone*.145,size*tone*.041)
    }
    index.push(j,j+1,j+2,j+2,j+1,j+3,j+2,j+3,j+4)
   }
@@ -47,14 +47,12 @@ function blades(){
  const sway=sin(patch.x.mul(1.64).add(patch.y.mul(.893)).add(wave)).mul(height.pow(2))
  const stroke=patch.add(vec2(sway.mul(1.82),sway.mul(1.14)))
  const y=centre.y.add(local.dot(grade.xy)).add(height).sub(.009)
- const leaf=new T.MeshLambertNodeMaterial()
+ const leaf=new T.MeshBasicNodeMaterial()
  leaf.positionNode=vec3(stroke.x,y,stroke.y)
  const colour=attribute('color','vec3')
- const light=centre.w.mul(.27).add(.49)
+ const light=centre.w.mul(.21).add(.58)
  leaf.colorNode=mix(colour,colour.mul(vec3(1.31,.957,.715)),sin(patch.x.mul(.537).add(patch.y.mul(.292))).mul(.45).add(.5)).mul(light)
- leaf.emissiveNode=vec3(.035,.056,.007).mul(colour.g).mul(2.45)
- leaf.normalNode=vec3(.025,1,.025).transformDirection(cameraViewMatrix)
- // Normals are tilted upward on both faces for transmitted skylight.
+ // Backlit grass transmits diffuse light through either face.
  leaf.side=T.DoubleSide
  const renderer=new T.Mesh(g,leaf)
  renderer.name='Wet grass'

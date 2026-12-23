@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {meadow} from './meadow'
 import {texture,int,mix,vec2,normalWorldGeometry,positionWorld,cameraViewMatrix} from 'three/tsl'
 import {cityMaps} from './surfaceAtlas'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {outerCrown,outerLeaves} from './grove'
 import type {TileWorld} from '../world/tiles'
 import {loader} from './westminster'
 import {fittings} from '../world/fittings'
@@ -39,24 +39,6 @@ function upload(m:T.InstancedMesh){
  }
 }
 
-// At skyline scale the crown still occupies a volume. Three asymmetric
-// clusters retain their silhouettes from a bridge, park or raised track.
-function distantTree(){
- const parts:T.BufferGeometry[]=[]
- for(const [x,y,z,w,h,d] of [[0,5.09,0,3.33,2.72,2.9],[-1,6.75,.67,2.92,2.79,3.2],[1.24,7.69,-.3,2.574,2.439,2.32],[0,2.42,0,.201,2.48,.201]]){
-  const trunk=y<3
-  const geo=trunk?new T.CylinderGeometry(.48,1,2,5).toNonIndexed():new T.IcosahedronGeometry(1,0)
-  geo.scale(w,h,d).translate(x,y,z)
-  const p=geo.attributes.position,rgb=new Float32Array(p.count*3)
-  for(let i=0;i<p.count;i++){
-   c.setHex(trunk?0x594735:0x566929).multiplyScalar(.42+p.getY(i)*.091+.079*Math.sin(p.getX(i)*6.38))
-   c.toArray(rgb,i*3)
-  }
-  geo.setAttribute('color',new T.BufferAttribute(rgb,3))
-  parts.push(geo)
- }
- return mergeGeometries(parts)
-}
 function trees(scene:T.Scene,w:TileWorld){
  const clusters=new Map<string,Cluster>()
  function cell(x:number,z:number){
@@ -74,7 +56,7 @@ function trees(scene:T.Scene,w:TileWorld){
  }
  for(const [x,z,y] of w.places.trees)plant(x,z,y)
  for(const [x,z,,y] of w.places.lamps)cell(x,z).lamps.push([x,z,y??NaN])
- const distant=batch(scene,distantTree(),new T.MeshLambertMaterial({vertexColors:true}),5200,'Park belt')
+ const distant=batch(scene,outerCrown(),outerLeaves(),5200,'Park belt')
  distant.layers.set(1)
  const full:List[]=[],middle:List[]=[]
  const lamp:List=[],shrub:List=[]
@@ -169,7 +151,7 @@ function trees(scene:T.Scene,w:TileWorld){
    const [x,z,y,k,s,r]=t
    const batch=d<82**2&&n<45&&full[k].length?full[k]:middle[k]
    if(n>=301||!batch.length||batch[0].count===batch[0].instanceMatrix.count){far(t);continue}
-   const tone=c.setHSL(.172+.024*Math.sin(r),.13,.866+.075*Math.cos(x+z))
+   const tone=c.setHSL(.172+.024*Math.sin(r),.32,.78+.122*Math.cos(x+z))
    stamp(batch,mat.makeRotationY(r).scale(size.set(s,s*(1+.093*Math.cos(x)),s)).setPosition(x,y-.052,z),tone)
    n++
   }
@@ -177,7 +159,7 @@ function trees(scene:T.Scene,w:TileWorld){
  }
  function far([x,z,y,k,s,r]:Plant){
   const sy=s*variations[k]*.1
-  stamp([distant],mat.makeRotationY(r).scale(size.set(sy,sy*(1+.093*Math.cos(x)),sy)).setPosition(x,y-.04,z),c.setHSL(.168+.048*Math.sin(r),.156,.74+.157*Math.cos(x+z)))
+  stamp([distant],mat.makeRotationY(r).scale(size.set(sy,sy*(1+.093*Math.cos(x)),sy)).setPosition(x,y-.04,z),c.setHSL(.168+.048*Math.sin(r),.226,.842+.115*Math.cos(x+z)))
  }
  return {start,update}
 }

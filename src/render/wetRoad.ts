@@ -41,7 +41,8 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const field=spill.light
  const lamp=field.r.mul(vec3(1,.57,.24)).add(field.g.mul(vec3(1,.67,.42))).add(field.b.mul(vec3(.46,.79,1)))
  const wear=texture(rough,metres.mul(.107)).r
- const waterfilm=texture(depthField(),p.xz.mul(vec2(.058,.084))).r
+ const weather=depthField()
+ const waterfilm=texture(weather,p.xz.mul(vec2(.058,.084))).r
  const coarse=texture(grit,p.xz.mul(.16)).rg.sub(.5)
  const pn=packed.rg.mul(2).sub(1)
  const tangent=ground.select(vec3(1,0,0),side.select(vec3(0,0,1),vec3(1,0,0)))
@@ -123,7 +124,12 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const lawn=texture(maps.albedo,vec2(p.x.add(p.z),p.x.sub(p.z)).mul(.057)).depth(float(16).toInt()).rgb
  const meadow=smoothstep(.058,.185,lawn.g.add(coarse.x.mul(.75)))
  const meadowTone=mix(vec3(.056,.081,.022),vec3(.158,.191,.064),meadow)
- const turf=mix(rgb.rgb,mix(detail,vec3(1),.348).mul(meadowTone).mul(sin(p.z.mul(.947).sub(p.x.mul(.36))).mul(.047).add(1)),ready)
+ const sunbreak=texture(weather,p.xz.mul(vec2(.0061,.0075))).r
+ const mild=vec3(1.246,1.125,.917)
+ const deep=vec3(.646,.824,.943)
+ const patch=mix(deep,mild,smoothstep(.168,.788,sunbreak.mul(.84).add(waterfilm.mul(.16))))
+ const treeShade=field.a.mul(smoothstep(97,160,cameraPosition.sub(p).length()).oneMinus()).mul(.861).oneMinus()
+ const turf=mix(rgb.rgb,mix(detail,vec3(1),.434).mul(meadowTone).mul(patch),ready).mul(treeShade)
  const finish=is(16).select(turf,painted.select(rgb.rgb.mul(block.select(.64,1)),rgb.rgb.mul(detail).mul(scale)))
  const paving=is(13).or(is(14)).or(is(15))
  const haze=mix(.59,packed.b,ready)
