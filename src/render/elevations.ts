@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,positionGeometry,positionWorld,cameraPosition,normalWorldGeometry as normal,
- cameraViewMatrix,vec2,vec3,float,texture,uv,mix,max,min,smoothstep,sin,cos} from 'three/tsl'
+ cameraViewMatrix,vec2,vec3,float,texture,uv,mix,max,min,smoothstep,sin,cos,varying} from 'three/tsl'
 import type {Elevations} from '../world/facades'
 import {interiors,lettering,plaques} from './shopfronts'
 import {cityMaps} from './surfaceAtlas'
@@ -29,7 +29,7 @@ function instance(batch:Elevations[number],m:T.Material,bounds:T.Sphere){
  return mesh
 }
 
-function materials(display:T.Texture,streets:string[]){
+function materials(display:T.Texture,upper:T.Texture,streets:string[]){
  const o=attribute('centre','vec4'),axis=attribute('axis','vec4'),tint=attribute('shade','vec4')
  const id=tint.a.mul(255).round()
  const local=positionGeometry.mul(vec3(o.w,axis.z,axis.w))
@@ -92,9 +92,12 @@ function materials(display:T.Texture,streets:string[]){
  const address=texture(plates.image,tint.rg.mul(255).round().add(uv1).div(vec2(plates.columns,plates.rows))).rgb
  const letters=label.select(address,tint.rgb)
  glazing.maskNode=label.or(decal.not()).or(ink.greaterThan(.31)).and(arch.not().or(arc.lessThan(.505)))
- const roomSeed=sin(o.x.add(o.z).mul(43.6).add(o.y.mul(18.7)))
+ // Hash only at vertices. Perspective interpolation of large world
+ // coordinates is enough to select a different room at adjacent pixels.
+ const variation=sin(o.x.mul(2.371).add(o.z.mul(3.126)).add(o.y.mul(1.474)))
+ const roomSeed=varying(variation)
  const tinting=mix(vec3(.013,.022,.032),vec3(.057,.082,.098),roomSeed.mul(.43).add(.5))
- const blinds=sin(positionWorld.y.mul(62)).mul(.12).add(.88)
+ const blinds=sin(positionWorld.y.mul(91)).mul(.16).add(.84)
  const scan=vec2(positionWorld.x.add(positionWorld.z),positionWorld.y).mul(.125)
  const ripple=texture(maps.detail,scan).depth(float(9).toInt()).rg.sub(.5).mul(.005)
  const viewN=normal.add(across.mul(ripple.x)).add(up.mul(ripple.y)).normalize()
@@ -102,6 +105,18 @@ function materials(display:T.Texture,streets:string[]){
  // grid has a stable world-space origin. Ripples bend it in the glass.
  const out=view.negate().reflect(viewN)
  const incidence=view.dot(viewN).max(.08)
+ // Ray from the actual eye through each pane into a 3.6 x 3.6 x 4.8 m
+ // room. Transform the wall or ceiling hit to the Cycles camera at -1.8 m.
+ const ray2=vec2(view.dot(across).negate(),view.y).div(incidence)
+ const start=uv1.sub(.5).mul(vec2(o.w.min(3.45),axis.z.min(3.45)))
+ const reach=vec2(1.8).sub(ray2.sign().mul(start)).div(ray2.abs().max(.001))
+ const depth=min(min(reach.x,reach.y),4.8)
+ const point=start.add(ray2.mul(depth))
+ const projected=point.div(depth.add(1.8).mul(2)).add(.5).clamp(.009,.991)
+ const office=curtain.or(metalGrid).or(district.equal(6))
+ const suite=varying(variation.mul(167.271).fract().mul(7.997).floor()).round().add(office.select(8,0))
+ const roomCoord=vec2(suite.mod(4),suite.div(4).floor()).add(projected).div(4)
+ const upstairs=texture(upper,roomCoord).rgb
  const ray=out.mul(float(13).div(incidence))
  const dest=positionWorld.add(ray)
  const run=vec2(dest.dot(across),dest.y)
@@ -115,30 +130,36 @@ function materials(display:T.Texture,streets:string[]){
  const join=smoothstep(.433,.482,window.y)
  const heights=sin(run.x.mul(.03).floor().mul(23.727)).mul(3).add(19)
  const reflection=mix(masonry.add(join.mul(.086)),vec3(.653,.599,.592),smoothstep(heights,heights.add(.87),ray.y))
- const fresnel=incidence.oneMinus().pow(3).mul(.396).add(.152)
+ const fresnel=incidence.oneMinus().pow(3).mul(.396).add(.108)
  const gleam=reflection.mul(fresnel).mul(frame.oneMinus())
- const shadeHeight=roomSeed.mul(.212).add(.254)
- const fabric=smoothstep(shadeHeight,shadeHeight.add(.018),uv1.y).oneMinus().mul(roomSeed.abs())
- const depthShade=mix(vec3(.097,.083,.076),vec3(.216,.157,.109),fabric).mul(blinds)
+ const shadeHeight=roomSeed.mul(.79).add(.254)
+ const stripe=smoothstep(shadeHeight,shadeHeight.add(.018),uv1.y).oneMinus()
+ const folds=sin(uv1.x.mul(103)).mul(.139).add(.842)
+ const drawn=smoothstep(roomSeed.mul(.17).add(.267),roomSeed.mul(.17).add(.311),edge.x.add(sin(uv1.y.mul(4)).mul(.024)))
+ const fabric=office.select(stripe,drawn)
+ const cloth=office.select(blinds,folds)
+ const depthShade=mix(vec3(.027,.034,.044),vec3(.226,.181,.139),fabric).mul(cloth)
  const recess=sideMask(uv1)
  function sideMask(t:typeof uv1){return smoothstep(.01,.15,t.x.min(t.x.oneMinus())).mul(.35).add(.65)}
  const lightLoss=mix(.27,1,smoothstep(.05,.84,incidence))
  glazing.normalNode=viewN.transformDirection(cameraViewMatrix)
- const glass=mix(tinting.mul(.27).add(depthShade.mul(.45)),tint.rgb.mul(.59),frame)
+ const glass=mix(tinting.mul(.24).add(depthShade.mul(.29)),tint.rgb.mul(.59),frame)
  glazing.colorNode=decal.select(letters,shop.select(room.mul(.131),glass))
  glazing.roughnessNode=decal.select(.31,shop.select(.318,frame.mul(.51).add(.321)))
  glazing.metalnessNode=decal.select(.54,shop.select(.115,mix(.195,.087,frame)))
  const glow=mix(vec3(1.31,.756,.38),vec3(.86,.824,.65),roomSeed.mul(.45).add(.5))
  const sideLight=smoothstep(.02,.51,edge.x).mul(-.5).add(1)
- const light=glow.mul(blinds).mul(frame.oneMinus()).mul(sideLight).mul(.545).mul(fabric.mul(-.56).add(.98))
- const reflectionColour=gleam.mul(curtain.select(1.32,.81))
- glazing.emissiveNode=decal.select(letters.mul(.382),shop.select(room.mul(.997).mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(.573)),warm.select(light,depthShade.mul(.14)).add(reflectionColour)))
+ const lamp=warm.select(office.select(.758,1.15),office.select(.112,.129))
+ const transmitted=mix(upstairs.mul(lamp),glow.mul(cloth).mul(warm.select(.232,.042)),fabric)
+ const light=transmitted.mul(frame.oneMinus()).mul(sideLight).mul(lightLoss)
+ const reflectionColour=gleam.mul(curtain.select(1.16,.752))
+ glazing.emissiveNode=decal.select(letters.mul(.382),shop.select(room.mul(.997).mul(recess).mul(lightLoss).add(reflection.mul(fresnel).mul(.573)),light.add(reflectionColour)))
  return {boxes,glazing}
 }
 
 export function architecture(streets:string[]=[]){
- const {display,ready}=interiors()
- const stock=materials(display,streets)
+ const {display,upper,ready}=interiors()
+ const stock=materials(display,upper,streets)
  return Object.assign((parent:T.Mesh,fronts:Elevations,p:{x:number,z:number})=>{
   for(const record of fronts){
    const {range,x,z}=record

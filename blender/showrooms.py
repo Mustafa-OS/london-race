@@ -340,4 +340,5 @@ def render(seed):
     s.render.filepath=str(out/f'{seed:02}.png')
     bpy.ops.render.render(write_still=True)
 
-for i in (map(int,sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else range(16)):render(i)
+if __name__=='__main__':
+    for i in (map(int,sys.argv[sys.argv.index('--')+1:]) if '--' in sys.argv else range(16)):render(i)

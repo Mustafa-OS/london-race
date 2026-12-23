@@ -51,13 +51,18 @@ export function lettering(){
 // Camera-facing interior captures are baked from original Blender sets.
 // The worker gives individual panes the coordinates of their entire shop.
 export function interiors(){
- let accept!:()=>void,fail!:(e:unknown)=>void
- const ready=new Promise<void>((ok,bad)=>{accept=ok;fail=bad})
- const display=new T.TextureLoader().load('/materials/displays.jpg',()=>accept(),undefined,fail)
- display.colorSpace=T.SRGBColorSpace
- display.flipY=false
- display.anisotropy=8
- return {display,ready}
+ const jobs:Promise<void>[]=[]
+ function load(url:string){
+  let finish!:()=>void,fail!:(e:unknown)=>void
+  jobs.push(new Promise<void>((resolve,reject)=>{finish=resolve;fail=reject}))
+  const atlas=new T.TextureLoader().load(url,()=>finish(),undefined,fail)
+  atlas.colorSpace=T.SRGBColorSpace
+  atlas.flipY=false
+  atlas.anisotropy=8
+  return atlas
+ }
+ const display=load('/materials/displays.jpg'),upper=load('/materials/rooms.jpg')
+ return {display,upper,ready:Promise.all(jobs)}
 }
 
 export function plaques(names:string[]){
