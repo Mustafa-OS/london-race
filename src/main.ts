@@ -1,3 +1,6 @@
+import {settings,state,hud,show} from './ui/settings'
+import {prefs,applyQuality} from './render/quality'
+import {mixSound} from './ui/audio'
 import {traffic} from './world/traffic'
 import {surroundings} from './render/post'
 import {surfaces} from './render/wetRoad'
@@ -34,9 +37,25 @@ async function start(){
  world.update(camera.position,{x:0,z:0})
  const [city]=await Promise.all([westminster(scene),base(scene,world),bridgeArt(scene),world.settled()])
  const [wet,bus]=await Promise.all([surfaces(scene),traffic(scene),surroundings(scene,world)])
- const player=drive(scene,camera,world)
+ const player=await drive(scene,camera,world)
+ settings()
+ const photos=location.search.includes('shots=1')
+ if(photos)show('photo')
+ if(!localStorage.getItem('lr.settings')){
+  const t=performance.now()
+  for(let i=0;i<6;i++){
+   r.render(scene,camera)
+   await new Promise(requestAnimationFrame)
+  }
+  prefs.quality=performance.now()-t>1800?'low':'normal'
+ }
+ applyQuality(prefs.quality)
+ let uiTime=0
+ const canvas=document.querySelector<HTMLCanvasElement>('#game')!
  let view:number[]|undefined
- Object.assign(game,{world,player,bus,setCamera:async(name:keyof typeof cameras)=>{
+ Object.assign(game,{world,player,bus,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
+  if(String(name)==='menu')show('title')
+  else if(photos)show('photo')
   view=cameras[name]
   if(view){
    world.update({x:view[0],z:view[2]},{x:0,z:0})
@@ -44,17 +63,30 @@ async function start(){
   }
  }} )
  run(r,(dt,at)=>{
+  const active=state.screen==='drive'||at!==undefined
   if(at!==undefined){
    const x=-35+102*Math.cos(at*.286)
    player.car.position.set(x,world.heightAt(x,-8),-8+(x+35)*.019)
    player.car.angle=(Math.sin(at*.286)>0?1:-1)*Math.PI/2-.019
   }
-  if(view){
+  if(!active&&(state.screen==='title'||!state.started&&!view)){
+   player.update(0)
+   camera.position.set(53.18,11.37,-5.96)
+   camera.lookAt(-214,26,49)
+   camera.fov=43;camera.updateProjectionMatrix()
+  }else if(view){
    camera.position.fromArray(view)
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
-  }else player.update(dt)
-  bus.update(player.car.position,view?0:dt)
+  }else if(active)player.update(dt)
+  bus.update(player.car.position,active?dt:0)
+  if(performance.now()>uiTime){
+   uiTime=performance.now()+50
+   const car=player.car
+   if(active)hud(car.speed,'Hatchback',Object.entries(world.places.landmarks).sort((a,b)=>Math.hypot(car.position.x-a[1][0],car.position.z-a[1][1])-Math.hypot(car.position.x-b[1][0],car.position.z-b[1][1]))[0][0])
+   mixSound(car.speed,car.kind,prefs.sound&&active)
+   canvas.style.filter='contrast(1.12) saturate(1.18) blur('+(active&&prefs.blur?Math.max(0,Math.abs(car.speed)-19)*.052:0)+'px)'
+  }
   wet(camera.position)
   city(camera.position)
   light(player.car.position)

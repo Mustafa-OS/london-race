@@ -8,7 +8,7 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  scene.background=scene.environment=sky
  scene.environmentIntensity=.67
  scene.backgroundIntensity=.48
- scene.fog=new T.FogExp2(0xaa8998,.00104)
+ scene.fog=new T.FogExp2(0xbe9295,.00108)
  const sun=new T.DirectionalLight(0xffb374,2.6)
  sun.position.set(-97,7.51,24)
  const hemi=new T.HemisphereLight(0x9fc4ff,0xd69d8e,.66)

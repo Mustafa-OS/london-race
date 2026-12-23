@@ -43,12 +43,33 @@ async function check(browser,backend){
  assert.doesNotMatch(report.adapter,/unknown|swiftshader|software|llvmpipe|warp\b|basic render/i)
  assert.ok(report.download<=budgets.download,'download '+report.download)
  await page.screenshot({path:dir+'/'+backend+'.png'})
+ if(backend==='webgpu'){
+  await page.locator('#options').click()
+  for(const quality of ['low','normal','high','ultra']){
+   await page.locator('#quality').selectOption(quality)
+   await page.waitForTimeout(140)
+   assert.equal(await page.evaluate(()=>window.__game.prefs.quality),quality)
+  }
+  await page.reload()
+  await page.waitForFunction(()=>window.__game?.ready)
+  assert.equal(await page.evaluate(()=>window.__game.prefs.quality),'ultra')
+  await page.evaluate(()=>window.__game.applyQuality('normal'))
+  await page.locator('#play').click()
+  await page.keyboard.down('w')
+  await page.waitForFunction(()=>window.__game.player.car.speed>2)
+  await page.keyboard.up('w')
+  await page.screenshot({path:dir+'/driving.png'})
+  await page.evaluate(()=>{window.__game.player.car.speed=0})
+ }
  await resize(850,850)
  await page.waitForFunction(()=>window.__game.aspect===1)
  await resize(1920,1080)
  await page.waitForFunction(()=>Math.abs(window.__game.aspect-16/9)<0.001)
  if(backend==='webgpu'){
-  const frames=await page.evaluate(()=>window.__game.benchmark())
+  const [frames]=await Promise.all([page.evaluate(()=>window.__game.benchmark()),(async()=>{
+    await page.waitForTimeout(8000)
+    await page.screenshot({path:dir+'/benchmark.png'})
+   })()])
   Object.assign(report,summarise(frames))
   report.memory=await page.evaluate(()=>performance.measureUserAgentSpecificMemory?Promise.race([performance.measureUserAgentSpecificMemory().then(x=>x.bytes),new Promise(r=>setTimeout(()=>r(performance.memory.usedJSHeapSize),3000))]):performance.memory.usedJSHeapSize)
   assert.ok(report.memory<budgets.memory)

@@ -78,3 +78,19 @@ Round 3 compared west-02 to bridge 02, 05 and 13. Added seven ribbed arches, sto
 ## Westminster · surroundings and traffic (Task 12)
 
 Round 5 compared west-04 with the Parliament, bus and dusk pictures. Rebuilt County Hall and Portcullis House, added river walls, sparse lamps, a double-decker, separated the continuous window bands, extended the river and filled out the skyline. Reviewed all six west-05 views. Aerial still shows the skyline transition. Parking clearance test passed, as did npm run check. 57.76 MB development transfer. Replace clumped tree forms and improve contact shadows in next pass. Wheel will use one consistent rotating model shared with the landmark pass.
+
+## Westminster · driving and settings (Task 13)
+
+Round 6 compared west-05 to wet streets 04/06 and the bus and clock at dusk. Replaced round canopies with Blender-rendered local Poly Haven foliage. Added the original hatch, spinning and steering wheels, tyre spray, red light streaks, speed-sensitive view, adjustable blur, pause, quality, credits and synthesized audio gated on Play. Round 7 fixed a cropped vehicle and overlapping controls in west-06. Tested actual Play and steering input, four quality levels and persistence. npm run check passed at 58,362,441 bytes WebGPU. The benchmark presentation copy is lighter than the real view. Speed represents uncapped render throughput. Mac/older laptop tests remain unverified. London Race remains a placeholder title. Shadows are contact approximations and the light probe field is sparse. The last word on launch quality is Mustafa's.
+
+### Westminster review picks (1920 × 1080, local and Git-ignored)
+
+- checks/out/1797998213972/webgpu.png — title
+- checks/out/1797998213972/driving.png — chase camera after Play
+- checks/out/west-07/title.png — unobstructed sunset and hatch
+- checks/out/west-07/bridge-west.png and bridge-low.png — wet road, bus and clock
+- checks/out/west-07/river.png and parliament.png — arch ribs, frontage and reflections
+- checks/out/west-07/lamp.png and aerial.png — close detail and geography
+- checks/out/west-00/ — original six baselines. Comparison rounds west-01 through west-07.
+  
+The introductory lighting and landmark standard is set. Continue with the M map.

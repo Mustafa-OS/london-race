@@ -9,7 +9,7 @@ export function water(scene:T.Scene,normal:T.Texture){
  const ripple=a.add(b.mul(.64))
  const view=cameraPosition.sub(positionWorld).normalize()
  const fresnel=view.y.abs().oneMinus().pow(3).mul(.48).add(.28)
- m.uvNode=screenUV.flipX().add(ripple.mul(vec2(.075,.29)))
+ m.uvNode=screenUV.flipX().add(ripple.mul(vec2(.086,.49)))
  const material=new T.MeshBasicNodeMaterial()
  material.colorNode=mix(vec3(.035,.064,.055).add(ripple.y.mul(.12)),m.rgb.mul(vec3(.83,.89,.86)),fresnel)
  const river=scene.getObjectByName('Thames') as T.Mesh

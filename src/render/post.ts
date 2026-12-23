@@ -21,18 +21,18 @@ export async function surroundings(scene:T.Scene,w:TileWorld){
  const floor=new T.Mesh(new T.PlaneGeometry(15000,15000),new T.MeshLambertMaterial({color:0x524f46}))
  floor.rotation.x=-Math.PI/2;floor.position.y=-1.1;scene.add(floor)
  const trees=w.places.trees
- const crowns=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshStandardMaterial({flatShading:true,roughness:1}),trees.length*3)
- const trunks=new T.InstancedMesh(new T.CylinderGeometry(.12,.27,6,6),new T.MeshLambertMaterial({color:0x392e24}),trees.length)
+ const texture=await new T.TextureLoader().loadAsync('/art/canopy.png')
+ texture.colorSpace=T.SRGBColorSpace
  const mat=new T.Matrix4(),color=new T.Color()
- const rand=(i:number)=>.5+.5*Math.sin(i*167.77)
+ const tree=new T.InstancedMesh(new T.PlaneGeometry(),new T.MeshLambertMaterial({map:texture,alphaTest:.43,side:T.DoubleSide}),trees.length*2)
  trees.forEach(([x,z],i)=>{
   const y=w.heightAt(x,z)||5
-  const size=1.8+rand(i)*2.4
-  trunks.setMatrixAt(i,mat.makeTranslation(x,y+2,z))
-  for(let j=0;j<3;j++){
-   crowns.setMatrixAt(3*i+j,mat.makeScale(size*.84,size,size*.89).setPosition(x+Math.cos(j*2)*size*.45,y+4.6+size*rand(i+j),z+Math.sin(j*2)*size*.52))
-   crowns.setColorAt(3*i+j,color.setHSL(.16+rand(i+5)*.085,.29+rand(j)*.36,.12+rand(i+j)*.12))
+  const size=9+Math.sin(i*39.2)*4.2
+  for(let j=0;j<2;j++){
+   mat.makeRotationY(i*2.3+j*Math.PI/2).scale(new T.Vector3(size,size,1)).setPosition(x,y+size*.44,z)
+   tree.setMatrixAt(i*2+j,mat)
+   tree.setColorAt(i*2+j,color.setHSL(.146+.064*Math.cos(i*8),.23,.78+.12*Math.sin(i)))
   }
  })
- scene.add(crowns,trunks)
+ scene.add(tree)
 }

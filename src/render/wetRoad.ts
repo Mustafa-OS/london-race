@@ -23,7 +23,7 @@ export async function surfaces(scene:T.Scene){
  material.colorNode=mix(asphalt,m.rgb,gloss)
  const road=scene.getObjectByName('Deck') as T.Mesh
  road.material=material
- const pavement=new T.MeshStandardNodeMaterial({roughness:.34,metalness:.2})
+ const pavement=new T.MeshStandardNodeMaterial({roughness:.51,metalness:.2})
  pavement.colorNode=texture(paving,positionWorld.xz.mul(.32)).rgb.mul(.62)
  for(const side of [-1,1]){
   const g=new T.PlaneGeometry(250,2.97,128).rotateX(-Math.PI/2)
