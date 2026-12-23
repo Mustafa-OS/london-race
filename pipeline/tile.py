@@ -62,7 +62,7 @@ def tile(folder,x,z,ground,box,river,parks,towers,roads,waters,index):
                 if box.boundary.distance(sh.Point(a))<.01 and box.boundary.distance(sh.Point(b))<.01:continue
                 for m in (near,mid):
                     m.quad((a[0],0,a[1]),(b[0],0,b[1]),(b[0],height(*b),b[1]),(a[0],height(*a),a[1]),0x413834)
-    for g,w,k,name,one in roads:
+    for g,w,k,name,one,tags in roads:
         if not box.intersects(g.buffer(w/2)):continue
         bridge=k in (1,3)
         path=k in (2,3,-2)

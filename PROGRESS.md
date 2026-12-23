@@ -185,3 +185,5 @@ Start 08:39 UTC. Chrome CPU samples on our local page traced 140 ms of the 165 m
 ### Stage 2 · streets and buildings
 
 Start 09:07:45 UTC. Choose Jermyn Street and its Regent Street junction against supplied references. First build that stretch in isolation, then use the same systems on other tiles.
+
+09:12 UTC. Re-extracted the local PBF with cache versioning. 49,046 points including 3,344 crossings and 1,177 signal points in the launch area, 2,240 shop or hospitality polygons and 98 Tube route relations in source coverage. Both new extraction and width tests pass. Mapped one-way primary and tertiary road widths by lane count. Nothing regenerated in public yet. Reference 05 shows a narrow commercial street, pale stone, inset dark timber shopfronts, tall gridded windows, a raised crossing and double yellow lines. Use the actual tagged axis, approximately x −1319 to −915.

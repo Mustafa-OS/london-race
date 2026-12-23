@@ -24,14 +24,20 @@ def lines(g):
 def graph(roads):
     adj=defaultdict(set)
     segments=[]
-    for g,w,kind,name,one in roads:
+    names={}
+    classes={}
+    for g,w,kind,name,one,*tags in roads:
         if kind not in (0,1,-1):continue
         coords=list(map(point,g.coords))
         for a,b in zip(coords,coords[1:]):
             if a==b:continue
             adj[a].add(b)
             adj[b].add(a)
-            segments.append((a,b,round(w,1),kind,one))
+            t=tags[0] if tags else {}
+            label=names.setdefault(name,len(names))
+            cat=classes.setdefault(t.get('highway',''),len(classes))
+            speed=t.get('maxspeed','0').split(' ')[0]
+            segments.append((a,b,round(w,2),kind,one,label,cat,int(metres(t.get('lanes'))),int(speed) if speed.isdigit() else 0))
     todo=[max(adj,key=lambda k:len(adj[k]))]
     idx={}
     while todo:
@@ -39,15 +45,24 @@ def graph(roads):
         if p in idx:continue
         idx[p]=len(idx)
         todo.extend(sorted(adj[p]))
-    return dict(nodes=list(idx),edges=[[idx[a],idx[b],w,k,one] for a,b,w,k,one in segments if a in idx])
+    return dict(nodes=list(idx),names=list(names),classes=list(classes),edges=[[idx[a],idx[b],*data] for a,b,*data in segments if a in idx])
 def road(t,g):
     key=t.get('highway','').removesuffix('_link')
     if key not in WIDTH or t.get('access')=='private':return
     path=key in ('footway','path','pedestrian','bridleway','cycleway')
     kind=int(t.get('bridge','no')!='no')+2*path
     if t.get('tunnel')=='yes':kind=-1 if not path else -2
-    w=metres(t.get('width')) or max(WIDTH[key],metres(t.get('lanes'))*3.1)
-    return g,min(w,24),kind,t.get('name',''),int(t.get('oneway')=='yes')
+    one=int(t.get('oneway') in ('yes','1','true','-1') or t.get('junction')=='roundabout')
+    lanes=metres(t.get('lanes')) or (metres(t.get('lanes:forward'))+metres(t.get('lanes:backward')))
+    width=metres(t.get('width')) or metres(t.get('est_width'))
+    if not width:
+        if not path and one:
+            single={'service':3.35,'tertiary':4.9,'secondary':4.9,'primary':4.5,'trunk':4.5}.get(key,4.6)
+            width=lanes*3.05+.25 if lanes>=2 else single if lanes or key in ('service','tertiary','residential','unclassified') else min(WIDTH[key],6.35)
+        elif not path and lanes:
+            width=lanes*3.05+.45 if lanes>=2 else min(WIDTH[key],4.8)
+        else:width=WIDTH[key]
+    return g,min(24,max(1.0 if path else 2.4,width)),kind,t.get('name',''),one,t
 def targets():
     return {k:point(to_local(*v)) for k,v in TARGETS.items()}
 

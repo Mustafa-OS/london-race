@@ -33,7 +33,10 @@ def main():
             key={'station':'stations','subway_entrance':'entrances'}.get(t.get('railway'))
             if key=='stations' and t.get('station')!='subway':continue
             if not key:key={'bicycle_rental':'docks','ferry_terminal':'piers'}.get(t.get('amenity'))
-            if not key:key='trees' if t.get('natural')=='tree' else 'lamps'
+            if not key:
+                if t.get('natural')=='tree':key='trees'
+                elif t.get('highway')=='street_lamp':key='lamps'
+                else:continue
             places[key].append([*point(g.coords[0]),name])
         if k in ('part','outline') and world.intersects(g) or k!='point' and extent.intersects(g):
             if not g.is_valid:g=sh.make_valid(g)
@@ -100,7 +103,7 @@ def main():
     cut=[]
     for p,i,y,low,h,t in towers:
         if low<2.6 and i in spans:
-            lanes=[g.buffer(max(3.7,w/2+.4)) for g,w,k,_,_ in (roads[i] for i in lane_index.query(p.buffer(12))) if k in (0,1,-1) and p.distance(g)<w/2+1]
+            lanes=[g.buffer(max(3.7,w/2+.4)) for g,w,k,_,_,_ in (roads[i] for i in lane_index.query(p.buffer(12))) if k in (0,1,-1) and p.distance(g)<w/2+1]
             if lanes:
                 for piece in polys(p.difference(sh.union_all(lanes))):
                     if piece.area>1:cut.append((piece,i,y,low,h,t))
