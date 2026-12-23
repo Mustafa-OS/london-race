@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {palette} from './palette'
 // Measured centreline tie-ins to dry street level. The river edge on the DTM
 // includes quays several metres below these two decks.
 const sections=[
@@ -16,7 +17,7 @@ export function approach(x:number,z:number,across:number,along:number){
   if(Math.abs(r.tower?across:z+11.8-.019*(x+35))<=r.width)return elevation(r,t)
  }
 }
-export function ramps(material:T.Material){
+export function ramps(material:T.Material,wet:T.Material){
  const pos:number[]=[],rgb:number[]=[],indices:number[]=[]
  for(const r of sections){
   function vertex(t:number,u:number,h:number,col:number){
@@ -44,10 +45,13 @@ export function ramps(material:T.Material){
  }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- geo.setAttribute('color',new T.Uint8BufferAttribute(rgb,4,true))
+ const color=Uint8Array.from(rgb),index=Uint32Array.from(indices)
+ const {dry}=palette(color,index,true)
+ geo.addGroup(0,dry,0);geo.addGroup(dry,index.length-dry,1)
+ geo.setAttribute('color',new T.Uint8BufferAttribute(color,4,true))
  geo.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(pos.length/3*2),2))
- geo.setIndex(indices)
- const mesh=new T.Mesh(geo,material)
+ geo.setIndex(new T.BufferAttribute(index,1))
+ const mesh=new T.Mesh(geo,[material,wet])
  mesh.receiveShadow=true
  return mesh
 }

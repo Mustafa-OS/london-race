@@ -1,68 +1,133 @@
 import * as T from 'three/webgpu'
-import {positionWorld,texture,screenUV,vec2,vec3,mix,cameraPosition,smoothstep,sin,attribute,normalWorld,uv as meshUV,max} from 'three/tsl'
-import {deck,type TileWorld} from '../world/tiles'
+import {positionWorld as p,texture,screenUV,vec2,vec3,vec4,output,mix,cameraPosition,cameraViewMatrix,smoothstep,sin,
+ attribute,normalWorldGeometry as normal,uv as meshUV,max,min,float} from 'three/tsl'
+import {depthField} from './puddles'
+import {deck,bridge,type TileWorld} from '../world/tiles'
 import {mirror,tex} from './materials'
 import {ramps} from '../world/ramps'
 import {water} from './water'
+import {streetMaps} from './surfaceAtlas'
+import {streetLight} from './spill'
+
 export async function surfaces(scene:T.Scene,world:TileWorld){
- const [normal,colour,rough,paving,brick]=await Promise.all([tex('asphalt_02-nor_gl'),tex('asphalt_02-diff',true),tex('asphalt_02-rough'),tex('pavement_02-diff',true),tex('brown_brick_02-diff',true)])
- const lakeLevel=water(scene,normal)
- const uv=positionWorld.xz.mul(.186)
- const n=texture(normal,uv).rg.sub(.5)
+ const [grit,colour,rough]=await Promise.all([tex('asphalt_02-nor_gl'),tex('asphalt_02-diff',true),tex('asphalt_02-rough')])
+ const lakeLevel=water(scene,grit)
+ const maps=streetMaps(),spill=streetLight(world)
+ const rgb=attribute('color','vec4')
+ const id=rgb.a.mul(255).round()
+ const layer=id.equal(28).select(11,min(id,17)).toInt()
+ const info=maps.lookup.element(layer)
+ const ready=info.z
+ const view=cameraPosition.sub(p).normalize()
+ const ground=normal.y.abs().greaterThan(.64)
+ const side=normal.x.abs().greaterThan(.707)
+ const wallUV=vec2(side.select(p.z,p.x),p.y)
+ const metres=ground.select(vec2(p.x,p.z.negate()),wallUV)
+ const st=metres.mul(info.x)
+ const sample=texture(maps.albedo,st).depth(layer).rgb
+ const packed=texture(maps.detail,st).depth(layer).rgb
+ const field=spill.light
+ const lamp=field.r.mul(vec3(1,.57,.24)).add(field.g.mul(vec3(1,.67,.42))).add(field.b.mul(vec3(.46,.79,1)))
+ const wear=texture(rough,metres.mul(.107)).r
+ const waterfilm=texture(depthField(),p.xz.mul(vec2(.058,.084))).r
+ const coarse=texture(grit,p.xz.mul(.16)).rg.sub(.5)
+ const pn=packed.rg.mul(2).sub(1)
+ const tangent=ground.select(vec3(1,0,0),side.select(vec3(0,0,1),vec3(1,0,0)))
+ const up=ground.select(vec3(0,0,-1),vec3(0,1,0))
+ const mapped=tangent.mul(pn.x).add(up.mul(pn.y)).mul(ready)
+ // Only the planar pass sees the street canyon. Adding an unoccluded sky
+ // reflection from the environment on top would wash out wet surfaces.
+ class Tarmac extends T.MeshStandardNodeMaterial{setupEnvironment(){return null}}
+ const road=new Tarmac({flatShading:true,side:T.DoubleSide})
+ const tile=new T.MeshStandardNodeMaterial({flatShading:true,side:T.DoubleSide})
  const m=mirror(scene,10.46)
- const coarse=texture(rough,uv.mul(.17)).r
- const grain=texture(rough,uv).r
- const cross=positionWorld.z.add(11.8).sub(positionWorld.x.add(35).mul(.019)).abs()
- const pool=smoothstep(.38,.73,coarse.add(sin(cross.mul(3)).mul(.11)).add(smoothstep(6.8,9,cross).mul(.3)))
- const distortion=n.mul(vec2(.036,.395)).mul(pool.mul(-.69).add(1))
- m.uvNode=screenUV.flipX().add(distortion)
- const view=cameraPosition.sub(positionWorld).normalize()
- const angle=view.y.abs().oneMinus().pow(3)
- const gloss=angle.mul(.33).add(.08).mul(pool.mul(.96).add(.4)).mul(grain.mul(-.7).add(1))
- const asphalt=texture(colour,uv).rgb.mul(vec3(.34,.39,.5))
- // Apply diffuse grit and a grazing wet sheen only to the road colour in the baked palette.
- const tile=new T.MeshLambertNodeMaterial({flatShading:true,side:T.DoubleSide})
- const base=attribute('color','vec4').rgb
- const streets=base.sub(vec3(28/255,28/255,33/255)).length().lessThan(.002)
- // Select the dominant wall axis. Multiplying a distant coordinate by a
- // per-pixel derivative would amplify its rounding noise into visible bands.
- const facade=vec2(normalWorld.x.abs().greaterThan(.707).select(positionWorld.z,positionWorld.x),positionWorld.y)
- const stain=texture(rough,facade.mul(.16)).r
- const weathering=mix(stain,grain,normalWorld.y.abs()).mul(.57).add(.62)
- const shine=mix(vec3(.14,.17,.23),vec3(.42,.27,.18),view.x.mul(.5).add(.5))
- const is=(r:number,g:number,b:number)=>base.sub(vec3(r/255,g/255,b/255)).length().lessThan(.002)
- const redBrick=is(148,100,73).or(is(136,85,67)).or(is(149,111,83)).or(is(129,102,85))
- const masonry=texture(brick,facade.mul(1.46)).rgb
- const stone=texture(paving,positionWorld.xz.mul(.32)).rgb
- const walls=redBrick.select(base.mul(masonry.r.mul(2.2).add(.36)),base)
- const ground=is(82,73,64).or(is(113,100,84)).select(stone.mul(.85),walls)
+ // Water accumulates in traffic grooves and low portions of the asphalt. Small
+ // aggregates disturb broad reflections much more strongly on the drier bits.
+ const onDeck=id.equal(28)
+ const cross=p.z.add(11.8).sub(p.x.add(35).mul(.019)).abs()
+ const tracks=onDeck.select(sin(cross.mul(3)).mul(.116).add(smoothstep(6.8,9,cross).mul(.23)),float(0))
+ const pool=smoothstep(.5,.73,waterfilm.add(wear.mul(.49)).add(tracks).sub(.38))
+ const smooth=mix(.46,.11,pool)
+ const normalMap=mix(coarse.mul(1.5),pn,ready).add(coarse.mul(1.17))
+ const broken=normalMap.mul(vec2(.061,.47)).mul(pool.mul(-.88).add(1))
+ m.uvNode=screenUV.flipX().add(broken).clamp(.002,.998)
+ const grazing=view.y.abs().oneMinus().pow(3)
+ const noise=texture(rough,p.xz.mul(.61)).r
+ const wet=smoothstep(.65,.86,noise).mul(-.46).add(1.12)
+ const gloss=grazing.mul(.287).add(.081).mul(pool.mul(.85).add(.174)).mul(wet)
+ const gritColour=texture(colour,p.xz.mul(.186)).rgb
+ const asphalt=mix(gritColour.mul(.56),sample.mul(gritColour.mul(7).add(.28)),ready)
+ const fade=smoothstep(45,225,cameraPosition.sub(p).length()).oneMinus()
+ road.normalNode=normal.add(vec3(normalMap.x,0,normalMap.y.negate()).mul(smooth).mul(.69)).transformDirection(cameraViewMatrix)
+ road.colorNode=asphalt.mul(mix(.89,.38,pool)).mul(wear.mul(.43).add(.78))
+ road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(.19))
+ const streetSpec=output.rgb.mul(.64).div(output.rgb.mul(1.9).add(1))
+ const reflected=m.rgb.mul(gloss.mul(fade))
+ road.outputNode=vec4(streetSpec.add(reflected).add(lamp.mul(.18).mul(asphalt.mul(5).add(.75))),1)
+
+ // Shape detail and glazing have independent specular response. The per-vertex
+ // palette also works during first paint while maps are still streaming.
+ const is=(n:number)=>id.equal(n)
  const panes=meshUV().sub(.5).abs()
- const sash=max(panes.x.lessThan(.018).select(1,0),panes.y.lessThan(.017).select(1,0))
- const surround=smoothstep(.439,.454,max(panes.x,panes.y))
- const lit=is(229,156,73)
- const glass=lit.or(is(23,29,41))
- const reflection=panes.y.mul(.07).add(.08).add(view.y.abs().mul(.24))
- const frame=max(sash.mul(.51),surround)
- const windowColor=mix(vec3(.12,.17,.25).mul(reflection),vec3(.65,.58,.49),frame)
- const litRoom=vec3(1,.53,.21).mul(frame.oneMinus()).mul(panes.x.mul(-1).add(1.2))
- tile.colorNode=streets.select(asphalt.mul(1.28).add(.035),glass.select(windowColor,ground.mul(weathering)))
- tile.emissiveNode=streets.select(shine.mul(gloss).mul(.24),lit.select(litRoom,vec3(0)))
+ const lit=is(21).or(is(26))
+ const glass=is(20).or(lit).or(is(27))
+ const film=is(22).or(glass)
+ const sash=max(panes.x.lessThan(.014).select(1,0),panes.y.lessThan(.012).select(1,0))
+ const edge=max(panes.x,panes.y)
+ const frame=max(sash.mul(.67),smoothstep(.454,.482,edge)).mul(is(26).or(is(27)).select(0,1))
+ const blind=sin(p.y.mul(58)).mul(.075).add(.925)
+ const room=p.x.add(p.z).mul(.83).floor().mul(19).add(p.y.mul(.31).floor()).sin()
+ const windowColor=mix(vec3(.041,.061,.084).mul(room.mul(.23).add(1)),vec3(.48,.45,.39),frame)
+ const litRoom=mix(vec3(1.1,.68,.36),vec3(1.14,.89,.7),room.mul(.5).add(.5)).mul(frame.oneMinus()).mul(blind).mul(smoothstep(.28,.49,edge).oneMinus().mul(.45).add(.48))
+ const painted=id.greaterThanEqual(18)
+ const detail=mix(vec3(1),sample.mul(info.y),ready)
+ const variation=wear.mul(.28).add(.83)
+ const scale=id.lessThan(3).select(.39,is(16).select(.5,.64))
+ const finish=painted.select(rgb.rgb,rgb.rgb.mul(detail).mul(scale))
+ const paving=is(13).or(is(14)).or(is(15))
+ const haze=mix(.59,packed.b,ready)
+ const metal=is(9).or(is(10))
+ const boost=is(11).or(is(12)).select(.55,1)
+ const roughness=paving.select(haze.mul(.51).add(.11),haze.mul(.86).add(.06))
+ tile.maskNode=id.greaterThanEqual(13).and(id.lessThanEqual(16)).and(p.y.greaterThan(cameraPosition.y)).and(normal.y.lessThan(0)).not()
+ tile.aoNode=film.select(.74,ground.select(.5,.61))
+ tile.colorNode=glass.select(windowColor,finish.mul(variation).mul(boost))
+ tile.normalNode=normal.add(mapped.mul(painted.select(0,.83))).transformDirection(cameraViewMatrix)
+ tile.metalnessNode=metal.select(.55,film.select(.31,0))
+ tile.roughnessNode=film.select(frame.mul(.5).add(.18),painted.select(.58,roughness))
+ const falloff=ground.select(.27,.048)
+ tile.emissiveNode=lit.select(litRoom,is(25).select(rgb.rgb.mul(2.2),lamp.mul(falloff).mul(finish.add(.18))))
  world.material=tile
- scene.add(ramps(tile))
- for(const t of world.group.children)(t as T.Mesh).material=tile
- const material=new T.MeshBasicNodeMaterial()
- material.colorNode=mix(asphalt,m.rgb,gloss)
- const road=scene.getObjectByName('Deck') as T.Mesh
- road.material=material
- const pavement=new T.MeshStandardNodeMaterial({roughness:.51,metalness:.2})
- pavement.colorNode=texture(paving,positionWorld.xz.mul(.32)).rgb.mul(.62)
+ world.road=road
+ scene.add(ramps(tile,road))
+ for(const t of world.group.children){
+  const mesh=t as T.Mesh
+  mesh.material=mesh.geometry.groups.length?[tile,road]:tile
+ }
+ function assign(mesh:T.Mesh,mat:T.Material,col:number){
+  const g=mesh.geometry,n=g.attributes.position.count
+  const colors=new Uint8Array(4*n)
+  for(let i=0;i<4*n;i+=4)colors.set([col>>16&255,col>>8&255,col&255,col>>>24],i)
+  g.setAttribute('color',new T.BufferAttribute(colors,4,true))
+  mesh.material=mat
+ }
+ assign(scene.getObjectByName('Deck') as T.Mesh,road,0x1c1c1c21)
  for(const side of [-1,1]){
   const g=new T.PlaneGeometry(250,2.97,128).rotateX(-Math.PI/2)
   const a=g.attributes.position
   for(let i=0;i<a.count;i++)a.setY(i,deck(a.getX(i)-35)+.24)
-  const slabs=new T.Mesh(g,pavement)
+  const slabs=new T.Mesh(g,tile)
+  assign(slabs,tile,0x0d46413c)
+  slabs.receiveShadow=true
   slabs.position.set(-35-side*.21,0,-11.8+side*11.04);slabs.rotation.y=-.019
   scene.add(slabs)
  }
- return (p:T.Vector3)=>{lakeLevel(p);m.target.position.y=deck(Math.min(90,Math.max(-160,p.x)))}
+ let requested=false
+ return {ready:maps.start,update(pos:T.Vector3){
+  if(world.expanded&&!requested){requested=true;void maps.start()}
+  spill.update(pos)
+  lakeLevel(pos)
+  const y=bridge(pos.x,pos.z)?deck(pos.x):world.surface(pos.x,pos.z,pos.y).y
+  m.target.position.y=Math.min(pos.y-.25,y)
+ }}
 }

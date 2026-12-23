@@ -1,3 +1,4 @@
+import {palette} from './palette'
 // Only the single-primitive tile format emitted by pipeline/mesh.py is accepted.
 export function unpack(data:ArrayBuffer,level:string){
  const view=new DataView(data)
@@ -10,16 +11,8 @@ export function unpack(data:ArrayBuffer,level:string){
  const positions=new Float32Array(data,offset(0),3*count)
  const colors=new Uint8Array(data,offset(1),4*count)
  const index=new Uint32Array(data,offset(2),doc.accessors[2].count)
- const uv=new Uint8Array(count*2)
- if(level==='near')for(let i=0;i+3<count;i++){
-  const p=i*4
-  if(colors[p]!==23&&colors[p]!==229)continue
-  const code=colors[p]*65536+colors[p+1]*256+colors[p+2]
-  if(code!==0x171d29&&code!==0xe59c49)continue
-  uv[i*2+3]=uv[i*2+4]=uv[i*2+5]=uv[i*2+6]=255
-  i+=3
- }
- return {positions,colors,index,uv,bounds}
+ const {uv,dry}=palette(colors,index,level==='near')
+ return {positions,colors,index,uv,dry,bounds}
 }
 
 export type Packet=ReturnType<typeof unpack>

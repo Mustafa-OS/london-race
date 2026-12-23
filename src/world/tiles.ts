@@ -5,7 +5,7 @@ import {readTile,tileBytes,decode,type Packet} from './readTile'
 import {key} from './origin'
 export type Point=[number,number]
 export type Spot=[number,number,string]
-export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
+export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[],entrances:Spot[],docks:Spot[],piers:Spot[],trees:[number,number,number][],lamps:Spot[],shops?:Spot[],river:Point[][],parks:Point[][],lakes:Point[][]}
 type Index={tiles:string[],water:number}
 type Data={walls:Point[][],roads:number[][],heights:number[]}
 type Pos={x:number,z:number}
@@ -95,6 +95,7 @@ export class TileWorld{
   })
  }
  private last=new T.Vector3(Infinity,0,Infinity)
+ road?:T.Material
  material:T.Material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
  private failure?:unknown
  group=new T.Group()
@@ -156,7 +157,7 @@ export class TileWorld{
    if(!level||this.inflight.has(id)||this.drawn.get(id)?.level===level)continue
    this.inflight.add(id)
    this.active++
-   retry(()=>this.getTile('/tiles/'+id+'/'+level+'.glb',level)).then(async({positions,colors,index,uv,bounds}:Packet)=>{
+   retry(()=>this.getTile('/tiles/'+id+'/'+level+'.glb',level)).then(async({positions,colors,index,uv,dry,bounds}:Packet)=>{
     if(level==='near')await this.nextUpload()
     if(this.desired.get(id)!==level||this.drawn.get(id)?.level===level)return
     const geo=new T.BufferGeometry()
@@ -166,7 +167,11 @@ export class TileWorld{
     geo.setIndex(new T.BufferAttribute(index,1))
     geo.boundingBox=new T.Box3(new T.Vector3().fromArray(bounds.min),new T.Vector3().fromArray(bounds.max))
     geo.boundingSphere=geo.boundingBox.getBoundingSphere(new T.Sphere())
-    const mesh=new T.Mesh(geo,this.material)
+    if(dry<index.length){
+     geo.addGroup(0,dry,0)
+     geo.addGroup(dry,index.length-dry,1)
+    }
+    const mesh=new T.Mesh(geo,this.road&&geo.groups.length?[this.material,this.road]:this.material)
     const [i,j]=id.split('_').map(Number)
     mesh.castShadow=mesh.receiveShadow=level==='near'
     mesh.position.set(250*i,0,250*j)

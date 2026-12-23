@@ -70,7 +70,7 @@ async function start(){
  const present=finish(r,scene,camera)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
- if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,async pose(p:number[],interior?:()=>void){
+ if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,reviewReady:wet.ready,async pose(p:number[],interior?:()=>void){
   show('photo')
   interiorShot=interior;view=p
   if(!interior){
@@ -125,7 +125,7 @@ async function start(){
    mixSound(car.speed,car.kind,prefs.sound&&active)
   }
   lamps()
-  wet(camera.position)
+  wet.update(camera.position)
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)
   light(camera.position)
