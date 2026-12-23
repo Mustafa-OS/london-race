@@ -1,6 +1,7 @@
 """Royal park perimeter railings, wayfinding boards, planting and benches."""
 from landmarks.royal import *
 from math import atan2,hypot
+from mathutils.geometry import tessellate_polygon
 from random import Random
 
 pine='1b3531'
@@ -27,7 +28,10 @@ def inscription(x,y,z,w,h,word,col):
            [tuple(face.vertices) for face in mesh.polygons],col)
 
 def board(name):
-    w=3.415 if name=='HYDE PARK' else 3.886
+    if name=='HYDE PARK':
+        hyde_board()
+        return
+    w=3.886
     with frame(0,grade(0,0)+1.478,.122):
         box(0,-.429,0,w,.858,.11,pine)
         box(0,-.316,.029,w-.386,.637,.096,'162d2b')
@@ -36,7 +40,115 @@ def board(name):
             box(i*(w/2-.057),-.398,.054,.037,.801,.068,'cda557')
             for j in (-1,1):
                 egg(i*(w/2-.137),.297*j,.079,.032,.032,.026,gold,6,4)
-        inscription(0,0,.099,w-.592,.319 if name=='HYDE PARK' else .299,name,'efd89a')
+        inscription(0,0,.099,w-.592,.299,name,'efd89a')
+
+def capitals():
+    """Original Roman capitals in hundredths of the cap height. Pairs
+    give corners, quadruples give control and end points of quadratics."""
+    foot=[(0,0),(33,0),(33,4),(23,4,23,11)]
+    left=[(23,89),(23,96,33,96),(33,100),(0,100),(0,96),(9,96,9,89),
+          (9,11),(9,4,0,4)]
+    bowl=[(23,47),(23,94),(36,94),(59,94,59,71),(59,47,35,47)]
+    shoulder=[(74,100,37,100),(0,100),*left[4:]]
+    return {
+        'H':(92,[foot+[(23,49),(69,49),(69,11),(69,4,59,4),(59,0),(92,0),(92,4),
+                (83,4,83,11),(83,89),(83,96,92,96),(92,100),(59,100),(59,96),
+                (69,96,69,89),(69,55),(23,55)]+left]),
+        'Y':(90,[[(27,0),(62,0),(62,4),(52,4,52,11),(52,44),(76,86),
+                (82,96,90,96),(90,100),(61,100),(61,96),(74,96,67,85),(49,52),
+                (29,87),(24,96,36,96),(36,100),(0,100),(0,96),(8,96,13,87),
+                (38,45),(38,11),(38,4,27,4)]]),
+        'D':(89,[[(0,0),(36,0),(89,0,89,51),(89,100,36,100),*left[3:]],
+                [(23,7),(23,94),(34,94),(73,94,73,51),(73,6,34,6)]]),
+        'E':(74,[[(0,0),(69,0),(74,24),(69,24),(63,6,50,6),(32,6),(23,6,23,13),
+                (23,49),(43,49),(53,49,53,37),(57,37),(57,67),(53,67),
+                (53,55,43,55),(23,55),(23,94),(48,94),(63,94,64,79),(69,79),
+                (68,100),*left[3:]]]),
+        'P':(74,[foot+[(23,41),(36,41),(74,41,74,71)]+shoulder,bowl]),
+        'A':(94,[[(0,0),(29,0),(29,4),(17,4,21,14),(28,33),(60,33),
+                (68,13),(72,4,59,4),(59,0),(94,0),(94,4),(87,4,83,13),
+                (48,100),(44,100),(11,14),(7,4,0,4)],[(30,39),(44,78),(58,39)]]),
+        'R':(90,[foot+[(23,41),(36,41),(56,12),(63,0,78,0),(90,0),(90,4),
+                (81,4,72,15),(51,43),(74,48,74,71)]+shoulder,bowl]),
+        'K':(96,[foot+[(23,49),(59,11),(65,4,53,4),(53,0),(96,0),(96,4),
+                (87,4,80,11),(37,56),(72,88),(80,96,90,96),(90,100),
+                (56,100),(56,96),(69,96,60,87),(23,53)]+left]),
+    }
+
+def cast_letters():
+    alphabet=capitals()
+    def outline(path,x):
+        ring=[]
+        for pt in path:
+            if len(pt)==2:
+                ring.append(Vector(pt))
+            else:
+                a,b,c=ring[-1],Vector(pt[:2]),Vector(pt[2:])
+                n=10 if (a-c).length>32 else 4
+                for i in range(1,n+1):
+                    t=i/n
+                    ring.append(a*(1-t)**2+b*(2*t*(1-t))+c*t*t)
+        return [((x+u)*.0034,(v-50)*.0034) for u,v in ring]
+    text='HYDEPARK'
+    gaps=[11,11,11,47,6,11,11,0]
+    x=-sum(alphabet[ch][0]+gap for ch,gap in zip(text,gaps))/2
+    for ch,gap in zip(text,gaps):
+        width,paths=alphabet[ch]
+        loops=[outline(path,x) for path in paths]
+        top=[(u,v,.095) for ring in loops for u,v in ring]
+        submit(top,tessellate_polygon(loops),'f9e4ae')
+        for ring in loops:
+            n=len(ring)
+            pts=[(u,v,d) for d in (.071,.095) for u,v in ring]
+            submit(pts,[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)],'bc8646')
+        x+=width+gap
+
+def hyde_board():
+    """Enamel panel, rolled edge, gold leaf and a pair of backing straps.
+    The backing and face stay inside the original board's dimensions."""
+    def rim(inset,z):
+        points=[]
+        for j,(u,v) in enumerate([(1,1),(-1,1),(-1,-1),(1,-1)]):
+            for k in range(9):
+                a=(j+k/8)*pi/2
+                r=.143-inset
+                points.append((1.5645*u+r*cos(a),.286*v+r*sin(a),z))
+        return points
+    with frame(0,grade(0,0)+1.478,.122):
+        ring=rim(.014,-.055)
+        n=len(ring)
+        submit(ring,[tuple(reversed(range(n)))],pine)
+        for inset,z,col in [(0,-.037,iron),(0,.053,pine),(.012,.069,'3b5751'),
+                (.025,.074,iron),(.033,.086,gold),(.052,.086,'e4bf74'),
+                (.06,.077,'916032'),(.069,.072,iron),(.082,.072,'214039'),
+                (.091,.072,'ddba79'),(.103,.072,pine)]:
+            nxt=rim(inset,z)
+            submit(ring+nxt,[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)],col)
+            ring=nxt
+        submit(ring,[tuple(range(n))],'183931')
+        cast_letters()
+        for s in (-1,1):
+            x=s*1.517
+            # Brass rosettes and domed bolts, visible from both sides.
+            for t in (-1,1):
+                y=t*.238
+                rod((x,y,-.07),(x,y,.079),.032,iron,12)
+                rod((x,y,.079),(x,y,.085),.027,gold,12,.024)
+                egg(x,y,.085,.016,.016,.009,'e7c993',10,5)
+            box(x,-.281,-.12,.072,.562,.146,iron)
+            for y in (-.238,.238):
+                rod((x,y,-.21),(x,y,-.19),.024,steel,6)
+            # Small leaf sprays and tapered rules above and below the name.
+            y=s*.253
+            for t in (-1,1):
+                def point(u,v):return (u*t,y+v*s,.077)
+                submit([point(.124,-.004),point(.124,.005),point(1.276,0)],[(0,1,2)],'ddba79')
+                for j in range(3):
+                    u=.027*j
+                    h=.039-.009*j
+                    submit([point(u,0),point(u+.031,h*.78),point(u+.061,h),
+                            point(u+.038,h*.27)],[(0,1,2,3)],'d9b470')
+            rod((0,y,.072),(0,y,.081),.019,gold,4,.011)
 
 def streetlamp(x,z):
     with frame(x,grade(x,z),z):
@@ -93,7 +205,113 @@ def cluster(x,z,r,seed,flower=True):
             col=rng.choice(['bd473e','ebbf71','d68a6c','ded1a1','ad3a46'])
             egg(*tip,.068*r,.067*r,.081*r,col,5,4)
 
-def fence(a,b,name=None,plants=0):
+def blossom(rng,centre,r,petals):
+    # Open cups face the sky or lean towards the light. Petal shoulders
+    # roll outwards, with a shaded throat below the central pollen disk.
+    a=rng.random()*tau
+    pitch=rng.uniform(.19,1.42)
+    axis=Vector((sin(pitch)*cos(a),cos(pitch),sin(pitch)*sin(a)))
+    side=Vector((-sin(a),0,cos(a)))
+    out=axis.cross(side)
+    def pt(t,w,h):
+        return centre+r*(w*cos(t)*side+w*sin(t)*out+h*axis)
+    twist=rng.uniform(0,tau)
+    for i in range(5):
+        t=twist+i*tau/5
+        h=rng.uniform(.43,.72)
+        submit([centre,pt(t-.73,.61,h),pt(t-.58,.85,h+.12),
+                pt(t-.30,1.02,h+.11),pt(t+.12,1.06,h+.06),pt(t+.48,.96,h-.04),
+                pt(t+.71,.69,h-.17),pt(t,.58,h*.53)],
+               [(i,i+1,7) for i in range(6)]+[(0,7,6)],rng.choice(petals))
+    points=[pt(i*tau/6,.258,.48) for i in range(6)]+[pt(0,0,.63)]
+    submit(points,[(i,(i+1)%6,6) for i in range(6)],'ebae42')
+    submit(points+[centre],[(i,7,(i+1)%6) for i in range(6)],'b87839')
+
+def border(x,z,r,seed,flower=True,trunk=None):
+    """Rooted canes with alternating leaflets. Keep the entire spread
+    inside the planted strip, clear of the railings and benches."""
+    rng=Random(seed)
+    radius=.995*r
+    if trunk:
+        # Split a bed around existing roots, never into the footway.
+        X,_,Z,A=common.origin
+        dx,dz=trunk[0]-X,trunk[1]-Z
+        u=x-dx*cos(A)-dz*sin(A)
+        v=z+dx*sin(A)-dz*cos(A)
+        d=hypot(u,v)
+        overlap=radius+trunk[2]+.035-d
+        if overlap>0:
+            if d<.01:return
+            x+=.43*overlap*u/d
+            z+=.43*overlap*v/d
+            radius-=.57*overlap
+    radius=min(radius,-z-.11,z+2.445)
+    petals=rng.choice([('b63542','ce4853','e75858'),('e28b72','efab83','f9c396'),
+                        ('f7e4af','f3d699','ffedc9'),('c34a5a','e5717b','efa692')])
+    canopy=rng.uniform(.83,1.11)*r
+    offset=rng.uniform(0,tau)
+    green=('2f4829','384f25','375337','445f24','5e712a','6b8140','82933e')
+    def radial(a):
+        return Vector((cos(a),0,sin(a)))
+    def leaf(base,angle,size,rise,tone,folded=True):
+        direction=radial(angle)
+        cross=radial(angle+pi/2)
+        axis=Vector((0,1,0))
+        tip=base+size*(direction+rise*axis)
+        rib=base+size*(.41*direction+(.12+.41*rise)*axis)
+        tilt=rng.uniform(-.21,.21)
+        edge=size*(rng.uniform(.17,.255)*cross+tilt*axis)
+        fold=size*.089*axis
+        if folded:
+            outer=rib.lerp(tip,.49)+size*.055*axis
+            submit([base,rib+edge,outer+.64*edge,tip,outer-.63*edge-fold,rib-edge-fold],
+                   [(0,1,5),(1,2,5),(2,4,5),(2,3,4)],green[tone])
+        else:
+            submit([base,rib+edge,tip,rib-edge-fold],[(0,1,2),(0,2,3)],green[tone])
+    for j in range(10):
+        a=offset+j*2.399
+        pos=radial(a)*radius*rng.uniform(.21,.54)
+        u,v=x+pos.x,z+pos.z
+        root=Vector((u,grade(u,v)-.064,v))
+        elbow=root+.35*pos+Vector((0,canopy*rng.uniform(.31,.51),0))
+        tube(root,elbow,.011,'615135',3,.008)
+        for i in range(3):
+            b=a+i*2.094+rng.uniform(-.46,.46)
+            tip=elbow+radial(b)*radius*rng.uniform(.17,.42)
+            tip.y=root.y+canopy*rng.uniform(.69,1.19)
+            # Reserve enough space for the full blade at the end of a shoot.
+            d=hypot(tip.x-x,tip.z-z)
+            if d>.75*radius:
+                tip.x=x+(tip.x-x)*.75*radius/d
+                tip.z=z+(tip.z-z)*.75*radius/d
+            tube(elbow,tip,.007,'556834',3,.003)
+            for k in range(9):
+                t=(k+rng.random())*.106
+                node=elbow.lerp(tip,t)
+                size=radius*rng.uniform(.147,.23)*(1.08-.23*t)
+                leaf(node,b+2.4*k,size,rng.uniform(-.43,.74),rng.randrange(1,5)+int(t*3),k>3)
+            if flower and rng.random()<.49:
+                blossom(rng,tip,rng.uniform(.043,.081),petals)
+            else:
+                leaf(tip,b,.154*radius,rng.uniform(.33,.94),rng.randrange(3,7))
+        for k in range(9):
+            leaf(root.lerp(elbow,(k+1)/10),a+k*2.4,radius*.207,
+                 rng.uniform(-.12,1.24),rng.randrange(4),False)
+
+def spear(x,y):
+    # The raised central ridge catches a thin line of sky along each blade.
+    outline=[(-.017,0),(.017,0),(.051,.037),(0,.135),(-.051,.037)]
+    pts=[(x+u,y+v,0) for u,v in outline]+[(x,y+.039,-.029),(x,y+.039,.029)]
+    submit(pts,[(i,(i+1)%5,6) for i in range(5)]+[(i,5,(i+1)%5) for i in range(5)],iron)
+
+def gatepost(u,g):
+    mould(u,g,0,[(-.063,.091),(.04,.089),(.129,.066),(.142,.078),(.172,.06)],steel,8)
+    mould(u,g+1.763,0,[(0,.062),(.031,.091),(.058,.089),(.084,.051),(.124,.048),
+               (.166,.078),(.208,.074),(.253,.02),(.277,.01)],iron,8)
+    for h in (.274,1.483,1.671):
+        rod((u,g+h,.051),(u,g+h,.071),.028,'384446',6,.019)
+
+def fence(a,b,name=None,plants=0,ornate=False,trunk=None,joined=False):
     length=hypot(b[1]-a[1],b[0]-a[0])
     at((a[0]+b[0])/2,0,(a[1]+b[1])/2,atan2(b[1]-a[1],b[0]-a[0]))
     n=round(length/2.287)
@@ -101,8 +319,10 @@ def fence(a,b,name=None,plants=0):
     for j in range(n+1):
         u=j*pitch-length*.5
         g=grade(u,0)
+        if not j and joined:continue
         pin(u,g-.063,0,.059,1.851,steel,8)
-        mould(u,g+1.763,0,[(0,.075),(.062,.089),(.116,.052),(.188,.076),(.277,.019)],iron,8)
+        if ornate:gatepost(u,g)
+        else:mould(u,g+1.763,0,[(0,.075),(.062,.089),(.116,.052),(.188,.076),(.277,.019)],iron,8)
         if not j:continue
         left=u-pitch
         l=grade(left,0)
@@ -112,14 +332,17 @@ def fence(a,b,name=None,plants=0):
             x=left+pitch*k/14
             y=l+(g-l)*k/14
             tube((x,y+.188,0),(x,y+1.759,0),.026,steel,4)
-            tube((x,y+1.737,0),(x,y+1.864,0),.046,steel,4,.003)
+            if ornate:spear(x,y+1.734)
+            else:tube((x,y+1.737,0),(x,y+1.864,0),.046,steel,4,.003)
     if name:
         x=length/2-2.427
         with frame(x,0,0):board(name)
         if name=='HYDE PARK':streetlamp(length/2-.195,-.461)
     for j in range(plants):
         x=length/2-1.17-j*.918
-        cluster(x,-1.221-.177*cos(7*j),.847+.146*sin(j*5.6),int(abs(a[0]))+j,j%4!=1)
+        shrub=(x,-1.221-.177*cos(7*j),.847+.146*sin(j*5.6),int(abs(a[0]))+j,j%4!=1)
+        if ornate:border(*shrub,trunk=trunk)
+        else:cluster(*shrub)
 
 def white_horse():
     """The closed entrance and its short gravel approach off Knightsbridge."""

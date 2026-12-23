@@ -1,4 +1,12 @@
-"""Hyde Park, from Apsley Gate to the Serpentine and its south bank."""
+"""Hyde Park, from Knightsbridge to the Serpentine and its south bank.
+
+From the repository root, after generating the local terrain tiles:
+blender --background --factory-startup --python-exit-code 1 --python blender/landmarks/hyde.py
+node blender/pack.mjs hyde
+"""
+from pathlib import Path
+import sys
+if __name__=='__main__':sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from landmarks.garden import *
 ashlar='cfc6b6'
 
@@ -115,41 +123,122 @@ def fountain():
 def boats():
     for i in range(12):
         at(-2930+i*8,15.19,-401+sin(i*3)*36,i*7.352)
-        c=['903933','ccc2a9','3a5377'][i%3]
-        # Rowing skiffs with rising bow, gunwales and oars.
-        rings=[(.073,-1.933,.436),(.419,-1.426,.352),(.662,-.716,.29),(.72,0,.271),
-               (.713,.711,.284),(.602,1.268,.311),(.411,1.674,.368)]
-        for j in range(6):
-            w,z,y=rings[j]
-            a,b,h=rings[j+1]
-            for s in (-1,1):
-                p=(s*w,y,z)
-                q=(s*a,h,b)
-                pts=[p,q,(a*.639*s,-.167,b),(w*.639*s,-.167,z)]
-                submit(pts,[(0,1,2,3) if s==1 else (3,2,1,0)],c)
-                submit(pts,[(3,2,1,0) if s==1 else (0,1,2,3)],'837565')
-                rod(p,q,.029,light,6)
-            submit([(-w*.794,.054,z),(-a*.794,.054,b),(a*.794,.054,b),(w*.794,.054,z)],[(0,1,2,3)],'66574a')
-        box(0,-.114,1.655,.808,.476,.074,c)
-        box(0,-.076,-1.874,.153,.518,.132,c)
+        paint=['903933','ccc2a9','3a5377'][i%3]
+        # Sections at the gunwale. Run all the way round both ends so that
+        # the transom has the same rake and pinstripe as the adjacent planks.
+        side=[(.073,-1.933,.436),(.419,-1.426,.352),(.662,-.716,.29),(.72,0,.271),
+              (.713,.711,.284),(.602,1.268,.311),(.411,1.674,.368)]
+        ring=side+[(-w,z,h) for w,z,h in reversed(side)]
+        n=len(ring)
+        def course(beam,inset,rise,drop=0):
+            return [(w*beam-inset*(1 if w>0 else -1),h*rise+drop,
+                     z*(1-.045*(1-beam)-inset*.52)) for w,z,h in ring]
+        def strake(first,last,col,inside=False):
+            # Match both skins' diagonals on the compound curves at the
+            # bow. Opposite triangulations can cut through one another.
+            triangles=[]
+            for k in range(n):
+                j=(k+1)%n
+                triangles.extend([(k,k+n,j+n),(k,j+n,j)])
+            submit(first+last,[t[::-1] for t in triangles] if inside else triangles,col)
+        rim=course(1,0,1)
+        lower=course(.912,0,1,-.095)
+        upper=course(.934,0,1,-.074)
+        foot=course(.758,0,0,.054)
+        strake(course(.574,0,0,-.167),foot,paint)
+        strake(foot,lower,paint)
+        strake(lower,upper,'c8a265')
+        strake(upper,rim,paint)
+        inside=course(1,.037,1)
+        lining=course(.912,.037,1,-.095)
+        sole=course(.758,.037,0,.054)
+        strake(rim,inside,light)
+        strake(sole,lining,'a8865f',True)
+        strake(lining,inside,'a8865f',True)
+        for j in range(len(side)-1):
+            submit([sole[j],sole[-1-j],sole[-2-j],sole[j+1]],[(0,1,2,3)],'66574a')
+        # Continuous bead without intersecting segment caps.
+        centres=[(Vector(a)+Vector(b))/2 for a,b in zip(rim,inside)]
+        pts=[]
+        for k,p in enumerate(centres):
+            tangent=((centres[(k+1)%n]-p).normalized()+(p-centres[k-1]).normalized()).normalized()
+            cross=tangent.cross(Vector((0,1,0))).normalized()
+            up=cross.cross(tangent)
+            pts.extend(p+.028*(cos(j*tau/6)*cross+sin(j*tau/6)*up) for j in range(6))
+        submit(pts,[(k*6+j,k*6+(j+1)%6,(k*6+(j+1)%6+6)%len(pts),(k*6+j+6)%len(pts))
+                    for k in range(n) for j in range(6)],light)
+        for j in range(-2,3):
+            box(.143*j,.055,-.012,.129,.016,2.472 if abs(j)<2 else 2.241,'896747')
+        def seat_end(z,y):
+            # Land each corner of the thwart halfway through the side
+            # plank. The two ends taper differently at bow and stern.
+            for (a,b,c),(d,e,f) in zip(side,side[1:]):
+                if b<=z<=e:
+                    t=(z-b)/(e-b)
+                    w,h=a+(d-a)*t,c+(f-c)*t
+                    return (1-.91*(h-y))*w-.018
+            raise ValueError('Seat beyond hull')
         for s in (-1,1):
-            box(0,.222,.644*s,1.368,.049,.294,nut)
-            rod((.31*s,.314,-1.161),(.433*s,.306,.921),.037,nut,6)
-            box(.431*s,.26,1.086,.16,.07,.429,nut)
+            board=[]
+            for y in (.222,.273):
+                for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]:
+                    z=.644*s+.147*v
+                    board.append((seat_end(z,y)*u,y,z))
+            submit(board,[(0,1,2,3),(0,4,5,1),(2,6,7,3)],nut)
+            submit(board[4:],[(3,2,1,0)],'a47952')
+            rod((.326*s,.302,-1.233),(.426*s,.302,.907),.029,'c19a69',7)
+            rod((.368*s,.302,-.333),(.378*s,.302,-.12),.035,iron,7)
+            box(.431*s,.277,1.086,.141,.048,.429,nut)
+
+def park_section(name):
+    """Batch by finish *within* each site. The sign and bridge are over
+    1.2 km apart, too far to share a 16-bit position grid during packing."""
+    parent=bpy.data.objects.new(name,None)
+    bpy.context.collection.objects.link(parent)
+    for colour,(vs,fs) in groups.items():
+        mesh=bpy.data.meshes.new(colour)
+        mesh.from_pydata(vs,[],fs)
+        mesh.update()
+        # Let folded leaves and turned shafts share vertices. Keep the
+        # sharp arrises of lettering, masonry and rectangular bars.
+        mesh.shade_smooth()
+        mesh.set_sharp_from_angle(angle=1.27)
+        obj=bpy.data.objects.new(colour,mesh)
+        bpy.context.collection.objects.link(obj)
+        obj.parent=parent
+        mat=bpy.data.materials.get(colour)
+        if not mat:
+            mat=bpy.data.materials.new(colour)
+            shader=mat.node_tree.nodes.get('Principled BSDF').inputs
+            rgb=tuple((c/255)**2.2 for c in bytes.fromhex(colour.lstrip('!')))
+            shader['Base Color'].default_value=(*rgb,1)
+            shader['Roughness'].default_value=.30 if colour==gold else .71
+            shader['Metallic'].default_value=.65 if colour==gold else .08
+            if colour==lit:
+                shader['Emission Color'].default_value=(*rgb,1)
+                shader['Emission Strength'].default_value=2.2
+        mesh.materials.append(mat)
+    groups.clear()
 
 def build():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
     serpentine()
     fountain()
+    park_section('Serpentine Bridge and Memorial')
     boats()
-    fence((-2425,-140.2),(-2405.61,-149.641))
+    park_section('Skiffs')
+    fence((-2425,-140.2),(-2405.61,-149.641),ornate=True)
     white_horse()
-    fence((-2401.344,-151.643),(-2366.52,-166.43),'HYDE PARK',14)
-    fence((-2366.52,-166.43),(-2331.5,-176.15))
+    fence((-2401.344,-151.643),(-2366.52,-166.43),'HYDE PARK',14,ornate=True,
+          trunk=(-2373.61,-165.13,.46))
+    fence((-2366.52,-166.43),(-2331.5,-176.15),ornate=True,joined=True)
     at(-2366.52,0,-166.43,-.271)
-    for j in range(10):cluster(.873+j*.918,-1.277,.831,100+j,j%3==0)
+    for j in range(10):border(.873+j*.918,-1.277,.831,100+j,j%3==0)
     bench(6.2,-3.246,pi)
     bench(12.21,-3.246,pi)
-    export('hyde')
+    park_section('Knightsbridge')
+    bpy.ops.export_scene.gltf(filepath=str(OUT/'hyde.glb'),export_format='GLB',
+                              export_yup=True,export_animations=False,export_cameras=False)
 
 if __name__=='__main__':build()
 
