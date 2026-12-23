@@ -39,8 +39,6 @@ const sizes:Record<Mode|'bus'|'van',[number,number]>={
 }
 
 function ground(w:TileWorld,x:number,z:number,crossing=false):Sample|undefined{
- // The memorial steps rise above the captured path surface.
- if(abs(x+1342.92)<26.3&&sq(x+1342.92,z+89.15)<26.3**2)return
  if(bridge(x,z)){
   const offset=abs(z-axis(x))
   if(offset<(crossing?7.48:9.86)||offset>11.88)return

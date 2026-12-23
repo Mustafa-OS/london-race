@@ -10,14 +10,8 @@ export type Places={bounds:Point[],landmarks:Record<string,Point>,stations:Spot[
 type Index={tiles:string[],water:number}
 type Data={walls:Point[][],roads:number[][],heights:number[],props?:[string,number,number,number,number,number,number?][]}
 type Pos={x:number,z:number}
-export function inside(x:number,z:number,p:Point[]){
- let hit=false
- for(let i=0,j=p.length-1;i<p.length;j=i++){
-  const [a,b]=p[i],[u,v]=p[j]
-  if((b>z)!==(v>z)&&x<(u-a)*(z-b)/(v-b)+a)hit=!hit
- }
- return hit
-}
+import {inside,terrace} from './terraces'
+export {inside}
 // A horizontal ray can intersect only a small fraction of London's long
 // shoreline. Retain the original segment order and floating-point arithmetic
 // (including the half-open endpoint rule) for exact agreement at a quay.
@@ -119,7 +113,9 @@ export class TileWorld{
  contact(x:number,z:number,ref?:number){
   const i=Math.floor(x/250),j=Math.floor(z/250)
   const floor=this.pavement(i,j)
-  if(floor)return underfoot(floor,x-250*i,z-250*j,ref)
+  const ground=floor&&underfoot(floor,x-250*i,z-250*j,ref)
+  const raised=terrace(x,z)
+  return raised&&(!ground||raised.y>ground.y)?raised:ground
  }
  private front=new T.Vector3(Infinity,0,Infinity)
  showFronts?:ReturnType<typeof import('../render/elevations').architecture>
@@ -320,6 +316,8 @@ export class TileWorld{
   const h=data.heights,u=(x-250*Math.floor(x/250))/10,v=(z-250*Math.floor(z/250))/10
   const i=Math.floor(u)+26*Math.floor(v),s=u%1,t=v%1
   const grid=(h[i]*(1-s)+h[i+1]*s)*(1-t)+(h[i+26]*(1-s)+h[i+27]*s)*t
+  const raised=terrace(x,z)
+  if(raised&&raised.y>=grid+.075)return {y:raised.y,kind:2}
   if(kind===9)return {y:grid,kind}
   // A centreline up a steep crossfall used to lift the whole lane by
   // two metres. Converge on the triangulated grade at wide street edges.

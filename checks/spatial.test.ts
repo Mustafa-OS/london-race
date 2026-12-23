@@ -72,3 +72,13 @@ test('Hyde Park Corner arches admit walkers between stone piers',async()=>{
   expect(blocked(x,world.heightAt(x,z),z,.27,1.76),[x,z].join()).toBe(false)
  }
 })
+
+test('the park parapets follow the decks with a clear centre path',()=>{
+ const world=new TileWorld(json('/tiles/index.json'),json('/map/places.json'),async path=>json(path))
+ const {blocked}=clearance(world,()=>[])
+ for(const [x,y,z,a,r] of [[-970.91,3.54,-151.35,-1.219,1.786],[-3578.36,20.359,-518.3,1.13,9.179]]){
+  expect(blocked(x,y,z,.27,1.76)).toBe(false)
+  for(const s of [-1,1])expect(blocked(x+s*r*Math.sin(a),y,z+s*r*Math.cos(a),.27,1.76)).toBe(true)
+ }
+})
+

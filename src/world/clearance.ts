@@ -236,9 +236,9 @@ function bridges(grid:Grid){
  }
 }
 
+type Station=[number,number,number]
 function millennium(grid:Grid){
  // Survey stations and the two separate south ramps in landmarks/millennium.py.
- type Station=[number,number,number]
  const route:Station[]=[
   [916,10.26],[935,11.19],[967,12.68],[980,13.05],[1005.64,13.35],[1026.18,13.62],
   [1053.55,13.91],[1087.77,14.12],[1108.3,14.17],[1121.8,13.78],[1155,12.55],[1189.27,11.26]
@@ -285,7 +285,44 @@ function forecourt(grid:Grid){
  }
 }
 
+function gardens(grid:Grid){
+ // Each rail follows the small change in grade between surveyed posts.
+ const lines:Station[][]=[
+  [[-2425,10.82,-140.2],[-2405.61,11,-149.641],[-2401.344,11.13,-151.643],[-2366.52,11.69,-166.43],[-2331.5,12.55,-176.15]],
+  [[-554.04,2.35,-317.23],[-556.28,2.46,-338.15]],
+  [[-985.1,4.22,7.27],[-955.47,4.06,1.517]]
+ ]
+ for(const line of lines)for(let i=1;i<line.length;i++){
+  const [x,y,z]=line[i-1],[u,v,w]=line[i],d=Math.hypot(w-z,u-x)
+  grid.at((x+u)/2,(y+v)/2,(z+w)/2,-Math.atan2(w-z,u-x)).box(0,-.2,0,d,2.23,.18,(v-y)/d)
+ }
+ for(const [x,y,z] of lines[0].slice(1,3))grid.at(x,y,z).box(0,-.24,0,.82,3.4,.82)
+ for(const [x,y,z,r] of [[-946,1.74,-188.5,.59],[-940,2.23,-137.5,.49],[-913,1.99,-146.4,.72],[-998,1.99,-119.6,.46]]){
+  grid.at(x,y,z).post(0,-1,0,r,6)
+ }
+ const gate=grid.at(-2160.18,16.468,-222.73,.35)
+ for(const side of [-1,1]){
+  gate.box(side*9.98,-.39,-.756,8.93,6.4,2.349)
+  gate.box(side*25.034,-.39,-.813,3.605,2.4,.14)
+ }
+ const blue=grid.at(-970.91,0,-151.35,-1.219)
+ const serpentine=grid.at(-3578.36,0,-518.3,1.13)
+ for(const side of [-1,1]){
+  for(let k=-8;k<8;k++){
+   const u=(k+.5)*22.788/8
+   blue.box(u,3.54+.0117*u-.002*u*u-.46,side*1.786,22.788/8,1.59,.18,.0117-.004*u)
+   const v=(k+.5)*53/8
+   serpentine.box(v,20.359-.0000841*(v+3.8)**2-.6,side*9.179,53/8,1.76,.76,-.0001682*(v+3.8))
+  }
+  for(const x of [-50.97,-32.49,-11.81,11.81,32.49,50.97]){
+   serpentine.box(x,19.5,side*9.297,2.67,2.1,2.07)
+   serpentine.post(x,21.5,side*9.297,.34,4.2)
+  }
+ }
+}
+
 function monuments(grid:Grid){
+ gardens(grid)
  forecourt(grid)
  const gallery=grid.at(-512.91,12.58,-867.16,.2864)
  for(const x of [-22.9,29.2])gallery.box(x,-3.08,33,24,3.92,1)
