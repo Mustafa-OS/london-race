@@ -1,0 +1,11 @@
+node_modules/
+dist/
+data/raw/
+checks/out/
+__pycache__/
+.venv/
+.env*
+.DS_Store
+Thumbs.db
+*.blend1
+public/tiles/
