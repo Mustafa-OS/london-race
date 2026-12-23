@@ -1,7 +1,7 @@
 import {expect,test} from 'vitest'
 import {Vector3} from 'three/webgpu'
 import {around,bakeLanes,lane as L,laneOffset} from '../src/world/laneGraph'
-import {flow,restrictions} from '../src/world/lanes'
+import {flow,restrictions,overlaps} from '../src/world/lanes'
 import type {TileWorld} from '../src/world/tiles'
 import type {Graph} from '../src/game/places'
 import {readFileSync} from 'node:fs'
@@ -92,4 +92,40 @@ test('the real Westminster Bridge uses distinct bike and motor lanes and signal 
  let matched=0
  for(let i=L.stride as number;i<p.length;i+=L.stride)if(p[i+L.offset]>=0)matched++
  expect(matched).toBeGreaterThan(1400)
+})
+
+test('a timed route is clear at start and drivers yield at its edges until it reopens',()=>{
+ const f=flow(network,world),pos=new Vector3(135,3,294),v=new Vector3()
+ f.reset([sample.nodes[3],sample.nodes[4]])
+ f.update(pos,v,0,'car',0,0)
+ expect(f.cars.every(a=>Math.abs(a.x-140)>8)).toBe(true)
+ f.cars.length=0
+ const a=f.spawn(select(90,320,1),1,'taxi',false,0)!
+ f.cars.push(a)
+ for(let i=0;i<1150;i++)f.update(pos,v,0,'car',1/60,2)
+ expect(a.x).toBeLessThan(129)
+ expect(a.x).toBeGreaterThan(124)
+ expect(a.speed).toBeLessThan(.05)
+ f.open()
+ for(let i=0;i<500;i++)f.update(pos,v,0,'car',1/60,3)
+ expect(a.x).toBeGreaterThan(164)
+})
+test('no coach or cyclist overlaps another at a real junction over a full signal cycle',()=>{
+ const graph=JSON.parse(readFileSync('public/map/roads.json','utf8'))
+ const {signals}=JSON.parse(readFileSync('public/map/places.json','utf8'))
+ const f=flow(bakeLanes(graph,signals),world)
+ const pos=new Vector3(-269,3,-27),v=new Vector3()
+ let moving=0
+ for(let i=0;i<840;i++){
+  const cars=f.update(pos,v,0,'car',.05,i/20)
+  if(i%5===0)for(let j=0;j<cars.length;j++){
+   const a=cars[j]
+   if(a.speed>1)moving++
+   for(let k=0;k<j;k++){
+    const b=cars[k]
+    if(overlaps(a,b,-.01))throw Error('Overlap '+a.mode+' '+b.mode+' at '+a.x+', '+a.z)
+   }
+  }
+ }
+ expect(moving).toBeGreaterThan(1260)
 })

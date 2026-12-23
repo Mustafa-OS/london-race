@@ -8,7 +8,7 @@ const server=await createServer({server:{middlewareMode:true,hmr:false},optimize
 const read=path=>JSON.parse(readFileSync('public/'+path,'utf8'))
 const routes=[[45,-7],[-254,-22],[201,-7],[-560,-864],[-1034,-1141],[1221,-1311],[2634,-810],[3090,-721],[-2264,-652]]
 const limit=+(process.argv[2]||100)
-const sites=process.argv.slice(3).filter(v=>v!=='details').map(Number)
+const sites=process.argv.slice(3).filter(v=>/^\d+$/.test(v)).map(Number)
 function conflict(a,b){
  if(Math.abs(a.x-b.x)>12||Math.abs(a.z-b.z)>12||Math.abs(a.y-b.y)>2.6)return false
  const du=Math.abs(a.dx*b.dx+a.dz*b.dz),dv=Math.abs(a.dx*b.dz-a.dz*b.dx)
@@ -55,6 +55,14 @@ try{
    }
    maximum=Math.max(maximum,cars.length)
    closest=Math.min(closest,count);busiest=Math.max(busiest,count);current=count;total+=count
+  }
+  if(process.argv.includes('links')){
+   for(const a of f.cars){
+    if(a.wait<10||!a.held||a.held.wait>12&&a.held.held?.id!==a.id)continue
+    const b=a.held
+    console.log(aInfo(a),Math.round(57*a.angle),Math.round(a.wait),'behind',b.id!==undefined?aInfo(b):[b.x,b.z,b.length].join(' '),
+    Math.round(Math.atan2(-b.dx,-b.dz)*57),Math.round(100*((b.x-a.x)*a.dz-(b.z-a.z)*a.dx))/100)
+   }
   }
   if(process.argv.includes('details'))console.log(j,[...contacts.values()].slice(0,6),f.cars.filter(a=>stuck.has(a.id)).slice(0,5).map(aInfo))
   result.push({j,maximum,closest,busiest,current,seen:reached.size,moving:(100*moving/total).toFixed(0)+'%',stuck:stuck.size,trapped:trapped.size,contacts:contacts.size,peak})

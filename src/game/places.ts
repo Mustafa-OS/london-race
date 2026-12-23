@@ -13,6 +13,10 @@ export class Roads{
   this.adj=graph.nodes.map(()=>[])
   for(const [a,b] of graph.edges){this.adj[a].push(b);this.adj[b].push(a)}
  }
+ private surfaceGraph?:Roads
+ surface(){
+  return this.surfaceGraph??=new Roads({...this.graph,edges:this.graph.edges.filter(e=>!(e[3]<0))})
+ }
  nearest(p:Point){
   let d=Infinity,best=0
   this.graph.nodes.forEach((n,i)=>{const delta=distance(p,n);if(delta<d){d=delta;best=i}})
