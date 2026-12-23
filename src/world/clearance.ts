@@ -1,0 +1,359 @@
+import {key} from './origin'
+import {deck,type Places,type Point,type TileWorld} from './tiles'
+import type {Parked} from './parking'
+
+type Solid={
+ x:number,z:number,bottom:number,top:number,c:number,s:number,
+ halfX:number,halfZ:number,round:number,gradeX:number,gradeZ:number,id?:string
+}
+type Obstacle=Solid|Point[]
+const cell=(p:number)=>Math.floor(p/10)
+
+// Collision tiles contain complete building rings, including bespoke replacements,
+// but no vertical limits. Keep the footprint solid as in TileWorld.solid.
+function touchesWall(poly:Point[],x:number,z:number,r:number){
+ let inside=false
+ for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+  const ax=poly[j][0]-x,az=poly[j][1]-z,bx=poly[i][0]-x,bz=poly[i][1]-z
+  const dx=bx-ax,dz=bz-az
+  if((az>0)!==(bz>0)&&ax-az*dx/dz>0)inside=!inside
+  if(Math.min(ax,bx)>r||Math.max(ax,bx)<-r||Math.min(az,bz)>r||Math.max(az,bz)<-r)continue
+  const t=Math.min(1,Math.max(0,-(ax*dx+az*dz)/(dx*dx+dz*dz||1)))
+  if((ax+t*dx)**2+(az+t*dz)**2<=r*r)return true
+ }
+ return inside
+}
+
+// Distance from an upright capsule to a rotated box or round post. For sloping
+// rails evaluate the grade at the closest point, including the end of a bay.
+function touchesBody(o:Solid,x:number,y:number,z:number,r:number,h:number){
+ const dx=x-o.x,dz=z-o.z,u=dx*o.c-dz*o.s,v=dx*o.s+dz*o.c
+ const a=Math.max(-o.halfX,Math.min(o.halfX,u)),b=Math.max(-o.halfZ,Math.min(o.halfZ,v))
+ const base=y-a*o.gradeX-b*o.gradeZ
+ if(base>o.top||base+h<o.bottom)return false
+ const cap=Math.min(r,h*.5)
+ const dy=Math.max(0,base+cap-o.top,o.bottom-(base+h-cap))
+ const reach=dy?r-cap+Math.sqrt(Math.max(0,cap*cap-dy*dy)):r
+ return (u-a)**2+(v-b)**2<=(reach+o.round)**2
+}
+
+class Grid{
+ private bins=new Map<number,Obstacle[]>()
+ private insert(obstacle:Obstacle,left:number,right:number,north:number,south:number){
+  for(let i=cell(left);i<=cell(right);i++)for(let j=cell(north);j<=cell(south);j++){
+   const k=i*65536+j
+   let bin=this.bins.get(k)
+   if(!bin)this.bins.set(k,bin=[])
+   bin.push(obstacle)
+  }
+ }
+ wall(poly:Point[]){
+  let l=Infinity,r=-Infinity,n=Infinity,s=-Infinity
+  for(const [x,z] of poly){
+   l=Math.min(l,x);r=Math.max(r,x);n=Math.min(n,z);s=Math.max(s,z)
+  }
+  this.insert(poly,l,r,n,s)
+ }
+ // Same local frame as Three's rotation.y. Positions give the base centre.
+ at(x:number,y:number,z:number,angle=0,id?:string){
+  const c=Math.cos(angle),s=Math.sin(angle)
+  const add=(u:number,h:number,v:number,halfX:number,height:number,halfZ:number,round:number,gradeX:number,gradeZ:number)=>{
+   const a=x+c*u+s*v,b=z+c*v-s*u
+   const w=Math.abs(c)*halfX+Math.abs(s)*halfZ+round,d=Math.abs(c)*halfZ+Math.abs(s)*halfX+round
+   this.insert({x:a,z:b,bottom:y+h,top:y+h+height,c,s,halfX,halfZ,round,gradeX,gradeZ,id},a-w,a+w,b-d,b+d)
+  }
+  return {
+   box:(u:number,h:number,v:number,width:number,height:number,depth:number,gradeX=0,gradeZ=0)=>
+    add(u,h,v,width*.5,height,depth*.5,0,gradeX,gradeZ),
+   post:(u:number,h:number,v:number,radius:number,height:number)=>add(u,h,v,0,height,0,radius,0,0)
+  }
+ }
+ hits(x:number,y:number,z:number,r:number,h:number,ignore?:string){
+  for(let i=cell(x-r);i<=cell(x+r);i++)for(let j=cell(z-r);j<=cell(z+r);j++){
+   const bin=this.bins.get(i*65536+j)
+   if(!bin)continue
+   for(const o of bin){
+    if(Array.isArray(o)){
+     if(touchesWall(o,x,z,r))return true
+    }else if((ignore===undefined||o.id!==ignore)&&touchesBody(o,x,y,z,r,h))return true
+   }
+  }
+  return false
+ }
+}
+
+type Prop=[string,number,number,number,number,number,number?]
+// Match fittings.ts, keeping open-sided structures permeable. A car or bike
+// from the static prop list may have been taken, so only use live stock for it.
+function fitting(grid:Grid,[kind,x,y,z,angle,span,rise=0]:Prop){
+ const {box,post}=grid.at(x,y,z,angle)
+ switch(kind){
+  case 'railing':box(0,-.08,0,span||2.5,1.2,.09,rise/(span||2.5));break
+  case 'postbox':post(0,0,0,.27,1.4);break
+  case 'phonebox':box(0,0,0,.94,2.4,.94);break
+  case 'bin':post(0,0,0,.295,1.04);break
+  case 'bollard':post(0,0,0,.101,.97);break
+  case 'planter':box(0,0,0,1.55,1.08,.67);break
+  case 'shrub':box(0,0,0,1.8,1.09,1.66);break
+  case 'bench':box(0,0,0,1.88,.94,.68);break
+  case 'cafe':box(0,0,0,1.86,.9,.68);break
+  case 'works':
+   box(0,.27,0,1.95,.83,.26)
+   for(const sign of [-1,1]){
+    box(.755*sign,0,0,.205,1.25,.16)
+    box(.755*sign,0,0,.205,.1,.64)
+    post(.921*sign,0,.187,.13,.57)
+   }
+   break
+  case 'twenty':case 'thirty':case 'oneway':case 'noentry':
+   post(0,0,0,.061,2.76)
+   box(0,2.19,.07,.64,.64,.05)
+   break
+  case 'signal':
+   post(0,0,-.145,.068,3.31)
+   box(0,.96,-.04,.165,.28,.18)
+   box(0,2.33,.087,.46,1.02,.31)
+   break
+  case 'stop':
+   post(0,0,0,.05,3.43)
+   box(0,1.07,0,.42,.73,.12)
+   box(0,2.56,0,.58,.79,.11)
+   break
+  case 'shelter':
+   box(0,0,-.536,3.56,2.4,.13)
+   for(const side of [-1,1])box(side*1.732,0,0,.13,2.4,1.1)
+   box(-.456,0,-.265,2.2,.65,.33)
+   box(0,2.33,0,3.8,.28,1.41)
+   break
+  case 'scaffold':{
+   const width=span||5
+   for(const u of [-.48*width,0,.48*width])for(const v of [-.66,.66])post(u,0,v,.064,8.52)
+   for(let k=0;k<3;k++)box(0,2.93+2.145*k,0,width,.36,1.5)
+   break
+  }
+  case 'dock':case 'dock2':case 'extension':{
+   const count=kind==='dock'?6:2,reach=(count-1)*.4
+   for(let i=0;i<count;i++)box(.8*i-reach,0,0,.225,.9,.32)
+   if(kind!=='extension')box(-reach-.194,0,-.11,.39,1.72,.12)
+   break
+  }
+  case 'cycle':
+   for(const u of [-.409,.409])box(u,0,.823,.068,.77,.73)
+   break
+ }
+}
+
+// Envelope including bumpers, then roof limits along local Z (player_car.py).
+const carSizes={
+ hatch:[1.85,1.48,4.2,-.42,1.44],sport:[1.97,1.23,4.56,-.22,.88],
+ electric:[2,1.735,4.7,-.49,1.56],taxi:[1.94,1.865,4.84,-.55,1.89]
+} as const
+function fleet(rows:readonly Parked[]){
+ const grid=new Grid()
+ for(const {id,mode,position:{x,y,z},angle} of rows){
+  const {box}=grid.at(x,y,z,angle,id)
+  if(mode==='bike'){
+   box(0,0,0,.24,1.02,1.93)
+   box(0,.97,-.46,.7,.12,.11)
+  }else if(mode==='boat'){
+   box(0,-.34,.53,2.33,1.11,4.36)
+   box(0,-.34,-2.06,1.7,1.11,1.02)
+   box(0,-.34,-2.95,.88,1.11,.96)
+   box(0,0,2.83,1.33,1,.55)
+   box(0,.73,.28,1.98,.68,1.94)
+  }else{
+   const [width,height,length,front,rear]=carSizes[mode]
+   box(0,0,0,width,height*.69,length)
+   box(0,height*.65,(front+rear)/2,width*.9,height*.35,rear-front+.7)
+   box(0,height*.65,front-.36,width+.32,.18,.22)
+   if(mode==='taxi')box(0,height,-.21,.55,.17,.17)
+  }
+ }
+ return grid
+}
+
+// Blender's positive plan rotation is the negative of Three's yaw. Match
+// westminster_bridge.py and towerbridge.py, including openings below the deck.
+function bridges(grid:Grid){
+ const west=grid.at(-35,0,-11.8,-.019),span=250/7
+ const level=(u:number)=>deck(u-35)
+ for(let j=0;j<=7;j++){
+  const u=-125+j*span
+  west.box(u,-1,0,2.35,level(u)+.68,25.6)
+  for(const sign of [-1,1]){
+   west.post(u,-1,12.66*sign,1.41,level(u)+1)
+   west.box(u,level(u),12.66*sign,1.54,1.54,1.33)
+  }
+ }
+ const tower=grid.at(3173.07,0,-615.04,-.3721)
+ const height=(s:number)=>13.64-.0137*Math.abs(s)-.0115*Math.max(0,s-46)
+ for(const sign of [-1,1]){
+  for(let u=-120;u<125;u+=10){
+   west.box(u,level(u)-.5,sign*12.41,10,1.94,.32,(level(u+5)-level(u-5))/10)
+  }
+  for(let u=-124;u<=124;u+=4)west.post(u,level(u),sign*6.59,.086,1.03)
+  for(let j=0;j<14;j++){
+   const u=(j-6.5)*span/2,v=sign*11.88
+   west.post(u,level(u),v,.32,1.5)
+   west.post(u,level(u)+1.5,v,.14,3.1)
+   west.box(u,level(u)+4.1,v,2.2,1.63,.58)
+   west.post(u,level(u)+5.2,v,.29,1.02)
+  }
+  const plan=[-163,0,46,158]
+  for(let i=1;i<plan.length;i++){
+   const a=plan[i-1],b=plan[i],s=(a+b)/2,grade=(height(b)-height(a))/(b-a)
+   tower.box(5.14*sign,height(s)+.12,s,.09,1.16,b-a,0,grade)
+   tower.box(8.82*sign,height(s)-.2,s,.24,1.76,b-a,0,grade)
+  }
+  for(let s=-125;s<=135;s+=14){
+   if(Math.abs(s)<=5||Math.abs(Math.abs(s)-41)<=6)continue
+   tower.post(8.56*sign,height(s),s,.157,4.93)
+   tower.post(8.56*sign,height(s)+4.86,s,.394,1.07)
+  }
+  for(const end of [-1,1]){
+   tower.box(7.645*sign,10,41*end,4.53,44.6,10.48)
+   tower.box(8.4*sign,1,138*end,5.8,24.66,9.11)
+   for(const side of [-1,1])tower.post(9.48*sign,12.3,41*end+4.83*side,1.35,43)
+   for(let s=50;s<137;s+=6){
+    tower.post(8.13*sign,height(s*end),s*end,.216,1.35)
+    tower.post(8.13*sign,height(s*end),s*end,.093,5.3+25.35*((s-102)/61)**2)
+   }
+  }
+  tower.box(0,23,41*sign,19.8,31.6,10.48)
+  tower.box(0,21.6,138*sign,21.8,3.02,7.65)
+  tower.box(0,-2,41*sign,29,14.64,18)
+ }
+}
+
+function millennium(grid:Grid){
+ // Survey stations and the two separate south ramps in landmarks/millennium.py.
+ type Station=[number,number,number]
+ const route:Station[]=[
+  [916,10.26],[935,11.19],[967,12.68],[980,13.05],[1005.64,13.35],[1026.18,13.62],
+  [1053.55,13.91],[1087.77,14.12],[1108.3,14.17],[1121.8,13.78],[1155,12.55],[1189.27,11.26]
+ ].map<Station>(([s,y])=>[1552.312+(s-916)*.0144,y,-s])
+ route.push([1557.12,10.48,-1250])
+ function rails(path:Station[],halfWidth:number,outer=0){
+  for(let i=1;i<path.length;i++){
+   const [x,y,z]=path[i-1],[u,v,w]=path[i],length=Math.hypot(u-x,w-z)
+   const joint=outer!==0&&i===path.length-1
+   for(const side of [-1,1]){
+    if(joint&&side!==outer)continue
+    const offset=side*((joint?2.1:halfWidth)+.1)
+    const rail=grid.at((x+u)/2+offset,(y+v)/2,(z+w)/2,-Math.atan2(w-z,u-x))
+    rail.box(0,-.24,0,length,1.52,.31,(v-y)/length)
+   }
+  }
+ }
+ rails(route,2.1)
+ rails([[1546.94,5.64,-840],[1546.94,7.96,-864.68],[1550.79,10.1,-912.5],route[0]],1.175,-1)
+ rails([[1556.14,5.64,-840],[1556.14,7.96,-864.55],[1553.64,10.1,-912.62],route[0]],1.175,1)
+}
+
+// Low projections outside the ordinary building footprints.
+function monuments(grid:Grid){
+ grid.at(-228.2,4.67,9.12,-.099).box(0,-2,0,12.55,69,12.55)
+ const wheel=grid.at(104.08,0,-293.24,-.104)
+ wheel.box(4,10,0,13,.38,55)
+ for(let i=-9;i<=9;i++)wheel.box(10,6,3*i,.22,4,.21)
+ for(const side of [-1,1]){
+  wheel.box(24,3,31*side,11,3,9)
+  for(let i=1;i<16;i+=2)wheel.post(26-i*24/66,4+i,side*(31-i*31/66),2.5,2)
+ }
+ const piccadilly=grid.at(-930,20.1,-1000)
+ for(let i=0;i<7;i++)piccadilly.post(0,.17*i-.23,0,6.8-.55*i,.29)
+ piccadilly.post(0,1,0,2.8,3.63)
+ piccadilly.post(0,4.63,0,.65,3)
+ const nelson=grid.at(-481.26,9.41,-769.6,.292)
+ for(let i=0;i<7;i++)nelson.box(0,.266*i-.18,0,22.8-i*1.07,.427,22.8-i*1.07)
+ nelson.box(0,1.84,0,10.3,1.36,10.3)
+ nelson.box(0,3.2,0,8.14,8.8,8.14)
+ nelson.post(0,12,0,2.65,35)
+ for(let i=0;i<4;i++){
+  const a=Math.PI*(.25+i*.5)-.292
+  const lion=grid.at(-481.26-9*Math.sin(a),9.41,-769.6+9*Math.cos(a),-a)
+  lion.box(0,1.64,0,3.77,1.72,6.67)
+  lion.box(0,3.36,0,2.66,2.3,5)
+ }
+ for(const [x,y,z] of [[-514.57,9.79,-795.76],[-466.01,9.72,-809.92]]){
+  const fountain=grid.at(x,y,z)
+  fountain.post(0,-.66,0,14.11,1.37)
+  fountain.post(0,.71,0,4.08,2.66)
+  fountain.post(0,3.37,0,1.96,1.86)
+ }
+}
+
+type Planting=Pick<Places,'trees'|'lamps'>
+function planting(places:Places){
+ const tiles=new Map<string,Planting>()
+ function at(x:number,z:number){
+  const id=key(x,z)
+  let group=tiles.get(id)
+  if(!group)tiles.set(id,group={trees:[],lamps:[]})
+  return group
+ }
+ for(const row of places.trees)at(row[0],row[1]).trees.push(row)
+ for(const row of places.lamps)at(row[0],row[1]).lamps.push(row)
+ return tiles
+}
+
+function avenue(grid:Grid,w:TileWorld,{trees,lamps}:Planting){
+ for(const [x,z,,y] of lamps){
+  const lamp=grid.at(x,y??w.heightAt(x,z),z)
+  lamp.post(0,-.1,0,.164,4.1)
+  lamp.post(0,3.93,0,.38,1.34)
+ }
+ // Same species and deterministic scale as render/avenues.ts. Keep the low
+ // canopy above walking head height even on the smallest street trees.
+ for(const [x,z,y] of trees){
+  const seed=Math.abs(Math.floor(x*931+z*713)),park=x< -2200||x< -540&&z> -500
+  const species=park&&seed%5<3?2:seed%2
+  const scale=(park?.82:.693)+seed%53/(park?118:174)
+  const sy=scale*(1+.093*Math.cos(x)),top=[9.87,8.16,15.09][species]*sy
+  const tree=grid.at(x,y-.052,z,.191*seed%6.28)
+  const low=Math.max(2.13,[2.65,2.43,2.3][species]*sy),middle=[3.8,3.5,5.6][species]*sy
+  tree.post(0,0,0,[.54,.46,.98][species]*scale,middle)
+  const drift=[-.18,1.3,.8][species]*scale
+  tree.post(0,low,drift,[2.64,2.62,4.36][species]*scale,middle-low)
+  tree.post(0,middle,drift,[3.68,3.44,7.21][species]*scale,top-middle)
+ }
+}
+
+export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
+ const fixed=new Grid()
+ bridges(fixed)
+ millennium(fixed)
+ monuments(fixed)
+ const plants=planting(w.places)
+ const cache=new WeakMap<object,Grid>()
+ let previous:readonly Parked[]|undefined,parked=new Grid(),count=0
+ function blocked(x:number,y:number,z:number,radius:number,height:number,ignore?:string){
+  // parking.update publishes a new nearby array after pickups and returns.
+  const stock=vehicles()
+  if(stock!==previous||stock.length!==count){
+   previous=stock;count=stock.length;parked=fleet(stock)
+  }
+  if(parked.hits(x,y,z,radius,height,ignore)||fixed.hits(x,y,z,radius,height))return true
+  // A tree crown can extend 10.1 m past its owner's tile. Read the actual
+  // resident objects, not loaded.size, so an equal-size swap evicts old bins.
+  const reach=radius+11
+  for(let i=Math.floor((x-reach)/250);i<=Math.floor((x+reach)/250);i++){
+   for(let j=Math.floor((z-reach)/250);j<=Math.floor((z+reach)/250);j++){
+    const id=i+'_'+j,tile=w.loaded.get(id)
+    if(!tile)continue
+    let grid=cache.get(tile)
+    if(!grid){
+     grid=new Grid()
+     for(const poly of tile.walls)grid.wall(poly)
+     for(const prop of tile.props??[])fitting(grid,prop)
+     const group=plants.get(id)
+     if(group)avenue(grid,w,group)
+     cache.set(tile,grid)
+    }
+    if(grid.hits(x,y,z,radius,height))return true
+   }
+  }
+  return false
+ }
+ return {blocked}
+}

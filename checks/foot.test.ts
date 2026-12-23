@@ -1,5 +1,6 @@
 import {describe,test,expect} from 'vitest'
 import {Vector3} from 'three/webgpu'
+import {controls} from '../src/move/input'
 import {Foot,stepOut,safeFeet,nearbyRide,type WalkSpace} from '../src/move/onFoot'
 import type {Parked} from '../src/world/parking'
 
@@ -40,6 +41,12 @@ describe('dismount',()=>{
  })
 })
 describe('foot motion at fixed rate',()=>{
+ test('a quick space tap between two frames is consumed exactly once',()=>{
+  const target=new EventTarget(),read=controls(target)
+  for(const type of ['keydown','keyup'])target.dispatchEvent(Object.assign(new Event(type),{code:'Space'}))
+  expect(read().handbrake).toBe(true)
+  expect(read().handbrake).toBe(false)
+ })
  test('walk and run targets, camera-relative steering, no diagonal boost',()=>{
   const f=walk()
   for(let i=0;i<90;i++)f.step(forward,0)
