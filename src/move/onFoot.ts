@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {inside,bridge,type TileWorld} from '../world/tiles'
+import {inside,bridge,towerCoords,type TileWorld} from '../world/tiles'
 import type {Mode} from './options'
 import type {Parked} from '../world/parking'
 
@@ -21,6 +21,8 @@ export function outdoors(w:TileWorld,furniture:Blocked,pier:Pier):WalkSpace{
     if(lateral>12.31)return
     return s.y+(lateral>9.47?.24:0)
    }
+   const {u,s:along}=towerCoords(x,z)
+   if(Math.abs(u)<8.7&&along>-163&&along<158)return s.y+(Math.abs(u)>5.11?.18:0)
    const floor=w.contact(x,z,ref)
    // Pavements and cycle racks below a viaduct must remain reachable from
    // below, even when the driving layer is on the bridge above.

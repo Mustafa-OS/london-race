@@ -181,3 +181,28 @@ test('monument plinths and the London Eye canopy obstruct probes at their physic
  expect(blocked(108.08,6.4,-293.24,.28,1.78)).toBe(false)
  expect(blocked(108.08,9.91,-293.24,.15,.3)).toBe(true)
 })
+
+test('the Palace gate, sentries and memorial pools leave a clear path around the plinth',()=>{
+ const {blocked}=street()
+ const hit=(x:number,z:number)=>blocked(x,6.55,z,.28,1.78)
+ for(const [x,z] of [[-1392.46,-55.95],[-1389.44,-51.62],[-1422.77,-40.95],[-1342.92,-89.15]])expect(hit(x,z)).toBe(true)
+ for(const s of [-1,1]){
+  expect(hit(-1342.92+s*11.44,-89.15+s*16.4)).toBe(true)
+  expect(hit(-1342.92+s*6.864,-89.15+s*9.84)).toBe(false)
+ }
+ expect(hit(-1379,-61)).toBe(false)
+})
+
+test('both Tower Bridge footways pass through all four side vaults between the jambs',()=>{
+ const {blocked}=street()
+ const at=(u:number,s:number)=>{
+  const x=3173.07+.93156*u-.36356*s,z=-615.04+.36356*u+.93156*s
+  const y=13.64-.0137*Math.abs(s)-.0115*Math.max(0,s-46)+.18
+  expect(blocked(x,y-.34,z,.28,1.78)).toBe(true)
+  return blocked(x,y,z,.28,1.78)
+ }
+ for(const z of [-138,-41,41,138])for(const side of [-1,1]){
+  for(let j=-8;j<=8;j++)expect(at(6.96*side,z+j)).toBe(false)
+  for(const pillar of [5.76,8.17])expect(at(pillar*side,z)).toBe(true)
+ }
+})

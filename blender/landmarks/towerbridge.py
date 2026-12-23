@@ -5,12 +5,12 @@ from common import *
 from math import atan2,hypot
 
 X,Z,ROT=3173.07,-615.04,.3721
-ashlar='af9881'
-warm='c5b398'
+ashlar='a69d92'
+warm='b7afa2'
 dark='695b50'
-cream='e5d5b7'
-shale='333a48'
-blue='418bb4'
+cream='dbd3c2'
+shale='374044'
+blue='317a9c'
 blue_hi='81bed5'
 iron='163d63'
 white='edf1e8'
@@ -131,27 +131,125 @@ def gothic(x,b,z,w,h,fire=False):
     box(x,b-.23,z+.065,w+.55,.21,.49,cream)
     box(x,b+h,z+.1,w+.33,.13,.22,ashlar)
 
-def arch(x,z,foot,top,radius,edge,thickness):
-    # Each wedge fills from an elliptical soffit to a flat head.
-    for j in range(18):
-        t,s=pi*j/18,pi*(j+1)/18
-        def pt(a):return x+radius*cos(a),foot+(top-foot)*sin(a)
-        a,b=pt(t);c,e=pt(s)
-        vs=[(u,v,k) for k in (z-thickness,z+thickness) for u,v in [(a,b),(a,top+.4),(c,top+.4),(c,e)]]
-        submit(vs,[(3,2,1,0),(4,5,6,7),(3,0,4,7),(1,2,6,5)],dark if j%3==1 else ashlar)
+def barrel(x,z,foot,top,r,depth,width,n,head):
+    """Elliptical vault, keyed facing stones and radial joints in the reveal."""
+    for j in range(n):
+        a,b=j*pi/n,(j+1)*pi/n
+        def pt(angle,dr=0):
+            return x+(r+dr)*cos(angle),foot+(top-foot+dr)*sin(angle)
+        def block(lo,hi,k,l,c):
+            points=[(u,v,f) for f in [k,l] for u,v in [lo[0],hi[0],hi[1],lo[1]]]
+            submit(points,[(3,2,1,0),(4,5,6,7),(3,0,4,7),(1,2,6,5),(0,1,5,4),(2,3,7,6)],c)
+        u,v=pt(a);w,t=pt(b)
+        block(((u,v),(w,t)),((u,head),(w,head)),z-depth,z+depth,ashlar)
         for d in (-1,1):
-            for dh,dr,col in [(0,.186,cream),(.39,.11,warm),(-.38,.089,base)]:
-                rod((a,b+dh,z+d*(thickness+.06)),(c,e+dh,z+d*(thickness+.06)),dr,col,6)
-        if thickness>5:
-            for k in range(-4,5):
-                rod((a,b,z+k*1.14),(c,e,z+k*1.14),.139,base,5)
-    for sign in (-1,1):
-        box(x+sign*(edge+radius)/2,10,z,edge-radius,top-9.6,thickness*2,ashlar)
+            f=z+d*depth
+            key=j==n//2
+            joint=.002 if n>12 else .008
+            block((pt(a+joint,-.029),pt(b-joint,-.029)),
+                  (pt(a+joint,width*(1.3 if key else 1)),pt(b-joint,width*(1.3 if key else 1))),
+                  f,f+d*(.32 if key else .226),cream if key or j%4==0 else warm)
+            for dr,size,c in [(-.033,.097,cream),(width,.062,cream),(width+.069,.057,dark)]:
+                m,h=pt(a,dr);o,p=pt(b,dr)
+                rod((m,h,f+.21*d),(o,p,f+.21*d),size,c,7)
+        for dz in [-depth+.22,0,depth-.22]:
+            rod((u,v,z+dz),(w,t,z+dz),.114 if r>2 else .049,warm,6)
+        if j%2==1:rod((u,v,z-depth),(u,v,z+depth),.013,base,4)
+
+def arch(x,z,foot,top,radius,edge,thickness):
+    head=top+.4
+    barrel(x,z,foot,top,radius,thickness,.51,23,head)
+    # Separate pedestrian openings beneath each tower. The masonry footing
+    # starts outside each line of railings. Aligned with clearance.ts.
+    for s in (-1,1):
+        depth=thickness if thickness>5 else 4.555
+        low=y(z)+2.76
+        barrel(6.96*s,z,low,low+1.15,.96,depth,.28,11,head)
+        for a,b in [(radius,6),(7.92,edge)]:
+            box(s*(a+b)/2,9.38,z,b-a,head-9.38,2*depth,ashlar)
+        for d in (-1,1):
+            face=z+depth*d
+            for i in range(7):
+                base_y=y(z)-.22+.68*i
+                for a,b in [(radius,6),(7.93,edge)]:
+                    box(s*(a+b)*.5,base_y,face+.036*d,b-a-.022,.65,.172,cream if i==2 else warm)
+            box(s*(radius+6)*.5,foot-.27,face+.12*d,6-radius+.18,.28,.351,cream)
+            for u in [radius+.07,5.93,7.99]:
+                rod((s*u,y(z)+.06,face+.151*d),(s*u,(foot if u<5.85 else low)-.114,face+.151*d),.098,cream,7)
+            box(6.96*s,low+1.65,face,2.14,.22,.491,cream)
+            # Bracket lamps to either side of each roadway.
+            u=s*5.79
+            box(u,foot-1.36,face+.23*d,.24,.71,.26,iron)
+            rod((u,foot-1,face+.31*d),(u,foot-1,face+.95*d),.074,iron)
+            rod((u,foot-1.21,face+.37*d),(u,foot-.96,face+.8*d),.048,iron)
+            pin(u,foot-.98,face+.9*d,.197,.09,gold)
+            pin(u,foot-.89,face+.9*d,.16,.473,lit,8,.243)
+            pin(u,foot-.417,face+.9*d,.268,.274,iron,8,.05)
+        for d in [-.65,.65]:
+            # Flush vault lights inside the side passages.
+            box(s*6.96,low+.99,z+d*depth,.223,.11,1.06,lit)
+
+def cartouche(x,b,z):
+    outline=[(-.61,.95),(0,1.12),(.61,.95),(.54,.21),(.37,-.17),(0,-.54),(-.37,-.17),(-.54,.21)]
+    for i,(scale,c) in enumerate([(1.32,base),(1.23,cream),(1.05,iron),(.93,blue)]):
+        face=[(x+u*scale,b+v*scale,z+.046*i) for u,v in outline]
+        submit(face,[tuple(range(8))],c)
+    for j in range(8):
+        a=j*pi/4
+        p=(x+.35*sin(a),b+.44+.35*cos(a),z+.218)
+        rod((x,b+.44,z+.21),p,.055,gold,4,.117)
+    rod((x,b+.44,z+.18),(x,b+.44,z+.33),.16,cream,8,.096)
+
+def abutment(z):
+    reset()
+    arch(0,z,15.9,21.6,5.5,11.18,3.83)
+    box(0,22,z,22.26,2.52,7.65,ashlar)
+    for s in [-1,1]:
+        box(8.38*s,22,z,5.57,3.76,9.11,ashlar)
+        for u,h,c in [(18.57,.291,warm),(21.47,.16,cream),(24.68,.31,base),(25,.62,cream)]:
+            box(s*8.48,u,z,5.71,h,9.48,c)
+        taper(s*8.46,25.62,z,6.08,4.8,9.56,.5,5.23,shale)
+        box(s*8.46,30.41,z,.54,.226,5.4,cream)
+        for j in [-2.42,2.42]:
+            pin(s*8.46,30.63,z+j,.089,.73,gold)
+            pin(s*8.46,31.36,z+j,.148,.43,gold,6,.014)
+        for dx in [-2.25,2.25]:
+            for dz in [-4.08,4.08]:
+                pin(s*8.46+dx,24.63,z+dz,.47,1.68,warm)
+                pin(s*8.46+dx,26.31,z+dz,.531,1.86,shale,8,.036)
+    for j in range(4):
+        frame(0,z,j*pi/2)
+        if j%2:
+            for k in range(-2,3):
+                gothic(k*1.51,19.04,11.26,1.03,4.18,k==0)
+                box(k*1.51,5.1,11.19,.93,10.09,.36,warm)
+            continue
+        for s in (-1,1):
+            for k in [-1,0,1]:
+                gothic(s*8.42+k*1.28,19.1,4.61,.89,4.3,k==0 and s==1)
+            for k in (8.34,10.66):
+                box(s*k,11.16,4.539,.416,13.38,.53,warm)
+                for h in [12.4,14.2,17.2,21.37,24.06]:box(s*k,h,4.68,.668,.24,.5,cream)
+            for k in (8.98,10.03):
+                gothic(s*k,12.81,4.661,.58,3.8)
+            for k in range(8):taper(s*(6.03+.68*k),23.96,4.59,.157,.81,.21,.42,.66,warm)
+            for k in range(7):box(s*(6.22+.74*k),25.45,4.38,.46,.81,.58,warm)
+        for h,c in [(23.62,dark),(23.82,cream),(24.39,warm)]:
+            box(0,h,3.95,11.7,.21,.66,c)
+        for k in range(-5,6):box(k,24.55,3.81,.63,.71,.72,cream)
+        for k in [-4.6,-3.15,3.15,4.6]:
+            box(k,21.06,3.88,.91,2.22,.16,dark)
+            gothic(k,21.2,4.03,.56,1.47)
+        cartouche(0,22.66,4.18)
+    reset()
 
 def spire(x,z):
     for b,r,h,c in [(12.3,1.35,42.7,warm),(26.5,1.53,.5,cream),(35,1.43,.46,cream),(43.5,1.61,.82,warm),(54.3,1.87,.67,cream),(54.97,1.54,2.7,warm),(57.67,1.77,.44,cream)]:
         pin(x,b,z,r,h,c,12)
     pin(x,58,z,1.82,5.32,shale,12,.1)
+    for i in range(6):
+        a=pi*i/3
+        rod((x+1.82*cos(a),58,z+1.82*sin(a)),(x,63.35,z),.058,base,5)
     pin(x,63.32,z,.093,1.9,gold)
     rod((x-.46,64.43,z),(x+.46,64.43,z),.067,gold)
     for i in range(6):
@@ -236,14 +334,6 @@ def build():
     for sign in [-1,1]:
         tower(sign*41)
         suspension(sign)
-        z=138*sign
-        arch(0,z,15.9,21.6,5.5,11.1,3.83)
-        box(0,22,z,21.8,2.62,7.65,ashlar)
-        for side in (-1,1):
-            x=side*8.49
-            box(x,1,z,5.6,24.66,9.11,warm)
-            taper(x,25.6,z,6.1,4.28,9.5,1.7,4.2,shale)
-            box(x,29.87,z,2.04,.48,4.4,gold)
-            for i in range(-2,3):box(x+i*.94,25.6,z+.01,.49,1.18,9.02,cream)
+        abutment(138*sign)
     walkways()
     export('towerbridge')

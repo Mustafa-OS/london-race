@@ -213,8 +213,17 @@ function bridges(grid:Grid){
    tower.post(8.56*sign,height(s)+4.86,s,.394,1.07)
   }
   for(const end of [-1,1]){
-   tower.box(7.645*sign,10,41*end,4.53,44.6,10.48)
-   tower.box(8.4*sign,1,138*end,5.8,24.66,9.11)
+   // The road and both pavements pass through separate vaults.
+   for(const [s,left,right,depth,crown,base] of [[41,5.38,9.91,10.48,54.6,10],[138,5.5,11.18,9.11,25.66,1]]){
+    tower.box((left+6)*sign*.5,base,s*end,6-left,crown-base,depth)
+    tower.box((right+7.92)*sign*.5,base,s*end,right-7.92,crown-base,depth)
+    // Solid stone bearings below the walk through the tower, clear
+    // underneath the suspended spans. Match the cross-section at each end.
+    const mid=s*end,grade=(height(mid+9)-height(mid-9))/18
+    tower.box(7.04*sign,height(mid)-1.29,mid,4.1,1.25,18,0,grade)
+    const lintel=height(mid)+3.52
+    tower.box(6.96*sign,lintel,s*end,1.92,crown-lintel,depth)
+   }
    for(const side of [-1,1])tower.post(9.48*sign,12.3,41*end+4.83*side,1.35,43)
    for(let s=50;s<137;s+=6){
     tower.post(8.13*sign,height(s*end),s*end,.216,1.35)
@@ -253,7 +262,34 @@ function millennium(grid:Grid){
 }
 
 // Low projections outside the ordinary building footprints.
+function forecourt(grid:Grid){
+ // Open fence along the Palace frontage. Keep the flanking streets usable.
+ const line:Point[]=[[-1468.23,-114.92],[-1465.48,-110.97],[-1461.99,-113.4],[-1457.89,-115.64],[-1453.48,-116.88],[-1449.07,-117.05],
+  [-1444.95,-116.13],[-1441.41,-114.18],[-1438.69,-111.35],[-1434.08,-114.56],[-1392.46,-55.95],[-1351.87,3.37],[-1356.48,6.58],
+  [-1354.76,10.12],[-1354.16,14.12],[-1354.72,18.3],[-1356.4,22.38],[-1359.09,26.08],[-1362.6,29.15],[-1366.1,31.59],[-1363.34,35.54]]
+ for(let i=1;i<line.length;i++){
+  const [x,z]=line[i-1],[u,v]=line[i]
+  grid.at((x+u)*.5,4,(z+v)*.5,-Math.atan2(v-z,u-x)).box(0,0,0,Math.hypot(v-z,u-x),6.9,.65)
+ }
+ for(const [x,z] of [[-1395.48,-60.28],[-1389.44,-51.62]])grid.at(x,4,z).post(0,0,0,1.2,9)
+ for(const [x,z] of [[-1422.77,-40.95],[-1435.43,-59.12],[-1444.3,-71.85],
+                     [-1416.11,-31.41],[-1403.44,-13.23],[-1394.57,-.51]])grid.at(x,4,z).post(0,0,0,.72,5)
+ grid.at(-1342.92,5,-89.15).post(0,0,0,8.26,5)
+ for(const side of [-1,1]){
+  const rim:Point[]=[]
+  for(const r of [26.27,15.82])for(let j=0;j<=12;j++){
+   const a=.962+side*Math.PI*.5+1.188*(j/6-1)*(r>20?1:-1)
+   rim.push([-1342.92+r*Math.sin(a),-89.15-r*Math.cos(a)])
+  }
+  grid.wall(rim)
+ }
+}
+
 function monuments(grid:Grid){
+ forecourt(grid)
+ const gallery=grid.at(-512.91,12.58,-867.16,.2864)
+ for(const x of [-22.9,29.2])gallery.box(x,-3.08,33,24,3.92,1)
+ for(let j=0;j<17;j++)gallery.box(3.14,-1,14.63-.393*j,13.33,1.2+.18*j,.421)
  grid.at(-228.2,4.67,9.12,-.099).box(0,-2,0,12.55,69,12.55)
  const wheel=grid.at(104.08,0,-293.24,-.104)
  wheel.box(4,10,0,13,.38,55)
