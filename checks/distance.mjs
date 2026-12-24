@@ -29,7 +29,7 @@ await inspect(label,async(page,shot)=>{
  await page.click('#competition')
  for(const base of numbers(models))for(const index of numbers(order)){
   const model=wave===undefined?base:(base+5*index+(+wave))%12
-  const level=wave===undefined?variant.match(/level([0-3])/)?.[1]:String((index+(+wave)+Math.floor(+wave/12))%4)
+  const level=wave===undefined?variant.match(/level([0-3])/)?.[1]:String((index+(+wave)+Math.floor(+wave/12))%(variant.includes('field')?3:4))
   const sky=climate==='varied'?climates[(index*3+Number(wave??0)+Math.floor(+wave/5))%climates.length]:climate
   const args=plan==='paced'?[level==='2'?58:level==='1'?38:level==='0'?26:65,.39,level==='0'?1.26:1.53]:turns
   const name=(model+1)+'-'+(index+1)
@@ -42,7 +42,7 @@ await inspect(label,async(page,shot)=>{
     await page.keyboard.press('t')
    }
   }
-  const details=await page.evaluate(async({index,model,args,climate})=>{
+  const details=await page.evaluate(async({index,model,args,climate,boost})=>{
    const g=window.__game
    const {rounds,garage,survey,pilot,racePath,coursePath}=g.test
    if(climate!=='default')g.climate.set(climate,true)
@@ -51,9 +51,13 @@ await inspect(label,async(page,shot)=>{
    const line=survey(racePath(coursePath((await g.map.getRoads()).surface(),r),r.laps))
    const ai=pilot(line,g.player.car,...args)
    g.test.ai=ai
-   g.driver.control=()=>ai.control()
+   g.driver.control=()=>{
+    const input=ai.control()
+    if(boost&&Math.abs(input.steer)<.49&&g.player.car.speed<26)input.boost=true
+    return input
+   }
    return {track:r.name,car:g.player.design.id,metres:Math.round(line.total),par:r.par,climate,args}
-  },{index,model,args,climate:sky})
+  },{index,model,args,climate:sky,boost:variant.includes('boost')})
   await page.locator('#rounds button').nth(index).click()
   if(level!==undefined)await page.locator('#raceType button').nth(+level).click()
   await page.click('#launch')
@@ -65,6 +69,7 @@ await inspect(label,async(page,shot)=>{
    const frames=[],samples=[],contacts=[],stalls=[],tasks=[],ranks=[],gaps=[],suspension=[]
    const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([Math.round(e.startTime),Math.round(e.duration)])})
    observer.observe({entryTypes:['longtask']})
+   let collected=0,bursts=0,boostTime=0,activeBoost=false,opposition=0
    let stateChanges=0,over=0,peakStep=0,lastY=c.position.y,garage=0
    let last=0,before=0,next=0,progress=0,moving=0,hidden=false,reason=''
    const start=performance.now(),falls=c.falls
@@ -79,6 +84,13 @@ await inspect(label,async(page,shot)=>{
     if(Math.abs(c.position.y-lastY)>.4)stateChanges++
     peakStep=Math.max(peakStep,Math.abs(c.position.y-lastY))
     lastY=c.position.y
+    collected=Math.max(collected,c.boost.collected)
+    if(c.boost.intensity>.15){
+     if(!activeBoost)bursts++
+     activeBoost=true
+     if(last)boostTime+=(now-last)*.001
+    }else activeBoost=false
+    opposition=Math.max(opposition,race.pack.length)
     over=Math.max(over,Math.abs(c.speed))
     if(race.pack?.some(r=>r.speed>30.0001))garage++
     const p=c.position.toArray().map(n=>+n.toFixed(2))
@@ -99,7 +111,7 @@ await inspect(label,async(page,shot)=>{
    }
    observer.disconnect()
    g.driver.control=undefined
-   return {reason,finished:g.state.screen==='finish',hidden,time:race.elapsed,frames,samples,contacts,stalls,tasks,
+   return {reason,collected,bursts,boostTime,opposition,finished:g.state.screen==='finish',hidden,time:race.elapsed,frames,samples,contacts,stalls,tasks,
     verticalSteps:stateChanges,peakStep,over,garage,falls:c.falls-falls,ranks,gaps,suspension,screen:g.state.screen,rank:race.place,metresDriven:Math.round(race.progress.metres),gates:race.progress.passed}
   },details.par)
   const {frames,samples,stalls,tasks,ranks,gaps,suspension,...brief}=result
@@ -112,4 +124,5 @@ await inspect(label,async(page,shot)=>{
   if(!result.finished||variant.includes('pictures'))await shot(name+'-end',120)
  }
 },false,'?driver=1')
+if(variant.includes('boost'))assert(output.every(r=>r.collected>0&&r.bursts>0&&r.opposition===(r.level==='3'?0:7)))
 assert(output.every(r=>r.finished&&!r.hidden&&!r.falls&&!r.contacts.length&&r.over<=30.0001&&!r.garage))
