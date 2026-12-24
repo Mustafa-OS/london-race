@@ -1,6 +1,8 @@
 import * as T from 'three/webgpu'
 import {positionWorld as p,texture,screenUV,vec2,vec3,vec4,output,mix,cameraPosition,cameraViewMatrix,smoothstep,sin,fwidth,
- attribute,normalWorldGeometry as normal,uv as meshUV,max,min,float} from 'three/tsl'
+ attribute,normalWorldGeometry as normal,uv as meshUV,max,min,float,uniform} from 'three/tsl'
+import {waterFilm,artificial,night,day,rain} from './climate'
+import type {Car} from '../move/car'
 import {parkGround} from './meadow'
 import {depthField} from './puddles'
 import {deck,bridge,type TileWorld} from '../world/tiles'
@@ -50,7 +52,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const sample=texture(maps.albedo,st).depth(layer).rgb
  const packed=texture(maps.detail,st).depth(layer).rgb
  const field=spill.light
- const lamp=field.r.mul(vec3(1,.57,.24)).add(field.g.mul(vec3(1,.67,.42))).add(field.b.mul(vec3(.46,.79,1)))
+ const lamp=field.r.mul(vec3(1,.57,.24)).add(field.g.mul(vec3(1,.67,.42))).add(field.b.mul(vec3(.46,.79,1))).mul(artificial)
  const wear=texture(rough,metres.mul(.107)).r
  const weather=depthField()
  const waterfilm=texture(weather,p.xz.mul(vec2(.058,.084))).r
@@ -71,8 +73,8 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const onDeck=id.equal(28)
  const cross=p.z.add(11.8).sub(p.x.add(35).mul(.019)).abs()
  const tracks=onDeck.select(sin(cross.mul(3)).mul(.116).add(smoothstep(6.8,9,cross).mul(.23)),float(0))
- const pool=smoothstep(.5,.73,waterfilm.add(wear.mul(.49)).add(tracks).sub(.38))
- const smooth=mix(.46,.11,pool)
+ const pool=smoothstep(.5,.73,waterfilm.add(wear.mul(.49)).add(tracks).sub(.38).add(rain.mul(.084))).mul(waterFilm)
+ const smooth=mix(waterFilm.mul(-.23).add(.69),.11,pool)
  const normalMap=mix(coarse.mul(1.5),pn,ready).add(coarse.mul(slabs.select(.56,1.17)))
  const broken=normalMap.mul(vec2(.061,.47)).mul(pool.mul(-.88).add(1))
  m.uvNode=screenUV.flipX().add(broken).clamp(.002,.998)
@@ -80,7 +82,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const noise=texture(rough,p.xz.mul(.61)).r
  const wet=smoothstep(.65,.86,noise).mul(-.46).add(1.12)
  const joints=smoothstep(.08,.19,sample.r).mul(ready).add(ready.oneMinus())
- const gloss=grazing.mul(.287).add(.081).mul(pool.mul(.85).add(.205)).mul(wet).mul(slabs.select(joints.mul(.74),1))
+ const gloss=waterFilm.mul(grazing.mul(.287).add(.081).mul(pool.mul(.85).add(.205)).mul(wet).mul(slabs.select(joints.mul(.74),1)))
  const gritColour=texture(colour,p.xz.mul(.186)).rgb
  const asphalt=mix(gritColour.mul(.56),sample.mul(gritColour.mul(7).add(.28)),ready)
  const fade=smoothstep(45,225,cameraPosition.sub(p).length()).oneMinus()
@@ -97,7 +99,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const intact=smoothstep(.695,.942,stains.add(noise.sub(.62).mul(.81)).add(coarse.y.mul(.52))).mul(.864).add(.136)
  const pigment=id.equal(31).select(mix(asphalt,rgb.rgb.mul(asphalt.mul(3).add(1.22)),intact),rgb.rgb.mul(asphalt.mul(5.2).add(.36)))
  const treated=id.greaterThanEqual(29).select(pigment,asphalt)
- road.colorNode=slabs.select(slab.mul(table.select(1.52,1)).mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78))
+ road.colorNode=slabs.select(slab.mul(table.select(1.52,1)).mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78)).mul(day.mul(.32).add(1))
  road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(slabs.select(.29,.19)))
  const streetSpec=output.rgb.mul(slabs.select(1.07,id.equal(31).select(1.34,.78))).div(output.rgb.mul(id.equal(31).select(.56,1.9)).add(1))
  const reflected=m.rgb.mul(gloss.mul(fade)).mul(id.equal(30).select(.593,1))
@@ -106,7 +108,25 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const grate=sin(p.x.mul(54)).mul(sin(p.z.mul(54))).mul(.42).add(.571)
  const surround=smoothstep(.236,.274,soil).sub(smoothstep(.286,.312,soil))
  const ironwell=vec3(.043,.037,.033).mul(grate).add(surround.mul(vec3(.079,.07,.057))).add(.011)
- const pavementLight=streetSpec.add(reflected).add(lamp.mul(.18).mul(asphalt.mul(5).add(.75))).mul(contactShadow)
+ // Two low dipped beams and the brake spill use the same weather and
+ // surface grain as the reflected roadway. Fade at the edge of the deck.
+ const lampOrigin=uniform(new T.Vector3()),axes=uniform(new T.Vector2()),braking=uniform(0)
+ const offset=p.sub(lampOrigin)
+ const longitudinal=offset.xz.dot(axes)
+ const across=offset.xz.dot(vec2(axes.y,axes.x.negate())).abs()
+ const beamWidth=longitudinal.max(0).mul(.238).add(.62)
+ const profile=across.sub(.805).div(beamWidth)
+ const lobe=profile.mul(profile).negate().exp()
+ const distance=longitudinal.div(23)
+ const energy=distance.mul(distance).negate().exp().mul(smoothstep(1.7,4.3,longitudinal)).mul(smoothstep(38,56,longitudinal).oneMinus())
+ const slabFade=smoothstep(.52,2.82,offset.y.abs()).oneMinus()
+ const headlights=vec3(.74,.877,1).mul(energy).mul(lobe).mul(night.mul(.51).add(rain.mul(.15)).add(.008))
+ const behind=longitudinal.add(2.69)
+ const tail=across.sub(.71)
+ const stop=behind.mul(behind).mul(.36).add(tail.mul(tail).mul(2.1)).negate().exp()
+ const glow=vec3(1,.026,.009).mul(stop).mul(braking.mul(.52).add(.063)).mul(waterFilm)
+ const spillLight=headlights.add(glow).mul(slabFade).mul(asphalt.mul(5).add(.48))
+ const pavementLight=streetSpec.add(spillLight).add(reflected).add(lamp.mul(night.mul(.31).add(.18)).mul(asphalt.mul(5).add(.75))).mul(contactShadow)
  road.outputNode=vec4(mix(pavementLight,ironwell,smoothstep(.207,.234,soil)),1)
 
  // Shape detail and glazing have independent specular response. The per-vertex
@@ -176,7 +196,7 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  tile.metalnessNode=metal.select(.55,film.select(.31,0))
  tile.roughnessNode=film.select(frame.mul(.5).add(.18),painted.select(.58,roughness))
  const falloff=ground.select(.27,.048)
- tile.emissiveNode=block.select(distantLamp,lit.select(litRoom,is(25).select(rgb.rgb.mul(2.2),lamp.mul(falloff).mul(finish.add(.18)))))
+ tile.emissiveNode=block.select(distantLamp.mul(artificial),lit.select(litRoom.mul(artificial),is(25).select(rgb.rgb.mul(2.2).mul(artificial),lamp.mul(falloff).mul(finish.add(.18)))))
  // Avoid a clipped fringe where sunlight hits a run of distant panes.
  const peak=max(max(output.r,output.g),output.b)
  const response=film.select(.768,is(25).select(0,.423))
@@ -189,6 +209,9 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
   const mesh=t as T.Mesh
   mesh.material=mesh.geometry.groups.length?[tile,road]:tile
  }
+ const bridgePaint=scene.getObjectByName('Bridge markings') as T.Mesh
+ if(!Array.isArray(bridgePaint.material))bridgePaint.material.dispose()
+ bridgePaint.material=road
  roadFinish(scene.getObjectByName('Deck') as T.Mesh,road,0x1c1c1c21)
  for(const side of [-1,1]){
   const g=new T.PlaneGeometry(250,2.97,128).rotateX(-Math.PI/2)
@@ -204,7 +227,10 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  return {async ready(){
   if(world.expanded&&!world.showFronts)world.showFronts=architecture(world.places.streetNames)
   await Promise.all([maps.start(),world.showFronts?.ready,spill.ready(),world.horizon()])
- },update(pos:T.Vector3){
+ },update(pos:T.Vector3,car:Car,stopping:boolean){
+  lampOrigin.value.copy(car.position)
+  axes.value.set(-Math.sin(car.angle),-Math.cos(car.angle))
+  braking.value=stopping?1:0
   if(world.expanded&&!requested){requested=true;void maps.start();void world.horizon()}
   if(world.expanded&&!world.showFronts)world.showFronts=architecture(world.places.streetNames)
   world.detail(pos)

@@ -18,13 +18,20 @@ page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,300))})
 page.on('pageerror',e=>errors.push(e.message))
 page.on('requestfailed',r=>errors.push(r.url()))
 try{
- const {driveCourse}=await server.ssrLoadModule('/checks/drivers/driver.ts')
- const {courses}=await server.ssrLoadModule('/src/game/race.ts')
+ const {driveRound}=await server.ssrLoadModule('/checks/drivers/survey.ts')
+ const {rounds:courses}=await server.ssrLoadModule('/src/game/rounds.ts')
  const race=courses[+course-1]
- const inputs=[]
- driveCourse(race,'hatch',inputs)
+ const {inputs,complete}=driveRound(+course-1,0,.35,[],true)
+ assert.ok(complete)
+ // Drive through the timing line, including the last car length.
+ for(let i=0;i<18;i++)inputs.push({...inputs.at(-1),steer:0,throttle:1,brake:0})
  const session=await page.context().newCDPSession(page)
  await session.send('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,deviceScaleFactor:1,mobile:false})
+ await page.addInitScript(()=>{
+  const storage=new Map([['lr.chassis','kestrel'],['lr.weather','sunset']])
+  Storage.prototype.getItem=k=>storage.get(k)??null
+  Storage.prototype.setItem=(k,v)=>{storage.set(k,v)}
+ })
  await page.goto(server.resolvedUrls.local[0]+'?driver=1')
  await page.waitForFunction(()=>window.__game?.ready)
  const info=await page.evaluate(()=>{

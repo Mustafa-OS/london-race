@@ -13,12 +13,13 @@ export async function bridgeArt(scene:T.Scene){
  const parts:T.BufferGeometry[]=[]
  function strip(x:number,z:number,length:number,width:number,color:number,angle=0,h=.022){
   const g=new T.PlaneGeometry(length,width,Math.ceil(length/1.5)).rotateX(-Math.PI/2).rotateY(angle).translate(x,h,z)
-  const attr=g.attributes.position,colors=new Float32Array(attr.count*3)
+  const attr=g.attributes.position,colors=new Uint8Array(attr.count*4)
+  const pigment=new T.Color(color)
   for(let i=0;i<attr.count;i++){
    attr.setY(i,attr.getY(i)+deck(attr.getX(i)-35))
-   new T.Color(color).toArray(colors,3*i)
+   colors.set([pigment.r*235,pigment.g*235,pigment.b*235,31],4*i)
   }
-  parts.push(g.setAttribute('color',new T.BufferAttribute(colors,3)))
+  parts.push(g.setAttribute('color',new T.BufferAttribute(colors,4,true)))
  }
  for(const s of [-1,1]){
   for(const z of [6.31,6.84])strip(0,s*z,250,.12,0xf1e9d7)
@@ -35,5 +36,11 @@ export async function bridgeArt(scene:T.Scene){
   }
  }
  for(let x=-122;x<125;x+=6)strip(x,0,3,.15,0xf8f1de)
- root.add(new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.41})))
+ const profile=mergeGeometries(parts)
+ profile.deleteAttribute('normal')
+ profile.setAttribute('uv',new T.BufferAttribute(new Uint8Array(profile.attributes.position.count*2),2,true))
+ const markings=new T.Mesh(profile)
+ markings.name='Bridge markings'
+ markings.receiveShadow=true
+ root.add(markings)
 }

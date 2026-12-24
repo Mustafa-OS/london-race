@@ -294,7 +294,7 @@ export class TileWorld{
   if(bridge(x,z))return {y:deck(x),kind:1}
   const {u:across,s:along}=towerCoords(x,z)
   if(Math.abs(across)<8.7&&along>-163&&along<158)return {kind:1,y:13.64-.0137*Math.abs(along)-.0115*Math.max(0,along-46)}
-  const ramp=approach(x,z,across,along)
+  const ramp=approach(x,z,across,along,previousY)
   if(ramp!==undefined)return {kind:0,y:ramp}
   if(!motor&&z<=-840&&z>=-1250&&(z<=-916?Math.abs(x-1552.312+.0144*(z+916))<2.1:x>1545&&x<1558)){
    const i=footbridge.findIndex(([s])=>s>=-z)

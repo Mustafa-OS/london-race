@@ -62,3 +62,26 @@ main .primary{color:#10131d;padding:1.04em 1.38em;min-width:13em;gap:1.75em;whit
 .transfer{background:#070e1ee3;display:flex;justify-content:center;align-items:center;gap:16px;font-style:italic;font-weight:900;font-size:28px;text-transform:uppercase}
 @media(max-height:750px){.specs{top:15vh}.specs p{margin-bottom:1.6vh}#garage .primary{margin-top:2.5vh}#catalogue button{padding-block:1.25vh}#calendar article{top:16vh}#outline{height:26vh}}
 @media(max-width:940px){#startOptions button{font-size:12px}.navline button{font-size:11px}#calendar article{width:51%}.specs{width:37vw}.specs h2{font-size:4.8vw}#awards div{font-size:16px}#calendar .primary{min-width:0;gap:1em}#paint{flex-wrap:wrap;gap:7px}}
+#calendar #trackName{font-size:min(4.51vw,6.95vh);line-height:1;margin:.22em 0 .1em;white-space:nowrap}
+#calendar #trackName.long{font-size:min(3.96vw,6.7vh)}
+#calendar article{top:15vh}
+#calendar #rounds button{padding:1.52vh 1.55vw;font-size:clamp(16px,1.52vw,29px)}
+#rounds{scrollbar-color:#bec7d377 #ffffff08}
+#outline{height:26vh}
+#awards{margin-top:1.75vh}
+#startOptions{margin-top:2.4vh;padding-top:2.5vh}
+.raceChoice,#raceType{display:flex;align-items:center}
+.raceChoice{justify-content:space-between;margin-top:3vh;gap:.7vw}
+#raceType{gap:3px}
+#raceType button{font-size:clamp(11px,.86vw,17px);padding:.74em 1.1em;background:#8a9db933;font-weight:bold;white-space:nowrap}
+#raceType button[aria-pressed=true]{background:white;color:var(--ink)}
+#format{font-size:clamp(10px,.7vw,13px);white-space:nowrap;letter-spacing:.07em}
+@media(max-width:1150px){#format{display:none}#raceType button{padding:.72em .82em}}
+@media(max-height:650px){#outline{height:21vh}}
+#forecast{float:right;position:relative;text-transform:none;background:#eaf3ff1c;border:1px solid #ecf6ff47;padding:.54em 1em;font-size:clamp(13px,1.08vw,21px);border-radius:2px}
+#forecast option{background:#121c2a}
+#speed{width:min(21vw,25vh);aspect-ratio:200/185;display:flex;flex-direction:column;align-items:center;justify-content:center;right:3.3vw;bottom:4.6vh;container-type:inline-size}
+#revDial{position:absolute;inset:0;width:100%;height:100%;fill:none;overflow:visible;filter:drop-shadow(0 1px 4px #04122695)}
+#speed #mph{font-size:34cqw;line-height:.99;margin:0 .1em 0 0;transform:none;letter-spacing:-.068em;position:relative}
+#speed small{font-size:6.5cqw;letter-spacing:.12em;position:relative}
+#gear{position:relative;font:italic 900 11cqw Arial,sans-serif;display:grid;place-items:center;line-height:1;width:17cqw;aspect-ratio:1;color:var(--accent);border:2px solid currentColor;border-radius:50%;margin-top:12cqw}

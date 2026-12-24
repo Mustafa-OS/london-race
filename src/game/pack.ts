@@ -1,0 +1,102 @@
+import {speeds} from './progress'
+import type {Survey} from './rounds'
+import {commission,garage} from './garage'
+import {direction,wrap} from './race'
+import type {Point} from '../world/tiles'
+
+export const modes=['Club','Expert','Pro','Time trial'] as const
+export type Mode=typeof modes[number]
+const field=[
+ {name:'Luca',model:3,slot:7.3,lane:-1,chase:.958,corner:1.067,reaction:.214},
+ {name:'Ash',model:8,slot:14.9,lane:1,chase:1.006,corner:.944,reaction:.335},
+ {name:'Iris',model:1,slot:22.5,lane:-1,chase:1.032,corner:1.042,reaction:.267},
+]
+const profiles={
+ Club:{pace:.839,corner:23.2,launch:.671},
+ Expert:{pace:.943,corner:31.8,launch:.867},
+ Pro:{pace:1,corner:64.3,launch:1.01}
+}
+export const lineup=field.map(o=>garage[o.model])
+
+// A car follows metres along the road, independent of how many graph nodes
+// represent a bend. Use a short quadratic filter through the apex.
+export function racingPoint(s:Survey,m:number,index:number,shift=0){
+ const {at,metres,last}=s
+ while(index>0&&metres[index]>m)index--
+ while(index<last-1&&metres[index+1]<m)index++
+ const f=(m-metres[index])/(metres[index+1]-metres[index]||1)
+ function around(k:number):Point{
+  const j=index+k
+  const a=at(j),b=at(j+1)
+  return [a[0]+f*(b[0]-a[0]),a[1]+f*(b[1]-a[1])]
+ }
+ const [x,z]=around(0),p=around(-3),q=around(3)
+ const angle=direction(p,q)
+ const curve=wrap(direction(p,[x,z])-direction([x,z],q))
+ return {x:x*.5+.25*(p[0]+q[0])+Math.cos(angle)*shift,
+  z:z*.5+.25*(p[1]+q[1])-Math.sin(angle)*shift,angle,curve,index}
+}
+
+export function grid(s:Survey,mode:Mode,wet=0){
+ if(mode==='Time trial')return []
+ const profile=profiles[mode]
+ return field.map((v,k)=>{
+  const tune=commission(lineup[k],wet)
+  // Rotation of favoured drivers is based on the course geometry.
+  // A long straight rewards gearing, tight streets favour late braking.
+  const technical=s.bends.reduce((sum,b)=>sum+Math.abs(b),0)/s.total
+  const specialist=technical>.026?k===0:technical<.017?k===1:k===2
+  const pace=Math.min(1,profile.pace*(v.chase+(specialist?.103:-.038)))
+  const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),pace*tune.max)
+  const order=technical>.026?[2,0,1]:technical<.017?[1,2,0]:[0,1,2]
+  const {lane,slot}=field[order[k]]
+  return {...v,lane,slot,k,tune,limit,launch:profile.launch*tune.accel,shift:lane*1.22,
+   ...racingPoint(s,slot,0,lane*1.22),speed:0,braking:false,metres:slot,time:Infinity}
+ })
+}
+export type Pack=ReturnType<typeof grid>
+type Player={metres:number,x:number,z:number,speed:number}
+const clamp=(x:number,limit:number)=>Math.max(-limit,Math.min(limit,x))
+export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Player){
+ // Integrate in small substeps to preserve braking positions at low refresh.
+ const n=Math.ceil(dt*60)
+ for(let tick=0;tick<n;tick++){
+  const h=dt/n,t=elapsed-dt+(tick+1)*h
+  for(const a of pack){
+   if(t<a.reaction||a.metres>=s.total)continue
+   const {tune,limit}=a
+   let target=limit[Math.min(a.index+1,s.last)]
+   const side=Math.cos(a.angle),forward=Math.sin(a.angle)
+   const separation=(x:number,z:number)=>(a.x-x)*side-(a.z-z)*forward
+   const gap=player.metres-a.metres
+   const sideDist=separation(player.x,player.z)
+   // Defend the inside of an approaching corner. Leave room when level
+   // and tuck in behind slower cars on the way into a narrow turn.
+   let lane=a.lane
+   if(gap> -12&&gap<26&&Math.abs(sideDist)<3.85)lane=sideDist>=0?1:-1
+   let desired=lane*(gap<26&&gap> -12?2.43:1.17)
+   const lead=Math.min(a.index+Math.floor(6+a.speed*.73),s.last)
+   const nearBend=wrap(a.angle-direction(s.at(lead),s.at(lead+10)))
+   if(gap>26||gap< -12)desired=clamp(desired+clamp(nearBend,1)*.57,1.56)
+   for(const b of pack){
+    if(b===a||b.time!==Infinity)continue
+    const ahead=b.metres-a.metres
+    if(ahead<0||ahead>18)continue
+    if(Math.abs(a.shift-b.shift)<2.29){
+     desired=b.shift>0?-1.47:1.47
+     if(ahead<6.8)target=Math.min(target,Math.max(0,b.speed+(ahead-6.42)*2.8))
+    }
+   }
+   a.shift+=clamp((desired-a.shift)*3.26,2.95)*h
+   const up=a.launch*(1-.55*a.speed/tune.max),speed=a.speed
+   a.speed=Math.max(0,Math.min(tune.max,speed+Math.max(-tune.brake*h,Math.min(target-speed,up*h))))
+   a.braking=target<speed-.29
+   a.metres+=h*(a.speed+speed)*.5
+   if(a.metres>=s.total){
+    a.time=t-(a.metres-s.total)/Math.max(.01,a.speed)
+    a.metres=s.total
+   }
+   Object.assign(a,racingPoint(s,a.metres,a.index,a.shift))
+  }
+ }
+}

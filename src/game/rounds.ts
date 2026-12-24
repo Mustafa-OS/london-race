@@ -34,7 +34,26 @@ export function coursePath(roads:Roads,r:Round){
   for(const p of route)append(p)
  }
  append(r.end)
+ // Insert the exact tie-in where an unusually long edge crosses the
+ // northern joint. Both directions share the same surveyed abutment.
+ const along=([x,z]:Point)=>-.36356*(x-3173.07)+.93156*(z+615.04)
+ for(let i=1;i<path.length;i++){
+  const p=path[i-1],q=path[i]
+  if(p[0]<3215||q[0]<3215)continue
+  if((along(p)+232)*(along(q)+232)<0){
+   path.splice(i++,0,[3173.07-.93156*12.72+.36356*232,-615.04-.93156*232-.36356*12.72])
+  }
+ }
  return path.map((p,i)=>{
+  // Fit both directions to the centre of the skew northern bridge
+  // approach, rather than following one of its split OSM carriageways.
+  if(i>0&&i<path.length-1&&p[0]>3215&&p[1]<-764){
+   const m=-.36356*(p[0]-3173.07)+.93156*(p[1]+615.04)
+   if(m>=-232&&m<=-163){
+    const u=12.72*(m+163)/69
+    return [3173.07+.93156*u-.36356*m,-615.04+.93156*m+.36356*u] as Point
+   }
+  }
   // Set a later apex clear of the roadworks on Buckingham Gate.
   if(r.id==='royal'&&distance(p,[-1357.57,94.47])<.1)return [-1356.38,94.73] as Point
   if(!i||i===path.length-1||distance(p,square)>55)return p

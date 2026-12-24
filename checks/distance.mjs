@@ -6,7 +6,10 @@ import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
 const [label,order='1,2',models='1',climate='default',plan='',variant='']=process.argv.slice(2)
 const numbers=value=>value.split(',').map(n=>Number(n)-1)
-const output=[],args=plan?plan.split(',').map(Number):[]
+const output=[]
+const wave=variant.match(/wave(\d+)/)?.[1]
+const climates=['sunset','clear','shower','midnight','shifting']
+const turns=plan?plan.split(',').map(Number):[]
 await inspect(label,async(page,shot)=>{
  const settings=await page.evaluate(async()=>{
   const g=window.__game
@@ -24,7 +27,11 @@ await inspect(label,async(page,shot)=>{
  })
  assert.deepEqual(settings,['webgpu',1920,1080])
  await page.click('#competition')
- for(const model of numbers(models))for(const index of numbers(order)){
+ for(const base of numbers(models))for(const index of numbers(order)){
+  const model=wave===undefined?base:(base+5*index+(+wave))%12
+  const level=wave===undefined?variant.match(/level([0-3])/)?.[1]:String((index+(+wave)+Math.floor(+wave/12))%4)
+  const sky=climate==='varied'?climates[(index*3+Number(wave??0)+Math.floor(+wave/5))%climates.length]:climate
+  const args=plan==='paced'?[level==='2'?58:level==='1'?38:level==='0'?26:65,.39,level==='0'?1.26:1.53]:turns
   const name=(model+1)+'-'+(index+1)
   if(output.length){
    const state=await page.evaluate(()=>window.__game.state.screen)
@@ -46,17 +53,19 @@ await inspect(label,async(page,shot)=>{
    g.test.ai=ai
    g.driver.control=()=>ai.control()
    return {track:r.name,car:g.player.design.id,metres:Math.round(line.total),par:r.par,climate,args}
-  },{index,model,args,climate})
+  },{index,model,args,climate:sky})
   await page.locator('#rounds button').nth(index).click()
+  if(level!==undefined)await page.locator('#raceType button').nth(+level).click()
   await page.click('#launch')
   await page.waitForFunction(()=>window.__game.race.elapsed<0&&window.__game.state.screen==='drive',null,{timeout:60000})
   console.log(name,details.track,details.car,new Date().toISOString())
   if(variant.includes('pictures'))await shot(name+'-start',1450)
   const result=await page.evaluate(async(par)=>{
    const g=window.__game,c=g.player.car,race=g.race,ai=g.test.ai
-   const frames=[],samples=[],contacts=[],stalls=[],tasks=[]
+   const frames=[],samples=[],contacts=[],stalls=[],tasks=[],ranks=[],gaps=[],suspension=[]
    const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([Math.round(e.startTime),Math.round(e.duration)])})
    observer.observe({entryTypes:['longtask']})
+   let stateChanges=0,over=0,peakStep=0,lastY=c.position.y,garage=0
    let last=0,before=0,next=0,progress=0,moving=0,hidden=false,reason=''
    const start=performance.now(),falls=c.falls
    while(g.state.screen!=='finish'){
@@ -67,11 +76,21 @@ await inspect(label,async(page,shot)=>{
     if(race.elapsed<0)continue
     if(last)frames.push(now-last)
     if(last&&now-last>34)stalls.push([+race.elapsed.toFixed(2),Math.round(now-last),race.progress.index])
+    if(Math.abs(c.position.y-lastY)>.4)stateChanges++
+    peakStep=Math.max(peakStep,Math.abs(c.position.y-lastY))
+    lastY=c.position.y
+    over=Math.max(over,Math.abs(c.speed))
+    if(race.pack?.some(r=>r.speed>30.0001))garage++
     const p=c.position.toArray().map(n=>+n.toFixed(2))
     if(c.speed<0&&before>0)contacts.push([+race.elapsed.toFixed(2),ai.index,...p])
     before=c.speed;last=now
     if(race.elapsed>next){
      samples.push([+race.elapsed.toFixed(2),ai.index,race.progress.index,...p,+c.speed.toFixed(2),g.stats().gpu])
+     if(race.pack?.length){
+      ranks.push(race.place)
+      gaps.push(race.pack.map(a=>+(a.metres-race.progress.metres).toFixed(2)))
+     }
+     suspension.push([+c.longitudinal.toFixed(2),+c.lateral.toFixed(2)])
      next+=.5
     }
     if(ai.index>progress){moving=race.elapsed;progress=ai.index}
@@ -81,11 +100,11 @@ await inspect(label,async(page,shot)=>{
    observer.disconnect()
    g.driver.control=undefined
    return {reason,finished:g.state.screen==='finish',hidden,time:race.elapsed,frames,samples,contacts,stalls,tasks,
-    falls:c.falls-falls,screen:g.state.screen,rank:race.place,metresDriven:Math.round(race.progress.metres),gates:race.progress.passed}
+    verticalSteps:stateChanges,peakStep,over,garage,falls:c.falls-falls,ranks,gaps,suspension,screen:g.state.screen,rank:race.place,metresDriven:Math.round(race.progress.metres),gates:race.progress.passed}
   },details.par)
-  const {frames,samples,stalls,tasks,...brief}=result
+  const {frames,samples,stalls,tasks,ranks,gaps,suspension,...brief}=result
   const rates=summarise(frames)
-  const record={...details,...brief,fps:+rates.fps.toFixed(2),low1:+rates.low1.toFixed(2),hitches:stalls.length,slowest:Math.max(...frames),end:samples.at(-1)}
+  const record={...details,level,...brief,fps:+rates.fps.toFixed(2),low1:+rates.low1.toFixed(2),changes:ranks.filter((p,i)=>i&&ranks[i-1]!==p).length,hitches:stalls.length,slowest:Math.max(...frames),end:samples.at(-1)}
   console.log(JSON.stringify(record))
   output.push(record)
   await writeFile('checks/out/'+label+'/'+name+'.json',JSON.stringify({...result,...details}))
@@ -93,4 +112,4 @@ await inspect(label,async(page,shot)=>{
   if(!result.finished||variant.includes('pictures'))await shot(name+'-end',120)
  }
 },false,'?driver=1')
-assert(output.every(r=>r.finished&&!r.hidden&&!r.falls&&!r.contacts.length))
+assert(output.every(r=>r.finished&&!r.hidden&&!r.falls&&!r.contacts.length&&r.over<=30.0001&&!r.garage))

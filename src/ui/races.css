@@ -28,3 +28,13 @@
 #trackName{font-size:clamp(27px,min(4.5vw,7vh),89px);margin:1.7vh 0;white-space:nowrap}
 #rounds button{font-size:clamp(16px,1.46vw,30px);padding:1.46vh 1.32vw}
 @media(max-width:900px){#timing{padding:9px}#elapsed{font-size:27px}#towards,#remain{font-size:10px}#notes{left:57%}}
+#placing{position:absolute;right:4%;top:4vh;text-align:right;font-weight:900;font-style:italic}
+#placing small{text-transform:uppercase;color:var(--accent);letter-spacing:.14em}
+#position{font-size:clamp(28px,4vw,67px);display:block;letter-spacing:-.06em}
+#split{font-size:clamp(14px,1.2vw,22px);white-space:pre}
+#standings:not(:empty){margin:1.8vh 0}
+#standings div{display:flex;border-bottom:1px solid #ffffff15;align-items:center;padding:.86vh 0;gap:20px;font-variant-numeric:tabular-nums}
+#standings strong{margin-left:auto}
+#standings span{font-style:italic;font-weight:900}
+#standings .you{color:var(--accent)}
+#standings+#best{margin:1vh 0}

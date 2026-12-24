@@ -1,5 +1,7 @@
 import {MathUtils,PerspectiveCamera,Vector3} from 'three/webgpu'
 import {garage,finishOptions} from '../game/garage'
+import {conditions,weatherKeys} from '../render/climate'
+import {modes} from '../game/pack'
 import {rounds as courses,coursePath} from '../game/rounds'
 import {medals,title,timeString} from '../game/race'
 import {distance,type Roads} from '../game/places'
@@ -30,9 +32,10 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  <section data-view="calendar" id="calendar" hidden>
   <header><strong><i class="bars"></i> Race events</strong><button id="leaveGrid">Back &nbsp; <kbd>Esc</kbd></button></header>
   <nav id="rounds"></nav>
-  <article><small id="chapter"></small><h2 id="trackName"></h2><p id="trackRoute"></p>
+  <article><select id="forecast" aria-label="Race weather"></select><small id="chapter"></small><h2 id="trackName"></h2><p id="trackRoute"></p>
    <svg id="outline" viewBox="0 0 560 225" aria-label="Track layout"></svg>
    <div id="awards"></div>
+   <div class="raceChoice"><div id="raceType"></div><small id="format"></small></div>
    <div id="startOptions"><button id="changeCar"></button><button class="primary" id="launch">Start race <span>→</span></button></div>
   </article>
  </section>`
@@ -118,6 +121,24 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  spin.onlostpointercapture=()=>{drag=undefined}
  spin.onwheel=e=>{zoom=MathUtils.clamp(zoom+e.deltaY*.002,.68,2.65)}
  label()
+ const sky=$('forecast') as HTMLSelectElement
+ sky.innerHTML=weatherKeys.map(key=>'<option value="'+key+'">'+conditions[key].label+'</option>').join('')
+ sky.onchange=()=>{
+  const weather=$('weather') as HTMLSelectElement
+  weather.value=sky.value;weather.dispatchEvent(new Event('change'))
+ }
+ const type=$('raceType')
+ function describe(){
+  for(const [i,b] of [...type.children].entries())b.setAttribute('aria-pressed',String(modes[i]===race.mode))
+  $('format').textContent=race.mode==='Time trial'?'Solo  /  Personal ghost':'4 cars  /  Non-contact'
+ }
+ for(const mode of modes){
+  const b=document.createElement('button')
+  b.textContent=mode
+  b.onclick=()=>{race.choose(mode);describe()}
+  type.append(b)
+ }
+ describe()
  let renderId=0
  async function circuit(index:number){
   const id=++renderId
@@ -126,6 +147,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   for(const [i,b] of [...$('rounds').children].entries())b.setAttribute('aria-pressed',String(i===round))
   $('rounds').children[round].scrollIntoView({block:'nearest'})
   $('trackName').textContent=names[round]
+  $('trackName').classList.toggle('long',names[round].length>13)
   $('trackRoute').textContent=title(course)
   $('chapter').textContent='Plotting route…'
   $('outline').replaceChildren()
@@ -158,6 +180,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  function openGrid(){
   if(!['title','drive','pause','finish'].includes(state.screen))return
   if(race.current)round=courses.indexOf(race.current)
+  sky.value=($('weather') as HTMLSelectElement).value
   previous=state.screen;show('calendar');label();void circuit(round)
   $('changeCar').hidden=!!race.current&&previous!=='finish'
  }

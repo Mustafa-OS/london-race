@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {night,day,rain,artificial} from './climate'
 import {cubeTexture,normalWorld,reflectVector,cameraPosition,positionWorld,output,vec4,mix,attribute,vec3} from 'three/tsl'
 import type {TileWorld} from '../world/tiles'
 
@@ -23,10 +24,11 @@ export function localLight(r:T.WebGPURenderer,world:TileWorld,scene:T.Scene){
  const cube=new T.CubeCamera(.245,418,target)
  const room=new T.Scene()
  room.background=scene.background
+ room.backgroundNode=scene.backgroundNode
  const simple=new T.MeshBasicNodeMaterial({side:T.DoubleSide})
  const v=attribute('color','vec4')
  const light=v.w.mul(255).round().equal(25)
- simple.colorNode=light.select(v.rgb.mul(3),v.rgb.mul(.51))
+ simple.colorNode=light.select(v.rgb.mul(3).mul(artificial),v.rgb.mul(.51).mul(day.mul(.65).add(1).sub(night.mul(.865)).sub(rain.mul(.31))))
  const stone=new T.MeshBasicMaterial({vertexColors:true,color:0xaba69f,side:T.DoubleSide})
  const lamp=new T.MeshBasicMaterial({color:new T.Color(5,3.7,2.4)})
  const limit=192
@@ -50,6 +52,8 @@ export function localLight(r:T.WebGPURenderer,world:TileWorld,scene:T.Scene){
  let lastShape=-1,next=0
  function rebuild(p:T.Vector3){
   room.clear()
+  stone.color.setHex(0xaba69f).multiplyScalar(1-.79*night.value)
+  lamp.color.setRGB(5,3.7,2.4).multiplyScalar(artificial.value)
   room.add(ground,lights,poles)
   ground.position.copy(p);ground.position.y-=.02
   for(const obj of world.group.children){

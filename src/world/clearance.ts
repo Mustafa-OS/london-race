@@ -183,6 +183,13 @@ function bridges(grid:Grid){
  const stair=grid.at(3095.54,0,-814.69,-Math.atan2(23,94))
  stair.box(0,.4,3.81,2.11,6.16,7.62)
  stair.box(0,5.12,0,3.1,3.92,.926)
+ const road=grid.at(175,14.78,-1065,Math.atan2(.475,.88))
+ for(let i=0;i<41;i++){
+  const t=i/41
+  if(t<.23||t>.68&&t<.83)continue
+  const s=117.21*(i+.5)/41-117
+  for(const sign of [-1,1])road.box(sign*10.52,-.22,s,.57,1.89,117.21/41)
+ }
  const west=grid.at(-35,0,-11.8,-.019),span=250/7
  const level=(u:number)=>deck(u-35)
  for(let j=0;j<=7;j++){
@@ -210,8 +217,12 @@ function bridges(grid:Grid){
    west.box(u,level(u)+4.1,v,2.2,1.63,.58)
    west.post(u,level(u)+5.2,v,.29,1.02)
   }
-  for(const [a,b,y1,y2] of [[-231,-163,6.86,11.4069],[158,174,10.1874,9.83]]){
-   tower.box(sign*8.41,(y1+y2)*.5-.23,(a+b)/2,.56,1.82,b-a,0,(y2-y1)/(b-a))
+  // The northern approach meets Tower Bridge Road to the west of
+  // the span axis. Match the raked edge of the slab at both ends.
+  for(const [a,b,y1,y2,skew] of [[-232,-163,10.17,11.4069,-12.72],[158,174,10.1874,9.83,0]]){
+   const u=sign*8.41+skew*.5,s=(a+b)/2,length=Math.hypot(b-a,skew)
+   grid.at(3173.07+.93156*u-.36356*s,(y1+y2)*.5,-615.04+.93156*s+.36356*u,-.3721+Math.atan2(-skew,b-a))
+    .box(0,-.23,0,.56,1.82,length,0,(y2-y1)/length)
   }
   const plan=[-163,0,46,158]
   for(let i=1;i<plan.length;i++){

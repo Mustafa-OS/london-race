@@ -1,3 +1,4 @@
+import {climate,shower} from './render/climate'
 import {localLight} from './render/lacquer'
 import {warm} from './render/warm'
 import {mirrors} from './render/materials'
@@ -10,7 +11,7 @@ import {clearance} from './world/clearance'
 import {jetty} from './world/jetty'
 import {showroom} from './ui/showroom'
 import {mapUI} from './ui/worldMap'
-import {settings,state,hud,show} from './ui/settings'
+import {settings,state,hud,show,tip} from './ui/settings'
 import {prefs,applyQuality} from './render/quality'
 import {mixSound,mixStreet} from './ui/audio'
 import {neighbourhood} from './world/life'
@@ -43,7 +44,9 @@ async function start(){
  }
  resize()
  addEventListener('resize',resize)
+ const air=climate()
  const light=await sunset(scene,r)
+ const showerPass=shower(scene)
  const world=await TileWorld.create()
  camera.position.set(62,13.8,-9)
  camera.lookAt(-228,35,5)
@@ -59,7 +62,10 @@ async function start(){
  const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready(),life.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
  const player=await racer(scene,camera,world,scripted?()=>driver.control?.()??testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
- settings()
+ settings(air)
+ addEventListener('keydown',e=>{
+  if(e.code==='KeyB'&&!e.repeat&&state.screen==='drive')tip(player.cameraView())
+ })
  const map=mapUI(scene,player)
  const bays=parking(scene,world,player)
  const piers=jetty(scene,world)
@@ -118,7 +124,7 @@ async function start(){
    await Promise.all([world.settled(),monuments.stream(new T.Vector3().fromArray(p))])
   }
  }})
- Object.assign(game,{world,player,map,bus,life,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
+ Object.assign(game,{climate:air,world,player,map,bus,life,race,state,prefs,applyQuality,setCamera:async(name:keyof typeof cameras)=>{
   if(String(name)==='menu')show('title')
   else if(photos)show('photo')
   view=cameras[name]
@@ -136,6 +142,7 @@ async function start(){
    void prepareVehicles().catch(e=>console.warn('Deferred pipeline preparation',e))
    void player.ready().catch(e=>console.warn('Rider unavailable',e))
   }
+  player.grip(air.update(Math.min(.12,dt),state.screen==='drive'))
   const countdown=race.tick(dt)
   const active=state.screen==='drive'||at!==undefined
   if(at!==undefined){
@@ -162,7 +169,7 @@ async function start(){
      const d=Math.hypot(car.position.x-x,car.position.z-z)
      if(d<nearest){nearest=d;place=name}
     }
-    hud(car.speed,player.design.name,place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
+    hud(car.speed,player.design.name,place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''),player.mode,car.throttle,car.slip)
    }
    mixSound(car.speed,player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
    if(active&&prefs.sound)mixStreet(car,life.cars,true,camera)
@@ -171,10 +178,11 @@ async function start(){
   const step=active&&!countdown?Math.min(.12,dt):0
   const time=lamps.update(camera.position,step)
   if(state.started)life.update(step,time,view?camera.position:undefined)
-  wet.update(camera.position)
+  wet.update(camera.position,player.car,player.braking)
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)
   light(camera.position)
+  showerPass(camera.position,player.car.velocity,active?step:state.screen==='title'?Math.min(dt,.067):0)
   scene.updateMatrixWorld()
   if(!view)probe(player.car.position)
   present()

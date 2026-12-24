@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,positionWorld as p,normalWorldGeometry as normal,cameraViewMatrix,texture,smoothstep,mix,float,vec2,vec3,cos,fwidth,uniform} from 'three/tsl'
+import {night,day} from './climate'
 import {cityMaps} from './surfaceAtlas'
 import {depthField} from './puddles'
 
@@ -58,6 +59,16 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  mat.normalNode=normal.add(du.mul(bump.x).add(dv.mul(bump.y)).mul(.74)).transformDirection(cameraViewMatrix)
  mat.roughnessNode=mix(style.y,grain.b,info.z.mul(style.w)).mul(trim.select(.8,1))
  mat.metalnessNode=gold.select(.62,metal.select(.28,style.z))
+ // Shielded uplights at the base of the clock tower and along the
+ // Palace, with a narrower beam on each stone buttress.
+ if(theme==='minster'){
+  const delta=p.xz.sub(vec2(-228.2,9.12))
+  const tower=smoothstep(9.7,20,delta.length()).oneMinus()
+  const reach=smoothstep(3,13,p.y).mul(smoothstep(24,62,p.y).oneMinus())
+  const rib=cos(p.z.mul(1.08).add(p.x.mul(.112))).mul(.5).add(.5).pow(3)
+  const arch=mix(reach.mul(rib.mul(.58).add(.24)),smoothstep(5,29,p.y).mul(smoothstep(64,106,p.y).oneMinus()).mul(1.63),tower)
+  mat.emissiveNode=base.mul(vec3(1,.56,.196)).mul(arch).mul(night.mul(1.17).add(day.oneMinus().mul(.083)))
+ }
  mat.aoNode=mix(.72,1,damp)
  treatments.set(key,mat)
  return mat
@@ -66,7 +77,14 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
 // Keep authored glass, signage, light sources and custom shaders intact.
 export function patina(root:T.Object3D,theme='stone'){
  root.traverse(obj=>{
-  if(!(obj instanceof T.Mesh)||!obj.geometry.hasAttribute('color'))return
+  if(!(obj instanceof T.Mesh))return
+  const light=obj.material
+  if(light.isMeshStandardMaterial&&light.emissive.getHex()&&!light.userData.switchable){
+   light.userData.switchable=true
+   const intensity=light.emissiveIntensity
+   light.onBeforeRender=()=>{light.emissiveIntensity=intensity*(1-.977*day.value)}
+  }
+  if(!obj.geometry.hasAttribute('color'))return
   const m=obj.material
   if(!m.isMeshStandardMaterial||m.emissive.getHex()||m.map||m.transparent)return
   obj.material=treatment(m,theme,!obj.geometry.hasAttribute('normal'))

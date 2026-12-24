@@ -2,19 +2,37 @@ import * as T from 'three/webgpu'
 import {palette} from './palette'
 // Measured centreline tie-ins to dry street level. The river edge on the DTM
 // includes quays several metres below these two decks.
-const sections=[
+// The Strand underpass cuts a deep trench through the terrain surface
+// below Lancaster Place. The upper carriageways share a continuous slab.
+export const lancaster={tower:false,start:-117,stop:.21,high:14.78,low:14.87,width:10.76}
+const sections:{tower:boolean,start:number,stop:number,high:number,low:number,width:number,skew?:number}[]=[
+ lancaster,
  {tower:false,start:-125,stop:-148,high:8.9484,low:8.47,width:12.36},
  {tower:false,start:125,stop:220,high:8.6634,low:6.28,width:12.36},
- {tower:true,start:-163,stop:-231,high:11.4069,low:6.86,width:8.65},
+ {tower:true,start:-163,stop:-232,high:11.4069,low:10.17,width:8.65,skew:-12.72},
  {tower:true,start:158,stop:174,high:10.1874,low:9.83,width:8.65}
 ]
 type Section=typeof sections[number]
 function elevation(r:Section,t:number){return r.high+(r.low-r.high)*t}
-export function approach(x:number,z:number,across:number,along:number){
+// Retain the verge that fans out between the skew northern abutment
+// and the original masonry. Its outer foot meets the lower bank at 6.86m.
+function verge(r:Section,t:number,distance:number){
+ return elevation(r,t)-Math.min(4.07,distance)*(3.31/4.07)
+}
+export function approach(x:number,z:number,across:number,along:number,previousY=Infinity){
+ if(x>105&&x<190&&z> -1180&&z< -1050&&previousY>12.25){
+  const s=(x-175)*.475+(z+1065)*.88
+  const u=(x-175)*.88-(z+1065)*.475
+  const t=(s+117)/117.21
+  if(t>=0&&t<=1.003&&Math.abs(u)<=10.76)return elevation(lancaster,t)
+ }
  for(const r of sections){
+  if(r===lancaster)continue
   const t=((r.tower?along:x+35)-r.start)/(r.stop-r.start)
   if(t<0||t>1)continue
-  if(Math.abs(r.tower?across:z+11.8-.019*(x+35))<=r.width)return elevation(r,t)
+  const local=r.tower?across-(r.skew??0)*t:z+11.8-.019*(x+35)
+  if(Math.abs(local)<=r.width)return elevation(r,t)
+  if(r.skew&&local>r.width&&across<=r.width)return verge(r,t,local-r.width)
  }
 }
 export function ramps(material:T.Material,wet:T.Material){
@@ -22,7 +40,9 @@ export function ramps(material:T.Material,wet:T.Material){
  for(const r of sections){
   function vertex(t:number,u:number,h:number,col:number){
    const s=r.start+(r.stop-r.start)*t,y=elevation(r,t)+h
-   if(r.tower)pos.push(3173.07-.36356*s+.93156*u,y,-615.04+.93156*s+.36356*u)
+   u+=(r.skew??0)*t
+   if(r===lancaster)pos.push(175+s*.475+u*.88,y,-1065+s*.88-u*.475)
+   else if(r.tower)pos.push(3173.07-.36356*s+.93156*u,y,-615.04+.93156*s+.36356*u)
    else pos.push(-35+s,y,-11.8+.019*s+u)
    rgb.push(col>>16,(col>>8)&255,col&255,255)
   }
@@ -43,6 +63,17 @@ export function ramps(material:T.Material,wet:T.Material){
     indices.push(i,i+1,i+2,i,i+2,i+3)
    }
   }
+  if(r.skew){
+   // Use short strips to follow the splayed verge exactly at its toe.
+   for(let i=0;i<48;i++)for(const d of [0,4.07]){
+    const index=pos.length/3
+    for(const [t,outer] of [[i/48,0],[(i+1)/48,0],[(i+1)/48,1],[i/48,1]]){
+     const b=Math.min(-r.skew*t,outer?(d?13:4.07):d)
+     vertex(t,r.width+b,verge(r,t,b)-elevation(r,t),d?0x524940:0x756051)
+    }
+    indices.push(index,index+1,index+2,index,index+2,index+3)
+   }
+  }
   const length=Math.abs(r.start-r.stop)
   const kerb=r.width-(r.tower?2.86:3.15)
   strip(-kerb,kerb,0,0,0x1c1c21)
@@ -57,6 +88,7 @@ export function ramps(material:T.Material,wet:T.Material){
    const count=Math.ceil(length/2.93)
    for(let i=0;i<count;i++){
     const t=i/count,f=(i+1)/count
+    if(r===lancaster&&(t<.23||t>.68&&t<.83))continue
     block(edge,.44,.09,.34,0x847562,t,f)
     block(edge,.48,.34,.405,0xa6977b,t+.003/length,f-.003/length)
     if(!r.tower&&r.stop<0){

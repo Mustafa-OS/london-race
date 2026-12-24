@@ -1,4 +1,6 @@
 import {applyQuality,qualities,prefs,type Quality} from '../render/quality'
+import {conditions,weatherKeys,type Climate,type climate} from '../render/climate'
+import {transmission} from './powertrain'
 import {sound} from './audio'
 import './style.css'
 export const $=(id:string)=>document.getElementById(id)!
@@ -11,7 +13,7 @@ export function show(screen:string){
  document.body.dataset.screen=screen
  for(const item of document.querySelectorAll<HTMLElement>('[data-view]'))item.hidden=item.dataset.view!==screen
 }
-export function settings(){
+export function settings(air:ReturnType<typeof climate>){
  const ui=document.createElement('main')
  ui.innerHTML=`
  <section id="title" data-view="title">
@@ -26,22 +28,35 @@ export function settings(){
  </section>
  <section id="pause" class="sheet" data-view="pause">
  <div class="panel"><div class="kicker"><span class="bars"></span>London Race</div>
- <h2>Settings</h2><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
+ <h2>Settings</h2><label>Weather <select id="weather">${weatherKeys.map(k=>'<option value="'+k+'">'+conditions[k].label+'</option>').join('')}</select></label><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
  ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
- <p>WASD or arrows to drive · Space to drift<br>Q and C to look sideways · Hold V to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · Esc to pause<br>Gamepad steering and triggers supported</p>
+ <p>WASD or arrows to drive · Space to drift<br>Q and C to look sideways · Hold V to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported</p>
  <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. Planned with Claude, built with Codex.</p></details>
  <button class="primary" id="resume">Back</button><button id="toGrid">Race events</button><button id="tune">Garage</button>
  </div></section>
  <section id="hud" data-view="drive">
  <div id="location"><small id="mode"></small><strong id="place"></strong></div>
- <div id="speed"><b id="mph">0</b> MPH<div><i id="rev"></i></div></div>
+ <div id="speed">
+ <svg viewBox="0 0 200 185" id="revDial">
+  <defs><radialGradient id="dialFace"><stop offset="10%" stop-color="#051423" stop-opacity=".10"/><stop offset="97%" stop-color="#020814" stop-opacity=".45"/></radialGradient></defs>
+  <circle cx="100" cy="100" r="95" fill="url(#dialFace)"/>
+  <g transform="rotate(145 100 100)">
+   <circle cx="100" cy="100" r="88" pathLength="360" stroke="white" opacity=".32" stroke-dasharray="250 360" stroke-width="3"/>
+   <circle cx="100" cy="100" r="88" pathLength="360" stroke="#ff5438" stroke-dasharray="35 360" stroke-dashoffset="-215" stroke-width="3"/>
+   <circle id="rev" cx="100" cy="100" r="88" pathLength="360" stroke="var(--accent)" stroke-dasharray="36 360" stroke-width="5"/>
+   ${Array.from({length:41},(_,i)=>'<line x1="181" x2="'+(i%5?178:173)+'" y1="100" y2="100" transform="rotate('+i*6.25+' 100 100)" stroke="#fff" opacity="'+(i%5?.53:.92)+'"/>').join('')}
+  </g>
+ </svg><b id="gear">1</b><b id="mph">0</b><small>MPH</small></div>
  <div id="hint"></div><div id="keys"><kbd>T</kbd> Events &nbsp; <kbd>G</kbd> Garage &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>Esc</kbd> Pause</div></section>`
  document.body.append(ui)
- const play=()=>{sound();state.started=true;show('drive');tip('WASD to drive  ·  Space to drift  ·  M for races')}
+ const play=()=>{sound();state.started=true;show('drive');tip('WASD to drive  ·  Space to drift  ·  T for races')}
  $('play').onclick=play
  $('options').onclick=()=>show('pause')
  const back=()=>show(state.started?'drive':'title')
  $('resume').onclick=back
+ const weather=$('weather') as HTMLSelectElement
+ weather.value=air.key
+ weather.onchange=()=>{air.set(weather.value as Climate);air.save()}
  const quality=$('quality') as HTMLSelectElement
  quality.value=prefs.quality
  quality.onchange=()=>applyQuality(quality.value as Quality)
@@ -61,10 +76,15 @@ export function settings(){
  addEventListener('blur',()=>{if(state.screen==='drive')show('pause')})
  show('title')
 }
-export function hud(v:number,kind:string,location:string){
+const gears=transmission()
+export function hud(v:number,kind:string,location:string,mode:'electric'|'sport',pedal:number,slip:number){
  $('mph').textContent=String(Math.round(Math.abs(v)*2.23694))
  $('mode').textContent=kind
  $('place').textContent=location
  $('hint').textContent=performance.now()<state.tipUntil?state.tip:''
- $('rev').style.width=Math.abs(v)*100/30+'%'
+ const g=gears(performance.now()/1000,v,mode,pedal,slip)
+ const rpm=mode==='electric'?Math.min(1,Math.abs(v)/30):g.rpm/7230
+ $('gear').textContent=v<-.1?'R':mode==='electric'?'D':String(1+g.gear)
+ $('rev').setAttribute('stroke-dasharray',(rpm*250).toFixed(1)+' 360')
+ $('rev').style.stroke=rpm>.94?'#ff4a2b':'var(--accent)'
 }

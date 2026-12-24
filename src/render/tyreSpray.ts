@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import type {Car} from '../move/car'
 import type {Model} from './coachwork'
 import {dimensions} from './coachwork'
+import {waterFilm} from './climate'
 import {radial} from './post'
 
 // One draw for airborne water. Fine droplets are ballistic. The larger,
@@ -31,7 +32,8 @@ export function tyreSpray(platform:T.Group,name:Model,d=dimensions[name]){
  let time=0
  return (c:Car,dt:number,enabled:boolean)=>{
   const speed=Math.abs(c.speed),slip=Math.abs(c.slip)
-  spray.visible=enabled&&speed>4
+  spray.visible=enabled&&speed>4&&waterFilm.value>.07
+  m.opacity=waterFilm.value
   if(!spray.visible)return
   time+=Math.min(.1,dt)
   const power=T.MathUtils.smoothstep(speed,4,24),dir=Math.sign(c.speed)

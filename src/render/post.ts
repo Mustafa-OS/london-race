@@ -1,3 +1,4 @@
+import {artificial} from './climate'
 import {attribute,cameraProjectionMatrix,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
 import {splitBanks} from './sections'
 import {avenues} from './avenues'
@@ -22,6 +23,7 @@ export async function surroundings(scene:T.Scene,w:TileWorld){
  halos.copy(new T.PlaneGeometry(5,4) as unknown as T.InstancedBufferGeometry)
  const bulbs:number[]=[]
  const eye=cameraViewMatrix.mul(vec4(attribute('bulb','vec3'),1))
+ glow.opacityNode=artificial.mul(.62)
  glow.vertexNode=cameraProjectionMatrix.mul(eye.add(vec4(positionGeometry,0)))
  for(const s of [-1,1])for(let i=0;i<14;i++){
   const x=-35+(i-6.5)*125/7

@@ -18,6 +18,18 @@ export async function inspect(label,action,production=false,options=''){
   const session=await page.context().newCDPSession(page)
   await session.send('Emulation.setDeviceMetricsOverride',{width:1920,height:1080,deviceScaleFactor:1,mobile:false})
   await page.route('**/*',route=>new URL(route.request().url()).hostname==='127.0.0.1'?route.continue():route.abort())
+  // Isolate saved cars, settings and times in the lifetime of the test tab.
+  await page.addInitScript(()=>{
+   const read=Storage.prototype.getItem,write=Storage.prototype.setItem
+   Storage.prototype.getItem=function(k){
+    if(this===localStorage&&k.startsWith('lr.'))return read.call(sessionStorage,k)
+    return read.call(this,k)
+   }
+   Storage.prototype.setItem=function(k,v){
+    if(this===localStorage&&k.startsWith('lr.'))return write.call(sessionStorage,k,v)
+    write.call(this,k,v)
+   }
+  })
   await page.goto((production?'http://127.0.0.1:4173/':server.resolvedUrls.local[0])+options)
   await page.bringToFront()
   await page.waitForFunction(()=>window.__game?.ready,null,{timeout:35000})

@@ -24,6 +24,7 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
  const [hatch,sport,electric,taxi,first]=await Promise.all([vehicle('hatch'),vehicle('sport'),vehicle('electric'),vehicle('taxi'),request(design)])
  const rigs={hatch,sport,electric,taxi,bike:bike(),boat:boat(prefs)}
  let rig=first,requestId=0,wet=0,colour=design.paint
+ let view=0
  let braking=false,started=false,pan=0,rear=false
  function ready(){
   started=true
@@ -42,7 +43,7 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
   car.radius=design.w-.043
   car.reach=design.l-car.radius+.015
   rig.update(car,0,false)
-  chase(camera,car,1,1,0,false,true)
+  chase(camera,car,1,1,0,false,true,view)
  }
  function paint(hex:string){
   colour=finishOptions.includes(hex)?hex:design.paint
@@ -76,7 +77,8 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
  install(design,first)
  return {car,model,rigs,ready,select,paint,save,restart,
   get mode(){return design.exhaust==='none'?'electric' as const:'sport' as const},
-  get design(){return design},get colour(){return colour},get braking(){return braking},
+  get wet(){return wet},get design(){return design},get colour(){return colour},get braking(){return braking},
+  cameraView(){view=(view+1)%4;return ['Chase','High chase','Bonnet','Bumper'][view]},
   grip(value:number){
    if(Math.abs(value-wet)<.001)return
    wet=value;car.tune=commission(design,wet)
@@ -87,7 +89,7 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    model.position.copy(car.position)
    model.rotation.y=car.angle
    rig.update(car,dt,braking)
-   chase(camera,car,dt,Number(prefs.camera),pan,rear,true)
+   chase(camera,car,dt,Number(prefs.camera),pan,rear,true,view)
   }
  }
 }

@@ -1,5 +1,5 @@
 import {createServer} from 'vite'
-const server=await createServer({server:{middlewareMode:true,watch:null,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}})
+const server=await createServer({server:{middlewareMode:true,watch:null,hmr:false,ws:false},optimizeDeps:{noDiscovery:true,include:[]}})
 try{
  const {inspect,summary,driveRound}=await server.ssrLoadModule('/checks/drivers/survey.ts')
  if(process.argv.includes("--all")){
@@ -12,5 +12,6 @@ try{
    const fs=await import("node:fs");fs.writeFileSync("checks/out/survey.json",JSON.stringify(rows))
    console.log({wet,model,total:rows.length,failed:rows.filter(r=>!r.complete).length})
   }
+  if(rows.some(r=>!r.complete||r.contacts.length))throw Error('Incomplete or contacted street furniture')
  }else for(const row of [...inspect(),...summary()])console.log(JSON.stringify(row))
 }finally{await server.close()}
