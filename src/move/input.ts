@@ -18,7 +18,7 @@ export function controls(target:EventTarget=window){
    steer:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||(Math.abs(axis)>.12?axis:0),
    look:down('KeyC')-down('KeyQ')||(Math.abs(pad?.axes[2]??0)>.13?pad?.axes[2]:0),
    boost:!!down('ShiftLeft','ShiftRight')||!!pad?.buttons[5]?.pressed,
-   rear:!!down('KeyV')||!!pad?.buttons[3]?.pressed,
+   rear:!!down('KeyV')||!!pad?.buttons[11]?.pressed,
    run:!!down('ShiftLeft','ShiftRight')||!!pad?.buttons[5]?.pressed,
    side:down('KeyD')-down('KeyA')||(Math.abs(axis)>.12?axis:0),
    pan:down('ArrowRight','KeyC')-down('ArrowLeft','KeyQ')||(Math.abs(pad?.axes[2]??0)>.13?pad?.axes[2]:0),

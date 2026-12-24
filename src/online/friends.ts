@@ -61,6 +61,7 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  const name=field('driverName')
  name.value=localStorage.getItem('lr.nickname')??''
  let link:RaceLink|undefined,pending=false,started=0,oldWeather=air.key
+ const local=['127.0.0.1','localhost','[::1]'].includes(location.hostname)
  const notify=(text:string)=>{$('roomNotice').textContent=text}
  function photo(n:number){
   for(const el of stage.querySelectorAll<HTMLElement>('.friends'))el.style.setProperty('--route','url(/art/circuit-'+(n+1)+'.jpg)')
@@ -130,7 +131,7 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
   }
   if(state.screen!=='raceResults')return
   const order=drivers.slice().sort((a,b)=>Number(a.out&&!a.time)-Number(b.out&&!b.time)||
-   (a.time??Infinity)-(b.time??Infinity)||(b.pose?.metres??0)-(a.pose?.metres??0))
+   (a.time??Infinity)-(b.time??Infinity)||(b.pose?.metres??0)-(a.pose?.metres??0)||a.id-b.id)
   const rank=1+order.findIndex(d=>d.id===id)
   $('raceOutcome').textContent=!mine.time?'Timing…':rank===1?'Victory':'Position '+rank+' / '+order.length
   $('raceSummary').textContent=mine.time?timeString(mine.time):'Finish'
@@ -152,8 +153,8 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
    link=await enterRoom({action:host?'create':'join',name:name.value,code:code.value.trim().toUpperCase(),
     track:track.selectedIndex,weather:sky.value,car:garage.indexOf(player.design),paint:player.colour})
    try{localStorage.setItem('lr.nickname',link.mine.name)}catch{/* Private storage is optional. */}
-   $('copyRoom').textContent='Copy invite link'
-   notify('');draw()
+   $('copyRoom').textContent=local?'Copy room code':'Copy invite link'
+   notify(local?'Local game · Open another window on this computer to join with the code.':'');draw()
    link.changed=draw
    link.lost=reason=>{
     if(race.online)race.end()
@@ -169,8 +170,8 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  $('rematch').onclick=()=>link?.send('rematch').catch(e=>{$('waitingOn').textContent=e.message})
  $('copyRoom').onclick=async()=>{
   if(!link)return
-  const url=location.origin+'/?room='+link.room.code
-  try{await navigator.clipboard.writeText(url);$('copyRoom').textContent='Link copied'}
+  const url=local?link.room.code:location.origin+'/?room='+link.room.code
+  try{await navigator.clipboard.writeText(url);$('copyRoom').textContent=local?'Code copied':'Link copied'}
   catch{notify(url)}
  }
  const invite=new URLSearchParams(location.search).get('room')

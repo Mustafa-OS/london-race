@@ -1,3 +1,4 @@
+import type {RaceLink} from '../online/link'
 import {Vector3,type Camera} from 'three/webgpu'
 import {lineup,type Pack} from '../game/pack'
 import type {rivals} from '../render/rivals'
@@ -7,6 +8,19 @@ type Score={k:number,name:string,time:number,metres:number}
 export function classification(pack:Pack,playerMetres:number,playerTime=Infinity){
  const rows:Score[]=[...pack,{k:-1,name:'You',metres:playerMetres,time:playerTime}]
  return rows.sort((a,b)=>a.time-b.time||b.metres-a.metres||a.k-b.k)
+}
+
+// Keep the slot used by the 3D labels separate from the stable driver ID.
+// An equal-distance tie must be resolved identically for every viewer.
+export function sharedOrder(pack:Pack,points:number,online:Pick<RaceLink,'id'|'room'>){
+ let k=0
+ return online.room.drivers.map(d=>{
+  const self=d.id===online.id
+  const slot=self?-1:k++
+  const start=self?points:pack[slot].metres
+  const metres=d.out&&d.time===undefined?-1:d.score??start
+  return {k:slot,id:d.id,metres,name:self?'You':d.name,time:d.time??Infinity}
+ }).sort((a,b)=>a.time-b.time||b.metres-a.metres||a.id-b.id)
 }
 
 export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>){
@@ -27,11 +41,12 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
  })
  const v=new Vector3()
  let next=0
- function update(points:number,time:number){
+ function update(points:number,time:number,online?:RaceLink){
   const pack=opponents.group
   if(!pack.length)return 1
-  const order=classification(pack,points,time)
+  const order=online?sharedOrder(pack,points,online):classification(pack,points,time)
   const pos=1+order.findIndex(a=>a.k===-1)
+  if(online)points=order[pos-1].metres
   if(next>performance.now())return pos
   next=performance.now()+85
   current.textContent=String(pos)

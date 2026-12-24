@@ -9,7 +9,7 @@ export function tip(msg:string){
  state.tip=msg;state.tipUntil=performance.now()+3100
 }
 export function show(screen:string){
- if(screen==='pause'&&$('resume'))$('resume').dataset.return=state.screen==='title'||state.screen==='calendar'&&!state.started?'title':'drive'
+ if(screen==='pause'&&$('resume')&&['title','drive'].includes(state.screen))$('resume').dataset.return=state.screen
  state.screen=screen
  if(screen==='pause'&&$('resume')){
   const title=$('resume').dataset.return==='title'
@@ -48,7 +48,7 @@ export function settings(air:ReturnType<typeof climate>){
  <h2>Settings</h2><label>Weather <select id="weather">${weatherKeys.map(k=>'<option value="'+k+'">'+conditions[k].label+'</option>').join('')}</select></label><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
  ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
  <details><summary>Driving controls</summary>
- <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Q and C to look sideways · Hold V to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Off track for over 5 seconds returns you to last place.</p></details>
+ <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Q and C to look sideways · V or R3 to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Off track for over 5 seconds returns you to last place.</p></details>
  <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. People by Quaternius. <a href="/credits.txt" style="color:inherit" target="_blank" rel="noopener">Full credits and licences</a>.</p></details>
  </div>
  </div></section>
@@ -76,7 +76,7 @@ export function settings(air:ReturnType<typeof climate>){
  function hints(){
   const touch=matchMedia('(pointer:coarse)').matches
   launchKeys.innerHTML=navigator.getGamepads?.()[0]?
-   '<span><kbd>RT</kbd> Gas</span><span><kbd>LT</kbd> Brake</span><span><kbd>A</kbd> Drift</span><span><kbd>RB</kbd> Boost</span><span><kbd>Y</kbd> Recover</span>':
+   '<span><kbd>LS</kbd> Steer</span><span><kbd>RT</kbd> Gas</span><span><kbd>LT</kbd> Brake</span><span><kbd>A</kbd> Drift</span><span><kbd>RB</kbd> Boost</span><span><kbd>Y</kbd> Recover</span>':
    touch?'<span>Steer on the left</span><span>Gas & brake on the right</span>':keyboard
  }
  hints()

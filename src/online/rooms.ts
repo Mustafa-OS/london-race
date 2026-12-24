@@ -10,7 +10,7 @@ import cars from '../game/chassis.json'
 import {endpoint,skies,type Meeting,type Pose,type Entrant,type Snapshot} from './types'
 
 type Member={id:number,seen:number,token:string}
-type Room={state:Meeting,members:Member[],next:number,updated:number,created:number}
+type Room={state:Meeting,members:Member[],next:number,scored:number,updated:number,created:number}
 type Payload=Record<string,unknown>
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const clean=(v:unknown)=>typeof v==='string'?v.replace(/[^\p{L}\p{N} _-]/gu,'').trim().slice(0,12):''
@@ -58,6 +58,18 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
   if(s.phase==='loading'&&s.drivers.every(d=>d.loaded||d.out)){
    s.phase='race';s.start=now+3400
   }
+  // Both ends see the same standings, independent of which client's
+  // packet arrived last. Bound extrapolation to one network tick and
+  // keep finished and disconnected cars out of the prediction.
+  if(s.phase==='race'&&now-r.scored>=100){
+   r.scored=now
+   for(const a of s.drivers){
+    const p=a.pose
+    if(!p)continue
+    const dt=a.time||a.out?0:Math.min(.05,Math.max(0,now-a.stamp)*.001)
+    a.score=Math.max(0,Math.round(p.metres+dt*p.speed))
+   }
+  }
   if(s.phase==='race'&&s.drivers.every(d=>d.out||d.time!==undefined))s.phase='results'
  }
  function remove(r:Room,m:Member,now:number){
@@ -86,7 +98,7 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
    makeEntry(1,q)
    layout(q.track,roadsPath)
    do{code=Array.from({length:7},()=>alphabet[randomInt(alphabet.length)]).join('')}while(list.has(code))
-   list.set(code,{members:[],updated:now,created:now,next:1,
+   list.set(code,{members:[],scored:0,updated:now,created:now,next:1,
     state:{code,track:q.track,weather:q.weather,host:1,drivers:[],phase:'lobby',start:0,heat:1}})
   }
   const r=list.get(code)
@@ -118,7 +130,7 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
    s.drivers=s.drivers.filter(a=>!a.out)
    if(s.drivers.length>1)s.drivers.push(s.drivers.shift()!)
    for(const a of s.drivers){
-    a.ready=a.id===s.host;a.loaded=false;a.stamp=0;delete a.pose;delete a.time
+    a.ready=a.id===s.host;a.loaded=false;a.stamp=0;delete a.pose;delete a.time;delete a.score
    }
    s.heat++;s.phase='lobby';s.start=0
   }

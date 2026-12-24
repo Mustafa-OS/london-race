@@ -4,7 +4,7 @@ export type Pose={
 }
 export type Entrant={
  id:number,name:string,car:number,paint:string,ready:boolean,loaded:boolean,out:boolean,
- pose?:Pose,stamp:number,time?:number
+ pose?:Pose,stamp:number,time?:number,score?:number
 }
 export type Meeting={
  code:string,track:number,weather:string,host:number,drivers:Entrant[],

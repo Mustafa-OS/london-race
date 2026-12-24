@@ -2,9 +2,10 @@
 // remaining room seats with clients using the exact same game protocol.
 import {chromium} from 'playwright'
 import {createServer} from 'vite'
+import {readFileSync} from 'node:fs'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const [label='friends',extra='0']=process.argv.slice(2)
+const [label='friends',extra='0',mode='leave']=process.argv.slice(2)
 assert(/^[\w-]+$/.test(label))
 const dir='checks/out/'+label
 await mkdir(dir,{recursive:true})
@@ -49,6 +50,31 @@ async function player(name,code=''){
  })
  return p
 }
+async function runGrid(start,y){
+ const load=name=>server.ssrLoadModule('/src/game/'+name+'.ts')
+ const {Roads}=await load('places')
+ const {rounds,coursePath,survey}=await load('rounds')
+ const {direction}=await load('race')
+ const {marshal}=await load('progress')
+ const s=survey(coursePath(new Roads(JSON.parse(readFileSync('public/map/roads.json','utf8'))).surface(),rounds[0]))
+ const gates=marshal(s,1).gates
+ await Promise.all(peers.map(async(peer,k)=>{
+  let i=0
+  while(Date.now()<start+85000){
+   const t=Math.max(0,(Date.now()-start)/1000)
+   const speed=22-k*.85
+   const m=7+4*k+speed*Math.max(0,t-1+Math.exp(-t))
+   while(i<s.last&&s.metres[i+1]<=m)i++
+   const [x,z]=s.at(i),angle=direction(s.at(i-1),s.at(i+1)),shift=k%2?1.3:-1.3
+   const pose={x:x+shift*Math.cos(angle),y,z:z-shift*Math.sin(angle),index:i,angle,metres:s.metres[i],
+    speed:speed*(1-Math.exp(-t)),steer:0,passed:gates.filter(a=>a<=i).length,finished:i===s.last}
+   const snap=await call({...peer,heat:1,action:'frame',pose})
+   if(snap.room.drivers.find(a=>a.id===snap.id)?.time)return
+   await new Promise(resolve=>setTimeout(resolve,50))
+  }
+  throw Error('Grid driver timed out')
+ }))
+}
 const shot=(p,name)=>p.screenshot({path:dir+'/'+name+'.jpg',quality:94})
 const both=task=>Promise.all(pages.map(task))
 try{
@@ -85,20 +111,31 @@ try{
  assert.equal(data[0].start,data[1].start)
  assert(data.every(d=>d.size===2+peers.length&&d.weather==='sunshower'))
  assert(data[0].names.includes('Bea')&&data[1].names.includes('Robin'))
+ const moving=mode==='moving'
+ if(moving)clearInterval(timer)
+ const run=moving?runGrid(data[0].start,data[0].position[1]).catch(e=>errors.push(e.message)):Promise.resolve()
  await both((p,i)=>shot(p,'grid-'+i))
  await both(p=>p.waitForFunction(()=>window.__game.race.pack.some(d=>d.speed>4),null,{timeout:15000}))
  await both((p,i)=>shot(p,'passing-'+i))
- if(peers.length){
+ if(moving){
+  await both(p=>p.waitForFunction(()=>window.__game.race.pack.every(d=>d.speed>5),null,{timeout:8000}))
+  await both((p,i)=>shot(p,'pack-'+i))
+ }else if(peers.length){
   clearInterval(timer)
   for(const peer of peers)await call({...peer,action:'leave'})
  }
  await both(p=>p.waitForFunction(()=>window.__game.state.screen==='raceResults'&&document.querySelector('#allResults .self span:last-child')?.textContent.includes(':'),null,{timeout:100000}))
+ await run
  await host.waitForSelector('#rematch:visible',{timeout:6500})
  await guest.waitForTimeout(800)
  await both((p,i)=>shot(p,'finish-'+i))
  const results=await both(p=>p.locator('#allResults li').allTextContents())
  console.log(results[0])
  assert.deepEqual(results[0],results[1])
+ if(moving){
+  assert.equal(results[0].length,peers.length+2)
+  assert(results[0].every(r=>r.includes(':')))
+ }
  await host.click('#rematch')
  await both(p=>p.waitForSelector('#roster li',{timeout:4500}))
  assert.equal(await host.locator('#roster li:first-child span:nth-child(2)').textContent(),'Bea')
