@@ -327,6 +327,9 @@ class Coach:
             if self.fast:x,y,z=self.hood(1,0,.133)
             g.block((0,y-.014,z+.043),(span,.059,.178),'Paint','ffffff',.031,.114)
             g.block((0,y-.039,z+.133),(.614,.027,.025),'Tail','ff1512',.009)
+    def door_width(self,inside):
+        return inside
+
     def cabin_trim(self):
         if self.low:return
         s=self.s;g=self.g
@@ -337,7 +340,8 @@ class Coach:
         well=0 if self.fast else .048
         top=s.belt-.051
         inside=s.w*.811
-        panel((0,.249,0),(inside*2,.1,3.08),rubber)
+        lining=self.door_width(inside)
+        panel((0,.249,0),(lining*2,.1,3.08),rubber)
         panel((0,top-.176,s.front+.214),(inside*1.976,.358,.513),'242834',.134)
         panel((0,top-.05,s.front+.348),(inside*1.96,.085,.281),'393940',.04)
         panel((0,top-.173,s.front+.488),(inside*1.91,.047,.037),'756554' if self.taxi else '90979c')
@@ -355,8 +359,8 @@ class Coach:
         g.pipe([(0,s.height-.194,s.roof_a+.045),(0,s.height-.028,s.roof_a+.099)],.011,'Cabin',charcoal)
         leather='592f21' if self.fast else '726957' if self.suv else '2d333a'
         for sign in [-1,1]:
-            panel((sign*inside,top-.283,.171),(.082,.522,2.148),rubber)
-            panel((sign*(inside-.057),top-.221,.169),(.104,.067,1.89),leather)
+            panel((sign*lining,top-.283,.171),(.082,.522,2.148),rubber)
+            panel((sign*(lining-.057),top-.221,.169),(.104,.067,1.89),leather)
             for row in range(1 if self.fast else 2):
                 x=sign*.374
                 z=well+(.097 if row else -.008)+row*(1.10 if self.taxi else .906)

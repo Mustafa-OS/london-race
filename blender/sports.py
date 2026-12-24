@@ -57,6 +57,15 @@ class Special(Coach):
                 y+bend*sweep*(2*v-1)**2,
                 z+(2*v-1)*bend*sweep*.89)
 
+    def door_width(self,inside):
+        # A rectangular door card must clear the narrowest point of the
+        # sculpted air inlet. Leave room for its 41 mm half thickness,
+        # interpolation between body rings and the edge of the armrest.
+        top=self.s.belt-.051
+        clearance=min(self.side(1,z,y)[0] for z in seq(60,-.903,1.245)
+                      for y in seq(22,top-.544,top-.022))
+        return min(inside,clearance-.053)
+
     def width(self,z):
         v=super().width(z)
         waist=exp(-((z-.31)/.77)**2)
@@ -340,21 +349,63 @@ class Special(Coach):
         if d.exhaust=='single':exhaust(-.563,.271,.096)
         # Intake splitters, tapered headlamp pockets and projector rings.
         nose=self.belt(-self.end)
-        panel(-1,-.57,.57,.129,nose-.168,'Trim',black,.017,.164)
-        honey(-1,-.41,.442,.182,nose-.188,.044,.033)
+        sealed=d.id=='flux'
+        mouth=.694 if self.gt else .395 if self.angular else .554
+        if sealed:
+            panel(-1,-.84,.84,.113,.196,'Trim',graphite,.023,.084)
+            line(-1,[(-.46,nose-.085),(0,nose-.088),(.46,nose-.085)],.007,'Beam','e7f7ff',.022)
+        elif self.gt:
+            panel(-1,-mouth,mouth,.137,nose-.154,'Trim',graphite,.018,.305)
+            # Horizontal brightwork on the long-bonnet touring cars.
+            for j in range(6):
+                span=mouth*(.668+j*.052)
+                y=.176+(nose-.363)*j/5
+                line(-1,[(-span,y),(0,y+.012),(span,y)],.006,'Chrome',satin,.029)
+        else:
+            panel(-1,-mouth,mouth,.129,nose-.168,'Trim',black,.017,.164)
+            honey(-1,-mouth*.74,mouth*.763,.182,nose-.211,.041,.031)
         for side in [-1,1]:
-            panel(-1,.619*side,.957*side,.158,nose-.175,'Trim',graphite,.021,.18)
-            for j in range(3):
-                line(-1,[(.679*side,.19+.049*j),(.93*side,.18+.049*j)],.009,'Trim',weave)
-            def drl(coords,r,mat='Beam',col='f6faff'):
-                line(-1,[(side*x,nose+y) for x,y in coords],r,mat,col,.059)
-            drl([(.49,-.121),(.81,-.079),(.94,-.072)],.057,'Trim',graphite)
-            for k in range(3):
-                x,y,z=self.face(-1,side*(.64+.099*k),nose-.096+k*.012,.117)
-                g.grid(lathe(x,y,z,[(.04,.026),(-.01,.034),(-.014,.022)],'z',18),'Chrome',silver)
-                g.grid(lathe(x,y,z,[(-.014,.022),(-.021,.002)],'z',18),'Beam','ffffff')
-            line(-1,[(.449*side,nose-.085),(.804*side,nose-.034),(.971*side,nose-.043)],.011,'Beam','f4feff',.13)
-            if self.mid:drl([(.981,-.047),(.842,-.169)],.01)
+            inner=.726 if self.gt else .452 if self.angular else .619
+            panel(-1,inner*side,.957*side,.158,nose-.194,'Trim',graphite,.021,.18)
+            if self.track:
+                # A pair of swept blades links the air dam and splitter.
+                for j in range(2):
+                    line(-1,[(inner*side,.219+.061*j),(.958*side,.163+.092*j)],.014,'Paint','ffffff',.044)
+            else:
+                for j in range(3):
+                    line(-1,[((inner+.048)*side,.19+.046*j),(.915*side,.203+.046*j)],.009,'Trim',weave,.03)
+            # Carry the projector buckets and running lights on a tapered
+            # surround, with the return meeting the paint at both ends.
+            def lens(t,v,depth):
+                u=.435+.546*t
+                sweep=.012 if self.angular or sealed else .049 if self.gt else .061
+                height=.032 if self.angular or sealed else .064
+                profile=.97 if self.angular else .49+.51*sin(pi*t)**.56
+                y=nose-.123+sweep*t+height*v*profile
+                return self.face(-1,side*u,y,depth)
+            g.grid([[lens(t,v,.024) for t in seq(20)] for v in [-1,0,1]],'Trim',graphite,(0,0,-1))
+            for k in [-1,1]:
+                g.grid([[lens(t,k,depth) for t in seq(20)] for depth in [-.006,.024]],'Trim',weave,(0,k,0))
+                g.grid([[lens((k+1)/2,v,depth) for v in [-1,1]] for depth in [-.006,.024]],'Trim',graphite,(side*k,0,0))
+            if sealed or self.angular:
+                # Segmented low-profile optics on the wedge and electric car.
+                n=8 if sealed else 5
+                for j in range(n):
+                    t=.088+j*(.83/(n-1))
+                    g.pipe([lens(t-.021,-.59,.03),lens(t+.021,.56,.03)],.006,'Beam','f4feff')
+                g.pipe([lens(t,.86,.032) for t in seq(19,.014,.987)],.005,'Beam','ffffff')
+                continue
+            twins=self.gt or d.id in ('arden','sirocco','raptor')
+            for t in ([.412,.692] if twins else [.361,.554,.747]):
+                x,y,z=lens(t,-.094,.035)
+                r=.041 if twins else .032
+                g.grid(lathe(x,y,z,[(.028,r*.8),(-.002,r),(-.005,r*.65)],'z',18),'Chrome',silver)
+                g.grid(lathe(x,y,z,[(-.005,r*.65),(-.012,.002)],'z',18),'Beam','ffffff')
+            if self.gt:
+                g.pipe([lens(t,-.84,.029) for t in seq(20,.103,.946)],.006,'Beam','ffffff')
+            else:
+                g.pipe([lens(t,.77,.029) for t in seq(21,.022,.985)],.009,'Beam','f4feff')
+            if self.mid:g.pipe([lens(t,v,.03) for t,v in [(.977,.77),(.938,-.7),(.737,-.82)]],.008,'Beam','ffffff')
         for end in [-1,1]:
             y=.338 if end>0 else .257
             panel(end,-.389,.389,y-.074,y+.074,'Trim',black,.042,.085)

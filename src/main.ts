@@ -173,7 +173,9 @@ async function start(){
  }} )
  run(r,(dt,at)=>{
   if(interiorShot){interiorShot();return}
-  if(state.started||photos)world.expand()
+  // The orbit camera can face the far bank before the first race. Stream
+  // those facades on entering the garage, keeping the title download small.
+  if(state.started||photos||state.screen==='garage')world.expand()
   if(state.started&&!startedAssets){
    startedAssets=true
    void launchCity()
