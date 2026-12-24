@@ -26,7 +26,7 @@ await inspect(label,async(page,shot)=>{
     const limit=course===9?390:course===8?1100:Math.min(600,line.total-10)
     const model=garage[(j*5+(course===9?11:6))%12]
     const level=(j+(course===9?0:2)+Math.floor(j/12))%3
-    const climate=['shifting','clear','shower','midnight','sunshower','fog'][(j+Math.floor(j/12)*3+(course===9?0:1))%6]
+    const climate=course===6&&j>=24?'clear':['shifting','clear','shower','midnight','sunshower','fog'][(j+Math.floor(j/12)*3+(course===9?0:1))%6]
     g.climate.set(climate,true)
     g.player.grip(g.climate.update(0,true))
     await g.player.select(model)
@@ -44,7 +44,7 @@ await inspect(label,async(page,shot)=>{
     for(const [k,data] of tiles)world.loaded.set(k,data)
     const ai=pilot(line,c,[26,38,58][level],.39,level?1.53:1.26)
     if(j===0){
-     const pivot=course===8?983:305
+     const pivot=course===6?419:course===8?983:305
      const scan=[]
      for(let i=pivot-16;i<pivot+10;i+=2){
       const [x,z]=line.at(i),[u,v]=line.at(i+3),[a,b]=line.at(i-3)

@@ -17,9 +17,9 @@ const field=[
  {name:'Jude',model:4,slot:30.2,lane:-1,chase:.911,corner:.982,reaction:.374},
 ]
 const profiles={
- Club:{pace:.768,corner:24.7,launch:.74,commit:1.38},
- Expert:{pace:.864,corner:35,launch:.91,commit:.91},
- Pro:{pace:.935,corner:46.8,launch:1.05,commit:.52}
+ Club:{pace:.802,corner:26.5,launch:.816,commit:1.23},
+ Expert:{pace:.874,corner:36.8,launch:.956,commit:.82},
+ Pro:{pace:.937,corner:48,launch:1.065,commit:.47}
 }
 export const lineup=field.map(o=>garage[o.model])
 
@@ -52,10 +52,14 @@ export function grid(s:Survey,mode:Mode,wet=0){
   // A long straight rewards gearing, tight streets favour late braking.
   const pole=technical>.026?0:technical<.017?1:s.total>4200?3:2
   const specialist=k===pole
-  const pace=Math.min(1,profile.pace*(v.chase+(specialist?.028:-.009)))
+  // A closer midfield means more than one rival can challenge for
+  // the podium. Keep the specialist's advantage in cornering.
+  const spread=mode==='Club'?.87:mode==='Expert'?.63:.72
+  const pace=Math.min(1,profile.pace*(1+(v.chase-1)*spread+(specialist?.013:-.008)))
   const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),tune.max)
-  const cruise=pace*tune.max,boost=Math.min(tune.max,cruise+(mode==='Club'?2.95:4.2))
-  const plan={supply:pads(s),cruise,boost,charge:0,count:0,active:false,delay:profile.commit*v.reaction*3}
+  const cruise=pace*tune.max,boost=Math.min(tune.max,cruise+(mode==='Club'?3.37:4.2))
+  const plan={supply:pads(s),cruise,boost,charge:0,count:0,active:false,delay:profile.commit*v.reaction*3,
+   looking:mode==='Club'?11:mode==='Expert'?19:25,pass:0}
   const gridSlot=specialist?5:k===5?pole:k
   const {lane,slot}=field[gridSlot]
   return {...v,lane,slot,k,tune,limit,plan,launch:profile.launch*tune.accel,shift:lane*1.47,
@@ -142,6 +146,12 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
    const lead=Math.min(a.index+Math.floor(6+a.speed*.73),s.last)
    const nearBend=wrap(a.angle-direction(s.at(lead),s.at(lead+10)))
    if(gap>26||gap< -12)desired=clamp(desired+clamp(nearBend,1)*.57,1.56)
+   // Commit to a side before reaching a slower car. Stay there until
+   // clear, so two drivers cannot keep swapping lines at every step.
+   if(!queue&&gap>5&&gap<plan.looking&&a.speed>player.speed+.38&&Math.abs(sideDist)<2.4){
+    if(!plan.pass)plan.pass=sideDist>=0?1:-1
+   }else if(queue||gap< -6||gap>plan.looking+4)plan.pass=0
+   if(plan.pass)desired=plan.pass*2.21
    for(const b of pack){
     if(b===a||b.time!==Infinity)continue
     const ahead=b.metres-a.metres

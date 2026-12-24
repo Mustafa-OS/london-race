@@ -172,12 +172,12 @@ export function rivals(scene:T.Scene,player:Car){
    }
    const relX=point.x-p.x,relZ=point.z-p.z
    const longitudinal=relX*v+relZ*u,lateral=relX*u-relZ*v
-   if(elapsed>0&&narrowAhead(s,a.index)>14&&longitudinal>4.8&&longitudinal<12&&Math.abs(lateral)<3.9){
+   if(elapsed>0&&narrowAhead(s,a.index)>14&&longitudinal>4.8&&longitudinal<a.plan.looking&&Math.abs(lateral)<3.9){
     // A pursuing rival can search for a pass. The car being overtaken
     // holds its line, leaving braking and steering to the driver.
-    const side=lateral+offsets[k]>=0?1:-1
+    const side=a.plan.pass||(lateral+offsets[k]>=0?1:-1)
     const avoid=T.MathUtils.clamp(side*2.25-lateral,-2.8,2.8)
-    if(fits(avoid))goal=T.MathUtils.lerp(goal,avoid,1-T.MathUtils.smoothstep(longitudinal,6,12))
+    if(fits(avoid))goal=T.MathUtils.lerp(goal,avoid,1-T.MathUtils.smoothstep(longitudinal,6,a.plan.looking))
    }
    const prev=offsets[k]
    const shift=dt?prev+T.MathUtils.clamp(goal-prev,-dt*3.6,dt*3.6):goal

@@ -34,6 +34,15 @@ export function coursePath(roads:Roads,r:Round){
   for(const p of route)append(p)
  }
  append(r.end)
+ // On Pall Mall East the racing line leaves the outside lamp behind
+ // before rejoining the road centre. Keep both parallel lanes separate.
+ for(let i=1;i<path.length;i++){
+  const p=path[i-1],q=path[i]
+  if(distance(p,[-691.94,-764.07])<.12&&distance(q,[-652.07,-758.41])<.12){
+   path.splice(i,0,[-682.5,-761.56],[-673.48,-760.55])
+   break
+  }
+ }
  // Insert the exact tie-in where an unusually long edge crosses the
  // northern joint. Both directions share the same surveyed abutment.
  const along=([x,z]:Point)=>-.36356*(x-3173.07)+.93156*(z+615.04)
