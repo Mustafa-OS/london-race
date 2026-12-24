@@ -1,7 +1,7 @@
 import * as T from 'three/webgpu'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {depthField} from './puddles'
-import {day,night,rain} from './climate'
+import {day,night,rain,mist} from './climate'
 import {vec2,vec3,vec4,time,texture,normalWorldGeometry,equirectUV,positionWorld,cameraPosition,smoothstep,mix,fog} from 'three/tsl'
 import {request} from '../world/tiles'
 // West-southwest sun, bearing 256°, elevation 4.3°, mirrored by blender/bake.py.
@@ -43,21 +43,32 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  const lunarDisc=smoothstep(.999914,.999947,lunar).mul(3.46).add(lunar.pow(165).mul(.279)).add(lunar.pow(24).mul(.108))
  const cloud=blue.mul(white.mul(.41).add(.68)).add(vec3(.024,.047,.095).mul(vapour))
    .add(vec3(.68,.826,1).mul(lunarDisc).mul(vapour.mul(-.91).add(1)))
- const storm=vec3(.32,.438,.592).mul(white.mul(.35).add(.482)).mul(fieldA.mul(.68).add(.56)).mul(high.mul(-.49).add(1))
-   .add(vec3(.153,.153,.183).mul(litEdge).mul(noon.pow(5)))
+ // A low deck races below the high clouds. Keep a band of cooler light
+ // under it and light the ragged trailing edge toward the sun.
+ const scud=texture(bands,uv.mul(vec2(.19,.136)).add(drift.mul(10.4))).r
+ const squall=smoothstep(.36,.75,scud.mul(.67).add(filament.mul(.33)))
+ const storm=vec3(.315,.438,.612).mul(white.mul(.29).add(.679)).mul(high.mul(-.48).add(1))
+   .mul(squall.mul(-.49).add(1.13)).add(vec3(.43,.465,.54).mul(litEdge).mul(noon.pow(5)))
+   .add(vec3(.38,.395,.44).mul(noon.pow(8)).mul(squall.oneMinus()))
  const afterglow=dir.dot(vec3(-.968,.075,.24).normalize()).max(0)
  const amberEdge=vec3(1,.472,.225).mul(afterglow.pow(12)).mul(litEdge).mul(.81)
  const dusk=raw.mul(vapour.mul(-.158).add(1.023)).add(amberEdge)
  const skyLight=mix(mix(mix(dusk,daylight,day),cloud,night),storm,rain)
- scene.backgroundNode=vec4(skyLight,1)
+ const bank=vec3(.629,.72,.798).add(vec3(.42,.294,.178).mul(noon.pow(4)))
+ scene.backgroundNode=vec4(mix(skyLight,bank,mist.mul(high.mul(-.54).add(1))),1)
  // Cool haze across the river with a warmer scattering lobe toward the sun.
  const ray=positionWorld.sub(cameraPosition)
  const low=smoothstep(14,118,positionWorld.y).oneMinus()
  const lit=ray.normalize().dot(vec3(-.968,.075,.24)).max(0).pow(4)
  const evening=mix(vec3(.234,.245,.327),vec3(.695,.37,.229),lit)
- const tint=mix(mix(mix(evening,vec3(.642,.81,1.03),day),vec3(.017,.036,.074),night),vec3(.085,.125,.186),rain)
+ const tint=mix(mix(mix(evening,vec3(.642,.81,1.03),day),vec3(.026,.049,.09),night),vec3(.113,.164,.239),rain)
  const density=ray.length().mul(low.mul(.00026).add(.00093)).mul(rain.mul(1.03).add(1).sub(day.mul(.17)))
- scene.fogNode=fog(tint,density.pow(2).negate().exp().oneMinus())
+ // Let rooflines emerge above the river fog, with a clear foreground
+ // for opponent silhouettes, braking cues and route markers.
+ const depth=ray.length().sub(26).max(0)
+ const river=depth.mul(mist).mul(low.mul(.00284).add(.00128))
+ const scattering=mix(tint,vec3(.462,.535,.608).add(vec3(.314,.211,.126).mul(lit)),mist)
+ scene.fogNode=fog(scattering,density.add(river).pow(2).negate().exp().oneMinus())
  const sun=new T.DirectionalLight(0xffbd8a,2.26)
  sun.position.set(-97,7.51,24)
  const hemi=new T.HemisphereLight(0xbad5ff,0xc9a897,.94)
@@ -80,18 +91,18 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  probe.position.set(0,8,3)
  scene.add(probe)
  return (p:T.Vector3)=>{
-  const d=day.value,n=night.value,h=rain.value
+  const d=day.value,n=night.value,h=rain.value,f=mist.value
   const angle=d*.34+n*.58+h*.13
   sun.color.copy(warm).lerp(bright,d).lerp(moon,Math.min(1,n+h))
-  sun.intensity=(2.26+1.28*d-1.98*n)*(1-.83*h)
-  hemi.intensity=.94+.217*d-.66*n-.296*h
+  sun.intensity=(2.26+1.28*d-1.98*n)*(1-.83*h)*(1-.67*f)
+  hemi.intensity=.94+.217*d-.589*n-.252*h+.19*f
   hemi.color.copy(blueSky).lerp(blueNight,n)
   hemi.groundColor.copy(pavement).lerp(blueShade,n+h*.35)
-  scene.environmentIntensity=.84-.18*d-.721*n-.263*h
+  scene.environmentIntensity=.84-.18*d-.689*n-.237*h+.08*f
   scene.backgroundIntensity=.48+.191*d+.073*h
   r.toneMappingExposure=1.03-.142*d-.063*n
   probe.color.copy(amber).lerp(ice,n)
-  probe.intensity=(1-.83*n)*(1-.51*h)
+  probe.intensity=(1-.78*n)*(1-.51*h)*(1-.54*f)
   if(previous.distanceTo(p)>18||performance.now()>refresh||Math.abs(last-angle)>.014){
    last=angle
    previous.copy(p);refresh=performance.now()+1450

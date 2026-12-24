@@ -20,7 +20,7 @@ await inspect(label,async(page,shot)=>{
  await page.waitForFunction(()=>window.__game.world.expanded)
  await page.evaluate(()=>window.__game.streamed?.())
  await shot('bridge',300)
- for(const key of ['clear','midnight','shower']){
+ for(const key of ['clear','midnight','shower','fog','sunshower']){
   await air(key)
   await shot(key+'-bridge')
  }

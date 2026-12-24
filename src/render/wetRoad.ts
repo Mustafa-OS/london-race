@@ -5,6 +5,7 @@ import {waterFilm,artificial,night,day,rain} from './climate'
 import type {Car} from '../move/car'
 import {parkGround} from './meadow'
 import {depthField} from './puddles'
+import {resurfacing} from './resurfacing'
 import {deck,bridge,type TileWorld} from '../world/tiles'
 import {mirror,tex} from './materials'
 import {ramps} from '../world/ramps'
@@ -73,28 +74,44 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const onDeck=id.equal(28)
  const cross=p.z.add(11.8).sub(p.x.add(35).mul(.019)).abs()
  const tracks=onDeck.select(sin(cross.mul(3)).mul(.116).add(smoothstep(6.8,9,cross).mul(.23)),float(0))
- const pool=smoothstep(.5,.73,waterfilm.add(wear.mul(.49)).add(tracks).sub(.38).add(rain.mul(.084))).mul(waterFilm)
- const smooth=mix(waterFilm.mul(-.23).add(.69),.11,pool)
+ // The repair field is deliberately out of register with the aggregate
+ // and drainage fields. Sealed cracks are dark and hold a bead of water.
+ const repairUV=vec2(p.x.mul(.927).add(p.z.mul(.375)),p.z.mul(.927).sub(p.x.mul(.375)))
+ const repair=texture(resurfacing(),repairUV.mul(.0451)).rgb
+ const tar=slabs.select(0,repair.g)
+ const grain=repair.b.sub(.074)
+ const patch=repair.r.sub(.502).mul(.67).add(grain.mul(.35)).add(1)
+ const drainage=waterfilm.add(wear.mul(.49)).add(tracks).sub(.38).add(tar.mul(.186))
+ const pool=smoothstep(.471,.735,drainage.add(rain.mul(.086))).mul(waterFilm)
+ const smooth=mix(waterFilm.mul(-.23).add(.69),.105,pool)
  const normalMap=mix(coarse.mul(1.5),pn,ready).add(coarse.mul(slabs.select(.56,1.17)))
- const broken=normalMap.mul(vec2(.061,.47)).mul(pool.mul(-.88).add(1))
+ const broken=normalMap.mul(vec2(.054,.408)).mul(pool.mul(-.92).add(1))
  // Short-lived concentric waves from raindrops. Fade them before their
  // projected footprint becomes smaller than a pixel.
  const drop=p.xz.mul(3.26)
  const seed=sin(drop.floor().dot(vec2(57.41,129.32))).mul(1648.3).fract()
- const phase=time.mul(1.94).add(seed.mul(7)).fract()
+ const phase=time.mul(seed.mul(.96).add(1.49)).add(seed.mul(7)).fract()
  const centre=drop.fract().sub(.5).add(vec2(seed.sub(.5),seed.mul(11.7).fract().sub(.5)).mul(.37))
  const wave=centre.length().sub(phase.mul(.33))
  const amplitude=wave.mul(84).sin().mul(wave.mul(wave).mul(-356).exp()).mul(phase.oneMinus())
- const mist=smoothstep(4,14,cameraPosition.sub(p).length()).oneMinus()
- const rings=centre.mul(amplitude).mul(rain).mul(mist).mul(pool).mul(vec2(.105,.269))
- m.uvNode=screenUV.flipX().add(broken).add(rings).clamp(.002,.998)
+ const near=smoothstep(4,14,cameraPosition.sub(p).length()).oneMinus()
+ const ripple=amplitude.mul(rain).mul(near).mul(pool)
+ const rings=centre.mul(ripple).mul(vec2(.105,.269))
+ const uvMirror=screenUV.flipX().add(broken).add(rings)
+ m.uvNode=uvMirror.clamp(.002,.998)
+ // Share one reflected street pass. Broaden highlights down the view
+ // direction on rough wet stone, retaining sharp images in deep pools.
+ const spread=vec2(0,smooth.mul(grain.mul(.017).add(.018)).add(.0007))
+ const streak=m.sample(uvMirror.add(spread).clamp(.002,.998)).rgb
+   .add(m.sample(uvMirror.sub(spread).clamp(.002,.998)).rgb).mul(.5)
+ const image=mix(m.rgb,streak,smooth.mul(.82))
  const grazing=view.y.abs().oneMinus().pow(3)
  const noise=texture(rough,p.xz.mul(.61)).r
  const wet=smoothstep(.65,.86,noise).mul(-.46).add(1.12)
  const joints=smoothstep(.08,.19,sample.r).mul(ready).add(ready.oneMinus())
- const gloss=waterFilm.mul(grazing.mul(.287).add(.081).mul(pool.mul(.85).add(.205)).mul(wet).mul(slabs.select(joints.mul(.74),1)))
+ const gloss=waterFilm.mul(grazing.mul(.302).add(.095).mul(pool.mul(.84).add(.203)).mul(wet).mul(slabs.select(joints.mul(.74),1)))
  const gritColour=texture(colour,p.xz.mul(.186)).rgb
- const asphalt=mix(gritColour.mul(.56),sample.mul(gritColour.mul(7).add(.28)),ready)
+ const asphalt=mix(gritColour.mul(.56),sample.mul(gritColour.mul(7).add(.28)),ready).mul(slabs.select(1,patch))
  const fade=smoothstep(45,225,cameraPosition.sub(p).length()).oneMinus()
  // Filter the LIDAR triangle normals on shallow cambers. Wet highlights
  // otherwise reveal each triangulated face instead of the aggregate.
@@ -110,9 +127,9 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const pigment=id.equal(31).select(mix(asphalt,rgb.rgb.mul(asphalt.mul(3).add(1.22)),intact),rgb.rgb.mul(asphalt.mul(5.2).add(.36)))
  const treated=id.greaterThanEqual(29).select(pigment,asphalt)
  road.colorNode=slabs.select(slab.mul(table.select(1.52,1)).mul(mix(.94,.56,pool)),treated.mul(mix(1.04,.53,pool))).mul(wear.mul(.43).add(.78)).mul(day.mul(.32).add(1))
- road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(slabs.select(.29,.19)))
+ road.roughnessNode=smooth.add(mix(noise,packed.b,ready).mul(slabs.select(.29,.19))).sub(tar.mul(.15)).max(.083)
  const streetSpec=output.rgb.mul(slabs.select(1.07,id.equal(31).select(1.34,.78))).div(output.rgb.mul(id.equal(31).select(.56,1.9)).add(1))
- const reflected=m.rgb.mul(gloss.mul(fade)).mul(id.equal(30).select(.593,1))
+ const reflected=image.mul(gloss.mul(fade)).mul(id.equal(30).select(.593,1)).add(ripple.abs().mul(.047))
  const contactShadow=ao.shade.mul(fade).mul(.915).oneMinus()
  const soil=ao.bed.mul(fade).mul(slabs.select(.897,0))
  const grate=sin(p.x.mul(54)).mul(sin(p.z.mul(54))).mul(.42).add(.571)
@@ -130,12 +147,13 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const distance=longitudinal.div(23)
  const energy=distance.mul(distance).negate().exp().mul(smoothstep(1.7,4.3,longitudinal)).mul(smoothstep(38,56,longitudinal).oneMinus())
  const slabFade=smoothstep(.52,2.82,offset.y.abs()).oneMinus()
- const headlights=vec3(.74,.877,1).mul(energy).mul(lobe).mul(night.mul(.51).add(rain.mul(.15)).add(.008))
+ const headlights=vec3(.74,.877,1).mul(energy).mul(lobe).mul(night.mul(.41).add(rain.mul(.119)).add(.008))
  const behind=longitudinal.add(2.69)
  const tail=across.sub(.71)
  const stop=behind.mul(behind).mul(.36).add(tail.mul(tail).mul(2.1)).negate().exp()
- const glow=vec3(1,.026,.009).mul(stop).mul(braking.mul(.52).add(.063)).mul(waterFilm)
- const spillLight=headlights.add(glow).mul(slabFade).mul(asphalt.mul(5).add(.48))
+ const tailLine=behind.mul(behind).mul(.105).add(tail.mul(tail).mul(14)).negate().exp().mul(pool)
+ const glow=vec3(1,.026,.009).mul(stop.add(tailLine.mul(.637))).mul(braking.mul(.52).add(.063)).mul(waterFilm)
+ const spillLight=headlights.add(glow).mul(slabFade).mul(asphalt.mul(7.6).add(.296))
  const pavementLight=streetSpec.add(spillLight).add(reflected).add(lamp.mul(night.mul(.31).add(.18)).mul(asphalt.mul(5).add(.75))).mul(contactShadow)
  road.outputNode=vec4(mix(pavementLight,ironwell,smoothstep(.207,.234,soil)),1)
 
