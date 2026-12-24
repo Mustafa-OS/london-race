@@ -1,3 +1,4 @@
+import {fallMatrix} from './fallen'
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {labels,sites} from '../world/roadNames.json'
@@ -56,7 +57,8 @@ function build(scene:T.Scene){
  posts.frustumCulled=faces.frustumCulled=false
  posts.instanceMatrix.setUsage(T.DynamicDrawUsage)
  scene.add(posts,faces)
- const matrix=new T.Matrix4(),visible:number[]=[]
+ let revision=-1
+ const matrix=new T.Matrix4(),point=new T.Vector3(),visible:number[]=[]
  return (p:T.Vector3,world:TileWorld)=>{
   let count=0,dirty=false
   for(let i=0;i<slots;i++){
@@ -65,17 +67,23 @@ function build(scene:T.Scene){
    if(visible[count]!==i)dirty=true
    visible[count++]=i
   }
-  if(!dirty&&posts.count===count)return
+  if(!dirty&&posts.count===count&&!world.damage.size&&revision===world.damage.revision)return
+  revision=world.damage.revision
+  let falling=false
   posts.visible=faces.visible=count>0;posts.count=count
   let v=0
   for(let k=0;k<count;k++){
    const [x,z,angle,index,y]=sites[visible[k]]
-   posts.setMatrixAt(k,matrix.makeRotationY(angle).setPosition(x,y,z))
-   const dx=Math.sin(angle),dz=Math.cos(angle)
+   matrix.makeRotationY(angle).setPosition(x,y,z)
+   const hit=world.damage.get('streetPlate',x,z)
+   if(hit&&world.damage.time-hit.start<5.1)falling=true
+   const pose=hit?fallMatrix(matrix,hit,world.damage.time):matrix
+   posts.setMatrixAt(k,pose)
    for(const side of [1,-1]){
     for(const i of [0,1,3,2]){
      const left=i&1,up=i>>1,u=(left-.5)*2.26
-     position.setXYZ(v,x+side*(u*dz+.051*dx),y+2.385+up*.61,z+side*(.051*dz-u*dx))
+     point.set(u*side,2.385+up*.61,.051*side).applyMatrix4(pose)
+     position.setXYZ(v,point.x,point.y,point.z)
      uv.setXY(v++,(index%cols+.011+.978*left)/cols,1-(Math.floor(index/cols)+.96-.92*up)/rows)
     }
    }
@@ -84,14 +92,16 @@ function build(scene:T.Scene){
    a.clearUpdateRanges();a.addUpdateRange(0,count*a.itemSize*(a===posts.instanceMatrix?1:8));a.needsUpdate=true
   }
   geometry.setDrawRange(0,12*count)
+  return falling
  }
 }
 export function roadPlates(scene:T.Scene,world:TileWorld){
- let refresh:ReturnType<typeof build>|undefined,x=Infinity,z=Infinity
+ let refresh:ReturnType<typeof build>|undefined,x=Infinity,z=Infinity,revision=-1,moving=false
  return (p:T.Vector3)=>{
-  if(!world.expanded||Math.abs(p.x-x)+Math.abs(p.z-z)<9)return
+  if(!world.expanded||!moving&&revision===world.damage.revision&&Math.abs(p.x-x)+Math.abs(p.z-z)<9)return
+  revision=world.damage.revision
   x=p.x;z=p.z
   refresh??=build(scene)
-  refresh(p,world)
+  moving=!!refresh(p,world)
  }
 }

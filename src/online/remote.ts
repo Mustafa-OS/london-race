@@ -88,6 +88,7 @@ export function remoteCars(parent:T.Group,player:Car){
    rig.root.visible=distance<258&&w.readyAt({x,z})
    if(!rig.root.visible)continue
    const spec=garage[a.model]
+   if(dt&&f&&!f.finished&&age<.32&&link.elapsed>0)player.strikeProps(x,y,z,c.angle,c.speed,spec.w,spec.l)
    if(distance<6&&f&&!f.finished&&age<.32&&link.elapsed>0){
     const hit=overlap({x:p.x,y:p.y,z:p.z,angle:player.angle,w:player.radius+.043,
      l:player.reach+player.radius-.015,speed:player.speed,slip:player.slip},

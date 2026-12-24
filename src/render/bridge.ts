@@ -1,3 +1,4 @@
+import {movablePosts} from './bridgePosts'
 import {splitBanks} from './sections'
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -6,6 +7,7 @@ import {patina} from './patina'
 import {loader} from './westminster'
 export async function bridgeArt(scene:T.Scene){
  const {scene:iron}=await loader.loadAsync('/art/iron.glb')
+ const move=movablePosts(iron)
  scene.add(patina(splitBanks(iron,8,1),'pier'))
  iron.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
  const root=new T.Group()
@@ -44,4 +46,5 @@ export async function bridgeArt(scene:T.Scene){
  markings.name='Bridge markings'
  markings.receiveShadow=true
  root.add(markings)
+ return move
 }

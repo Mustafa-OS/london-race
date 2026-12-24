@@ -189,7 +189,10 @@ export function rivals(scene:T.Scene,player:Car){
    const floor=w.surface(xx,zz,base,true).y
    const y=Math.abs(floor-base)>.46?base:floor
    a.x=xx;a.z=zz
-   if(dt&&elapsed>0&&a.time===Infinity)contact(s,a,y)
+   if(dt&&elapsed>0&&a.time===Infinity){
+    contact(s,a,y)
+    if(player.strikeProps(a.x,y,a.z,a.angle,a.speed,lineup[k].w,lineup[k].l))a.speed*=.985
+   }
    const old=car.speed
    car.angle=a.angle-T.MathUtils.clamp(Math.atan2(shift-prev,Math.max(.18,a.speed*dt)),-.184,.184)
    car.position.set(a.x,y,a.z);car.speed=a.speed*Math.exp(-runout*.53)

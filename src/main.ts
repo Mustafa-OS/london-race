@@ -78,7 +78,7 @@ async function start(){
  camera.lookAt(-228,35,5)
  world.update(camera.position,{x:0,z:0})
  const streets=world.settled().then(()=>stage('Loading the skyline',48))
- const [city,monuments]=await Promise.all([westminster(scene),icons(scene,world),base(scene,world),bridgeArt(scene),streets])
+ const [city,monuments,,bridgePosts]=await Promise.all([westminster(scene),icons(scene,world),base(scene,world),bridgeArt(scene),streets])
  stage('Laying the road surface',57)
  const [wet,bus,lamps]=await Promise.all([surfaces(scene,world),traffic(scene),surroundings(scene,world)])
  stage('Lighting the landmarks',70)
@@ -210,11 +210,11 @@ async function start(){
    camera.fov=view[6];camera.updateProjectionMatrix()
   }else if(active)player.update(countdown?0:dt*driver.pace,countdown?race.elapsed:undefined)
   if(bus.bus.visible)bus.update(player.car.position,0)
+  if(active)plates(player.car.position)
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
    const car=player.car
    if(active){
-    plates(car.position)
     where.update(car.position.x,car.position.z,car.angle,performance.now(),!race.current||race.elapsed>.2)
    }
    if(active){map.discover();frontages(car.position);piers.update(car.position);bays.update(car.position)}
@@ -233,6 +233,7 @@ async function start(){
   if(world.expanded&&!active)bays.update(camera.position)
   const step=active&&!countdown?Math.min(.12,dt):0
   const time=lamps.update(camera.position,step)
+  bridgePosts(world.damage)
   if(state.started&&movementReady)life.update(step,time,view?camera.position:undefined)
   wet.update(camera.position,player.car,player.braking)
   monuments.update(dt,camera.position,state.started||photos)

@@ -1,3 +1,4 @@
+import {FallingInstances} from './fallen'
 import {artificial,night,rain,day} from './climate'
 import * as T from 'three/webgpu'
 import {meadow} from './meadow'
@@ -82,6 +83,7 @@ function trees(scene:T.Scene,w:TileWorld){
  distant.layers.set(1)
  const full:List[]=[],middle:List[]=[]
  const lamp:List=[],shrub:List=[]
+ const falling=new FallingInstances()
  const draws=[distant]
  let bark:T.MeshStandardNodeMaterial|undefined
  const origin=new T.Vector3(Infinity,0,Infinity)
@@ -168,7 +170,8 @@ function trees(scene:T.Scene,w:TileWorld){
   ;(halo.material as T.MeshBasicMaterial).opacity=.31*artificial.value
   ;(light.material as T.MeshBasicMaterial).color.setHex(0xffdfa5).multiplyScalar(artificial.value)
   if(w.expanded&&!loading)void start()
-  if((p.x-origin.x)**2+(p.z-origin.z)**2<81)return
+  if((p.x-origin.x)**2+(p.z-origin.z)**2<81&&!falling.changed(w.damage))return falling.animate(w.damage)
+  falling.rebuild(w.damage)
   origin.copy(p)
   for(const m of draws)m.count=0
   close.length=0
@@ -187,6 +190,18 @@ function trees(scene:T.Scene,w:TileWorld){
      const d=(p.x-x)**2+(p.z-z)**2
      if(d>458**2)continue
      const y=Number.isFinite(base)?base:w.heightAt(x,z)
+     const hit=w.damage.get('lamp',x,z)
+     if(hit){
+      if(d<173**2&&w.damage.time-hit.start<5.1){
+       mat.makeScale(1.085,1.363,1.085).setPosition(x,y-.012,z)
+       for(const m of lamp){
+        if(m.count>=m.instanceMatrix.count||(m.material as T.Material).name==='Lantern')continue
+        falling.attach(m,m.count,hit,mat)
+        stamp([m],mat)
+       }
+      }
+      continue
+     }
      if(d<173**2&&lamp.length){
       stamp(lamp,mat.makeScale(1.085,1.363,1.085).setPosition(x,y-.012,z))
      }else stamp([light],mat.makeTranslation(x,y+4.52,z))
@@ -209,6 +224,7 @@ function trees(scene:T.Scene,w:TileWorld){
    n++
   }
   for(const m of draws)upload(m)
+  falling.animate(w.damage)
  }
  function far([x,z,y,k,s,r]:Plant){
   const sy=s*variations[k]*.1
@@ -235,9 +251,10 @@ export function avenues(scene:T.Scene,w:TileWorld){
  let time=0
  return {
   glassSample:fixtures.glassSample,
-  reset(){time=0},
+  reset(){time=0;w.damage.reset()},
   async ready(){await Promise.all([grove.start(),fixtures.ready()])},
   update(p:T.Vector3,dt:number){
+   w.damage.time+=dt
    embankment(p)
    grove.update(p)
    if(w.expanded){fixtures.update(p,time+=dt);turf(p,dt)}

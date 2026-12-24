@@ -26,8 +26,8 @@ export function neighbourhood(scene:T.Scene,player:Racer,bus:Awaited<ReturnType<
   // bodies project a distinct shape in broken water.
   crowd?.traverse(o=>{if(o.name==='Footfalls'||o.name==='Passing crowd')o.layers.set(1)})
  }
- c.blocked=(x,y,z,r,h,id)=>{
-  if(fixed(x,y,z,r,h,id))return true
+ c.blocked=(x,y,z,r,h,id,contacts)=>{
+  if(fixed(x,y,z,r,h,id,contacts))return true
   if(lanes)for(const a of lanes.cars){
    const u=x-a.x,v=z-a.z
    if(Math.abs(u)>9||Math.abs(v)>9||y>a.y+(a.mode==='bus'?4.44:a.mode==='van'?2.41:a.mode==='taxi'?2.02:1.73)||y+h<a.y)continue

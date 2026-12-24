@@ -16,9 +16,10 @@ export function streetLight(w:TileWorld){
  const worker=new Worker(new URL('./contact.worker.ts',import.meta.url),{type:'module'})
  const {lamps,trees,shops}=w.places
  worker.postMessage({places:{lamps,trees,shops}})
- let refresh=true,busy=false,known=new Set<string>()
+ let revision=0,refresh=true,busy=false,known=new Set<string>()
  let ready=Promise.resolve()
  function update(p:T.Vector3){
+  if(revision!==w.damage.revision)refresh=true
   if(busy||!refresh&&Math.abs(previous.x-p.x)<10&&Math.abs(previous.y-p.z)<10)return
   const x=Math.round(p.x),z=Math.round(p.z)
   previous.set(x,z)
@@ -45,7 +46,9 @@ export function streetLight(w:TileWorld){
     origin.set(data.x,data.z)
     busy=false;resolve()
    }
-   worker.postMessage({x,z,tiles})
+   const fallen=revision===w.damage.revision?undefined:w.damage.keys()
+   revision=w.damage.revision
+   worker.postMessage({x,z,tiles,fallen})
   })
  }
  return {shade:sample.r,bed:sample.g,update,light,ready:()=>ready}

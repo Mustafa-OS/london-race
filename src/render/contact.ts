@@ -1,3 +1,4 @@
+import {posts,address} from '../world/breakaways'
 import type {Places,Point} from '../world/tiles'
 type Lights=Pick<Places,'lamps'|'trees'|'shops'>
 type Tile={walls:Point[][],props?:[string,number,number,number,number,number][]}
@@ -22,13 +23,11 @@ export function lightMaps(places:Lights){
  for(const [x,z] of places.trees)add('tree',x,z)
  for(const [x,z] of places.lamps)add('lamp',x,z)
  const lamps=places.lamps.map(([x,z])=>[x,z,0,8,.78])
- for(let i=0;i<14;i++)for(const s of [-1,1]){
-  const x=-35+(i-6.5)*125/7
-  lamps.push([x,-11.8+.019*(x+35)+s*11.88,0,9,1])
- }
-
+ for(const post of posts)if(post.kind==='bridgeLamp')lamps.push([post.x,post.z,0,9,1])
+ let fallen=new Set<string>()
  const loaded=new Map<string,Tile>()
- return function bake(x:number,z:number,tiles:{key:string,data?:Tile}[]){
+ return function bake(x:number,z:number,tiles:{key:string,data?:Tile}[],removed?:string[]){
+  if(removed)fallen=new Set(removed)
   const origin={x,y:z}
   const m=6,n=768,half=n/2
   const pixels=new Uint8Array(n*n*2)
@@ -49,6 +48,7 @@ export function lightMaps(places:Lights){
   }
   function stamp(k:string,x:number,z:number,angle:number){
    if(Math.abs(x-origin.x)>68||Math.abs(z-origin.y)>68||!marks[k])return
+   if(fallen.size&&fallen.has(address(k,x,z)))return
    const [r,l,f]=marks[k],dx=Math.cos(angle)*l,dz=-Math.sin(angle)*l
    line(x-dx,z-dz,x+dx,z+dz,r,f)
    if(k==='tree'){
@@ -97,7 +97,11 @@ export function lightMaps(places:Lights){
    splat(x+3.35,z-.81,3,reach,.33)
    splat(x+7.25,z-1.81,3,reach*1.04,.157)
   }
-  for(const [x,z,c,r,e] of lamps)splat(x,z,c,r,e)
+  for(const [x,z,c,r,e] of lamps){
+   if(Math.abs(x-origin.x)>192||Math.abs(z-origin.y)>192)continue
+   if(fallen.size&&fallen.has(address(r===9?'bridgeLamp':'lamp',x,z)))continue
+   splat(x,z,c,r,e)
+  }
   for(const [x,z,t] of places.shops??[])splat(x,z,t==='cool'?2:1,5.1,t==='cool'?.31:.59)
   return bytes
  }

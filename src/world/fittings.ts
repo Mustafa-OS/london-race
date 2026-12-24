@@ -1,3 +1,5 @@
+import {FallingInstances} from '../render/fallen'
+import type {Fall} from './breakaways'
 import * as T from 'three/webgpu'
 import type {TileWorld} from './tiles'
 
@@ -741,8 +743,9 @@ class Batch{
   m.castShadow=m.receiveShadow=!this.material.transparent&&this.material instanceof T.MeshStandardMaterial
   this.scene.add(m)
  }
- write(matrix:T.Matrix4,color?:T.Color){
+ write(matrix:T.Matrix4,color?:T.Color,falling?:FallingInstances,hit?:Fall){
   const m=this.mesh!
+  if(hit)falling?.attach(m,this.count,hit,matrix)
   m.setMatrixAt(this.count,matrix)
   if(color)m.setColorAt(this.count,color)
   this.count++
@@ -764,6 +767,7 @@ type Cell={id:string,i:number,j:number,props?:Prop[]}
 type Placement={prop:Prop,model:Model,d2:number,body:Batch}
 const radius=198,detail=58
 export function fittings(scene:T.Scene,w:TileWorld){
+ const falling=new FallingInstances()
  const paint=finish()
  const glass=new T.MeshStandardMaterial({color:0x96bfc7,roughness:.14,metalness:.17,side:T.DoubleSide,
   transparent:true,opacity:.28,depthWrite:false})
@@ -848,6 +852,7 @@ export function fittings(scene:T.Scene,w:TileWorld){
   return dirty
  }
  function rebuild(){
+  falling.rebuild(w.damage)
   let count=0
   signals.length=0
   for(const b of batches)b.count=0
@@ -889,16 +894,18 @@ export function fittings(scene:T.Scene,w:TileWorld){
    matrix.makeRotationY(a).setPosition(x,y,z)
    if(model.width&&span>0){scale.x=span/model.width;matrix.scale(scale)}
    if(kind==='railing'&&prop[6])matrix.elements[1]=prop[6]/2.5
-   body.write(matrix)
+   const hit=w.damage?.get(kind,x,z)
+   body.write(matrix,undefined,falling,hit)
    model.glass?.write(matrix)
-   if(kind==='signal')signals.push(prop)
+   if(kind==='signal'&&!hit)signals.push(prop)
   }
   for(const b of batches)b.upload()
  }
  return {
   update(pos:T.Vector3,seconds:number){
-   const changed=observe(pos)
+   const changed=observe(pos)||falling.changed(w.damage)
    if(changed)rebuild()
+   falling.animate(w.damage)
    lights(seconds,changed)
   },
   paint,glassSample:()=>new T.InstancedMesh(models.get('phonebox')!.glass!.geometry,glass,8),async ready(){}

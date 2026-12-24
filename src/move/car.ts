@@ -1,3 +1,4 @@
+import type {Fixture} from '../world/breakaways'
 import {Boost} from '../game/boost'
 import {Vector3} from 'three/webgpu'
 import {guardSpeed,inside,bridge,type TileWorld} from '../world/tiles'
@@ -53,7 +54,25 @@ export class Car implements Vehicle{
  blocked?:Blocked
  radius=.874
  reach=1.177
- private obstacle(x:number,y:number,z:number,oldAngle:number){
+ private contacts=new Set<Fixture>()
+ // Rival bodies use the same clearance grid. Never apply another
+ // driver's impulse to the local player or trigger the player's hit cue.
+ strikeProps(x:number,y:number,z:number,angle:number,speed:number,halfWidth:number,length:number){
+  if(!this.blocked||Math.abs(speed)<.1)return false
+  const dx=-Math.sin(angle)*Math.sign(speed),dz=-Math.cos(angle)*Math.sign(speed)
+  const r=halfWidth-.043,reach=length-r
+  this.contacts.clear()
+  for(let i=-1;i<=1;i++){
+   this.blocked(x+dx*i*reach,y+.106,z+dz*i*reach,r,1.262,undefined,this.contacts)
+  }
+  let struck=false
+  for(const prop of this.contacts){
+   if(this.world.damage.strike(prop,dx,dz,Math.abs(speed)))struck=true
+  }
+  this.contacts.clear()
+  return struck
+ }
+ private obstacle(x:number,y:number,z:number,oldAngle:number,contacts?:Set<Fixture>){
   const occupied=this.blocked
   if(!occupied)return false
   const bicycle=this.kind==='bike',r=bicycle?.225:this.radius,extent=bicycle?.586:this.reach
@@ -62,9 +81,9 @@ export class Car implements Vehicle{
   // an overlapping end pull away without waiving clearance at the other end.
   for(let end=-1;end<=1;end++){
    const d=end*extent
-   if(!occupied(x+d*Math.sin(this.angle),y+.106,z+d*Math.cos(this.angle),r,h))continue
+   if(!occupied(x+d*Math.sin(this.angle),y+.106,z+d*Math.cos(this.angle),r,h,undefined,contacts))continue
    const p=this.position
-   if(!occupied(p.x+d*Math.sin(oldAngle),p.y+.106,p.z+d*Math.cos(oldAngle),r,h))return true
+   if(!occupied(p.x+d*Math.sin(oldAngle),p.y+.106,p.z+d*Math.cos(oldAngle),r,h,undefined,contacts))return true
   }
   return false
  }
@@ -126,7 +145,8 @@ export class Car implements Vehicle{
   if(!w.readyAt({x,z})){this.clearMotion();return}
   const {kind,y}=w.surface(x,z,p.y)
   const span=bridge(x,z)
-  if(span&&Math.abs(z+11.8-.019*(x+35))>11.6||!span&&w.solid(x,z,this.kind==='car'?1:.4)||this.kind==='car'&&kind===3||this.obstacle(x,y,z,oldAngle)){
+  this.contacts.clear()
+  if(span&&Math.abs(z+11.8-.019*(x+35))>11.6||!span&&w.solid(x,z,this.kind==='car'?1:.4)||this.kind==='car'&&kind===3||this.obstacle(x,y,z,oldAngle,car&&Math.abs(this.speed)>.01?this.contacts:undefined)){
    if(car)this.hit(Math.abs(this.speed),this.steer,'wall')
    this.angle=oldAngle
    this.speed=Math.max(-t.reverse,-this.speed*t.bounce)
@@ -136,6 +156,19 @@ export class Car implements Vehicle{
   }
   if(kind!==1&&kind!==3&&w.wet(x,z)){this.falls++;this.reset();return}
   if(kind===9&&this.kind==='car'&&Math.abs(this.speed)>t.grass&&w.places.parks.some(poly=>inside(x,z,poly)))this.speed=slow(26)
+  // Only commit a hit once the entire movement was accepted. A blocked
+  // camera, parked car, AI line check or rejected wall step cannot break props.
+  if(this.contacts.size){
+   const sign=Math.sign(this.speed),v=Math.abs(this.speed)
+   for(const prop of this.contacts){
+    if(!w.damage.strike(prop,dx*sign,dz*sign,v))continue
+    const side=(prop.x-p.x)*Math.cos(this.angle)-(prop.z-p.z)*Math.sin(this.angle)
+    this.hit(v*.43,Math.sign(side),'wall')
+   }
+   this.speed*=.985
+   this.velocity.multiplyScalar(.985)
+   this.contacts.clear()
+  }
   p.set(x,y,z)
  }
 }

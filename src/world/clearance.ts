@@ -1,3 +1,5 @@
+import {sites} from './roadNames.json'
+import {breakable,posts,type Breakaways,type Fixture} from './breakaways'
 import {retaining,upperLane} from './grade'
 import {entrances} from './stations'
 import {crossings} from './crossings'
@@ -8,7 +10,7 @@ import type {Parked} from './parking'
 
 type Solid={
  x:number,z:number,bottom:number,top:number,c:number,s:number,
- halfX:number,halfZ:number,round:number,gradeX:number,gradeZ:number,id?:string
+ halfX:number,halfZ:number,round:number,gradeX:number,gradeZ:number,id?:string,prop?:Fixture
 }
 type Obstacle=Solid|Point[]
 const cell=(p:number)=>Math.floor(p/10)
@@ -59,12 +61,12 @@ class Grid{
   this.insert(poly,l,r,n,s)
  }
  // Same local frame as Three's rotation.y. Positions give the base centre.
- at(x:number,y:number,z:number,angle=0,id?:string){
+ at(x:number,y:number,z:number,angle=0,id?:string,prop?:Fixture){
   const c=Math.cos(angle),s=Math.sin(angle)
   const add=(u:number,h:number,v:number,halfX:number,height:number,halfZ:number,round:number,gradeX:number,gradeZ:number)=>{
    const a=x+c*u+s*v,b=z+c*v-s*u
    const w=Math.abs(c)*halfX+Math.abs(s)*halfZ+round,d=Math.abs(c)*halfZ+Math.abs(s)*halfX+round
-   this.insert({x:a,z:b,bottom:y+h,top:y+h+height,c,s,halfX,halfZ,round,gradeX,gradeZ,id},a-w,a+w,b-d,b+d)
+   this.insert({x:a,z:b,bottom:y+h,top:y+h+height,c,s,halfX,halfZ,round,gradeX,gradeZ,id,prop},a-w,a+w,b-d,b+d)
   }
   return {
    box:(u:number,h:number,v:number,width:number,height:number,depth:number,gradeX=0,gradeZ=0)=>
@@ -72,14 +74,19 @@ class Grid{
    post:(u:number,h:number,v:number,radius:number,height:number)=>add(u,h,v,0,height,0,radius,0,0)
   }
  }
- hits(x:number,y:number,z:number,r:number,h:number,ignore?:string){
+ hits(x:number,y:number,z:number,r:number,h:number,ignore?:string,damage?:Breakaways,contacts?:Set<Fixture>){
   for(let i=cell(x-r);i<=cell(x+r);i++)for(let j=cell(z-r);j<=cell(z+r);j++){
    const bin=this.bins.get(i*65536+j)
    if(!bin)continue
    for(const o of bin){
     if(Array.isArray(o)){
      if(touchesWall(o,x,z,r))return true
-    }else if((ignore===undefined||o.id!==ignore)&&touchesBody(o,x,y,z,r,h))return true
+    }else if((ignore===undefined||o.id!==ignore)&&touchesBody(o,x,y,z,r,h)){
+     if(!o.prop||!damage)return true
+     if(damage.get(o.prop.kind,o.prop.x,o.prop.z))continue
+     if(!contacts)return true
+     contacts.add(o.prop)
+    }
    }
   }
   return false
@@ -90,7 +97,7 @@ type Prop=[string,number,number,number,number,number,number?]
 // Match fittings.ts, keeping open-sided structures permeable. A car or bike
 // from the static prop list may have been taken, so only use live stock for it.
 function fitting(grid:Grid,[kind,x,y,z,angle,span,rise=0]:Prop){
- const {box,post}=grid.at(x,y,z,angle)
+ const {box,post}=grid.at(x,y,z,angle,undefined,breakable(kind,x,z))
  switch(kind){
   case 'railing':box(0,-.08,0,span||2.5,1.2,.09,rise/(span||2.5));break
   case 'postbox':post(0,0,0,.27,1.4);break
@@ -210,19 +217,22 @@ function bridges(grid:Grid){
   const base=upperLane(a),end=upperLane(a+3)
   barrier.box(a+1.5,(base+end)/2-7,bank.u,3,8.53,.51,(end-base)/3)
  }
+ for(const prop of posts){
+  const {x,z,kind}=prop
+  const base=grid.at(x,deck(x),z,-.019,undefined,prop)
+  if(kind==='bridgePin')base.post(0,0,0,.086,1.03)
+  else{
+   base.post(0,0,0,.32,1.5)
+   base.post(0,1.5,0,.14,3.1)
+   base.box(0,4.1,0,2.2,1.63,.58)
+   base.post(0,5.2,0,.29,1.02)
+  }
+ }
  const tower=grid.at(3173.07,0,-615.04,-.3721)
  const height=(s:number)=>13.64-.0137*Math.abs(s)-.0115*Math.max(0,s-46)
  for(const sign of [-1,1]){
   for(let u=-120;u<125;u+=10){
    west.box(u,level(u)-.5,sign*12.41,10,1.94,.32,(level(u+5)-level(u-5))/10)
-  }
-  for(let u=-124;u<=124;u+=4)west.post(u,level(u),sign*6.59,.086,1.03)
-  for(let j=0;j<14;j++){
-   const u=(j-6.5)*span/2,v=sign*11.88
-   west.post(u,level(u),v,.32,1.5)
-   west.post(u,level(u)+1.5,v,.14,3.1)
-   west.box(u,level(u)+4.1,v,2.2,1.63,.58)
-   west.post(u,level(u)+5.2,v,.29,1.02)
   }
   // The northern approach meets Tower Bridge Road to the west of
   // the span axis. Match the raked edge of the slab at both ends.
@@ -408,7 +418,7 @@ function planting(places:Places){
 
 function avenue(grid:Grid,w:TileWorld,{trees,lamps}:Planting){
  for(const [x,z,,y] of lamps){
-  const lamp=grid.at(x,y??w.heightAt(x,z),z)
+  const lamp=grid.at(x,y??w.heightAt(x,z),z,0,undefined,breakable('lamp',x,z))
   lamp.post(0,-.1,0,.164,4.1)
   lamp.post(0,3.93,0,.38,1.34)
  }
@@ -431,6 +441,11 @@ function avenue(grid:Grid,w:TileWorld,{trees,lamps}:Planting){
 export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
  const fixed=new Grid()
  bridges(fixed)
+ for(const [x,z,a,,y] of sites){
+  const post=fixed.at(x,y,z,a,undefined,breakable('streetPlate',x,z))
+  post.post(0,0,0,.067,2.68)
+  post.box(0,2.37,0,2.29,.64,.094)
+ }
  for(const c of crossings){
   const g=fixed.at(c.x,0,c.z,-Math.atan2(c.dz,c.dx))
   for(const s of c.piers)g.box(s,-2,0,6.4,c.height(s)+1.13,c.w*2+2.1)
@@ -486,13 +501,13 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
   return g
  }
  let previous:readonly Parked[]|undefined,parked=new Grid(),count=0
- function blocked(x:number,y:number,z:number,radius:number,height:number,ignore?:string){
+ function blocked(x:number,y:number,z:number,radius:number,height:number,ignore?:string,contacts?:Set<Fixture>){
   // parking.update publishes a new nearby array after pickups and returns.
   const stock=vehicles()
   if(stock!==previous||stock.length!==count){
    previous=stock;count=stock.length;parked=fleet(stock)
   }
-  if(guardAt(w,x,y,z,radius,height)||parked.hits(x,y,z,radius,height,ignore)||fixed.hits(x,y,z,radius,height))return true
+  if(guardAt(w,x,y,z,radius,height)||parked.hits(x,y,z,radius,height,ignore)||fixed.hits(x,y,z,radius,height,undefined,w.damage,contacts))return true
   // A tree crown can extend 10.1 m past its owner's tile. Read the actual
   // resident objects, not loaded.size, so an equal-size swap evicts old bins.
   const reach=radius+11
@@ -510,7 +525,7 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
      if(group)avenue(grid,w,group)
      cache.set(tile,grid)
     }
-    if(grid.hits(x,y,z,radius,height))return true
+    if(grid.hits(x,y,z,radius,height,undefined,w.damage,contacts))return true
     const rails=w.pavement(i,j)?.railings
     if(rails&&railings(rails).hits(x,y,z,radius,height))return true
    }

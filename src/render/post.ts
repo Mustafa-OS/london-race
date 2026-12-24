@@ -1,3 +1,4 @@
+import {posts} from '../world/breakaways'
 import {artificial} from './climate'
 import {attribute,cameraProjectionMatrix,cameraViewMatrix,positionGeometry,vec4} from 'three/tsl'
 import {splitBanks} from './sections'
@@ -25,10 +26,8 @@ export async function surroundings(scene:T.Scene,w:TileWorld){
  const eye=cameraViewMatrix.mul(vec4(attribute('bulb','vec3'),1))
  glow.opacityNode=artificial.mul(.62)
  glow.vertexNode=cameraProjectionMatrix.mul(eye.add(vec4(positionGeometry,0)))
- for(const s of [-1,1])for(let i=0;i<14;i++){
-  const x=-35+(i-6.5)*125/7
-  bulbs.push(x,deck(x)+5.12,-11.8+.019*(x+35)+s*11.88)
- }
+ const lamps=posts.filter(p=>p.kind==='bridgeLamp')
+ for(const {x,z} of lamps)bulbs.push(x,deck(x)+5.12,z)
  halos.setAttribute('bulb',new T.InstancedBufferAttribute(new Float32Array(bulbs),3))
  halos.instanceCount=bulbs.length/3
  halos.boundingSphere=new T.Sphere(new T.Vector3(-35,14,-11.8),133)
@@ -37,5 +36,17 @@ export async function surroundings(scene:T.Scene,w:TileWorld){
  scene.add(haze)
  const floor=new T.Mesh(new T.PlaneGeometry(15000,15000),new T.MeshLambertMaterial({color:0x524f46}))
  floor.rotation.x=-Math.PI/2;floor.position.y=-1.1;scene.add(floor)
- return avenues(scene,w)
+ const streets=avenues(scene,w)
+ let revision=0
+ return {...streets,update(p:T.Vector3,dt:number){
+  if(revision!==w.damage.revision){
+   revision=w.damage.revision
+   const attr=halos.getAttribute('bulb')
+   let i=0
+   for(const {x,z,kind} of lamps)if(!w.damage.get(kind,x,z))attr.setXYZ(i++,x,deck(x)+5.12,z)
+   attr.needsUpdate=true
+   halos.instanceCount=i
+  }
+  return streets.update(p,dt)
+ }}
 }

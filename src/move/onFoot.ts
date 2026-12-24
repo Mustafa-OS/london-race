@@ -3,7 +3,8 @@ import {inside,bridge,towerCoords,type TileWorld} from '../world/tiles'
 import type {Mode} from './options'
 import type {Parked} from '../world/parking'
 
-export type Blocked=(x:number,y:number,z:number,r:number,height:number,ignore?:string)=>boolean
+import type {Fixture} from '../world/breakaways'
+export type Blocked=(x:number,y:number,z:number,r:number,height:number,ignore?:string,contacts?:Set<Fixture>)=>boolean
 export type WalkSpace={
  floor(x:number,z:number,ref:number):number|undefined
  blocked:Blocked

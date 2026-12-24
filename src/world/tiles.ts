@@ -1,3 +1,4 @@
+import {Breakaways} from './breakaways'
 import * as T from 'three/webgpu'
 import {onCrossing} from './crossings'
 import {grade,regrade,northRail} from './grade'
@@ -52,6 +53,12 @@ const footbridge=[[840,5.64],[864.6,7.96],[916,10.26],[935,11.19],[967,12.68],[9
 export function guardSpeed(v:number,ready:boolean){return ready?v:Math.sign(v)*Math.max(0,Math.abs(v)-1)}
 export function bridge(x:number,z:number){return x>=-160&&x<=90&&Math.abs(z+11.8-.019*(x+35))<12.8}
 export const deck=(x:number)=>10.59-.000114*(x+40)**2
+// Westminster paving slabs in wetRoad.ts sit 24 cm above the carriageway.
+// Blend over a wheel track to let the chassis climb the kerb smoothly.
+export function bridgeLevel(x:number,z:number){
+ const lateral=Math.abs(z+11.8-.019*(x+35))
+ return deck(x)+.24*T.MathUtils.smoothstep(lateral,8.55,10.29)
+}
 export async function request(path:string){
  const res=await fetch(path)
  if(!res.ok)throw Error(path+' '+res.status)
@@ -105,6 +112,7 @@ export function detailLevel(d:number,previous?:string){
 }
 
 export class TileWorld{
+ readonly damage=new Breakaways()
  loaded=new Map<string,Data>()
  private pending=new Map<string,Promise<void>>()
  private entries:{id:string,x:number,z:number}[]
@@ -302,7 +310,7 @@ export class TileWorld{
  surface(x:number,z:number,previousY=Infinity,motor=false){
   const data=this.loaded.get(key(x,z))
   if(!data)return {y:0,kind:9}
-  if(bridge(x,z))return {y:deck(x),kind:1}
+  if(bridge(x,z))return {y:bridgeLevel(x,z),kind:1}
   const {u:across,s:along}=towerCoords(x,z)
   if(Math.abs(across)<8.7&&along>-163&&along<158)return {kind:1,y:13.64-.0137*Math.abs(along)-.0115*Math.max(0,along-46)}
   const ramp=approach(x,z,across,along,previousY)
