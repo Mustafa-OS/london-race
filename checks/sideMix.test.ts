@@ -1,6 +1,18 @@
 import {expect,test} from 'vitest'
 import {Vector3} from 'three/webgpu'
-import {passing,voice} from '../src/ui/raceAudio'
+import {impactCue,passing,voice} from '../src/ui/raceAudio'
+
+test('door rubs decay quickly and a real crash cuts through repeated contact',()=>{
+ const tap=impactCue(.14,1,.1)!,crash=impactCue(1,.14,.14)!
+ expect(tap.fade).toBeLessThan(.1)
+ expect(tap.volume).toBeLessThan(crash.volume/5)
+ expect(crash.fade).toBeGreaterThan(.6)
+ expect(crash.rate).toBeLessThan(tap.rate)
+ expect(impactCue(.14,.25,.14)).toBeUndefined()
+ expect(impactCue(.29,.41,1)).toBeUndefined()
+ expect(impactCue(1,.025,.12)).toBeUndefined()
+ expect(impactCue(.14,.6,1)).toEqual(tap)
+})
 
 test('relative speed and distance drive the opponent mix on both sides',()=>{
  const player={position:new Vector3(),angle:0,velocity:new Vector3(0,0,-20)}

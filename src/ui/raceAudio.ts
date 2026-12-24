@@ -29,6 +29,14 @@ const engines:Record<string,readonly [number,number,number,number]>={
 }
 export function voice(engine:string){return engines[engine]??engines.V8}
 
+// Repeated door rubbing is one audible contact. Keep the attack of the
+// recording for a light tap and let the debris tail through on a hard hit.
+export function impactCue(strength:number,elapsed:number,previous:number){
+ const s=clamp(strength)
+ if(elapsed<.09||elapsed<.32+.24*previous&&s<previous+.23)return
+ return {volume:.085+1.575*s**1.35,rate:1.31-.5*s,fade:.055+.67*s*s}
+}
+
 // A single bank is shared between all twelve cars. Only the first user
 // gesture starts a context and requests the recordings.
 export function raceAudio(ctx:AudioContext,output:GainNode){
@@ -51,7 +59,7 @@ export function raceAudio(ctx:AudioContext,output:GainNode){
  }
  const left=bounce(.043,-.83),right=bounce(.067,.83)
  let scan=0
- let hit=0,burst=false,next=0
+ let hit=0,burst=false,next=0,lastImpact=-Infinity,severity=0
  for(const key of names){
   void fetch('/art/fx-'+key+'.wav').then(async res=>{
    if(!res.ok)throw Error(String(res.status))
@@ -65,13 +73,18 @@ export function raceAudio(ctx:AudioContext,output:GainNode){
    source.start()
   }).catch(()=>console.warn('Audio sample unavailable',key))
  }
- function play(key:Effect,volume:number,pitch:number,pan=0){
+ function play(key:Effect,volume:number,pitch:number,pan=0,fade?:number){
   const buffer=buffers.get(key)
   if(!buffer)return
   const src=ctx.createBufferSource(),level=ctx.createGain(),stereo=ctx.createStereoPanner()
   src.buffer=buffer;src.playbackRate.value=pitch
   level.gain.value=volume;stereo.pan.value=Math.min(1,Math.max(-1,pan))
   src.connect(level).connect(stereo).connect(bus)
+  if(fade!==undefined){
+   const end=ctx.currentTime+fade
+   level.gain.setValueAtTime(volume,end)
+   level.gain.exponentialRampToValueAtTime(.0001,end+.14)
+  }
   src.start()
  }
  function mix(key:Effect,gain:number,rate:number){
@@ -138,8 +151,11 @@ export function raceAudio(ctx:AudioContext,output:GainNode){
   const impact=car.impact
   if(hit!==impact.id){
    hit=impact.id
-   if(on&&performance.now()-impact.time<280)
-    play('impact',.31+1.35*impact.strength,1.24-.43*impact.strength,-impact.side*.7*Math.cos(listener-car.angle))
+   const cue=impactCue(impact.strength,t-lastImpact,severity)
+   if(on&&cue&&performance.now()-impact.time<280&&buffers.has('impact')){
+    lastImpact=t;severity=impact.strength
+    play('impact',cue.volume,cue.rate,-impact.side*.7*Math.cos(listener-car.angle),cue.fade)
+   }
   }
   if(on&&car.boost.active&&!burst&&t>=next){
    play('boost',.81,1)
