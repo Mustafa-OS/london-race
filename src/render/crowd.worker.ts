@@ -21,6 +21,7 @@ const swatches:Record<string,number[]>={
 export type Baked={
  position:Float32Array,normal:Float32Array,colour:Float32Array,uv:Float32Array,
  near:Uint32Array,mid:Uint32Array,poses:Uint16Array,soles:Float32Array,stride:number,frames:number
+ cheers:Uint16Array,cheerSoles:Float32Array
 }
 
 // The four-component colour stream stores linear albedo (or fold shading)
@@ -190,6 +191,32 @@ function walkingPose(skeleton:T.Skeleton,frame:number,support:number[][],accent:
  }
 }
 
+// Rotate the shoulder and elbow in world space. Wrist and finger
+// transforms follow the original bones. The middle pose keeps elbows
+// away from the body as the idle stance blends into a raised arm.
+function cheer(skeleton:T.Skeleton,frame:number,bias:number){
+ const stage=frame%3
+ const both=frame>=3
+ const reach=stage===0?0:stage===1?-1:1
+ const up=stage===0?.02:.58+.14*reach
+ const arm=both?.57:.83
+ function aim(joint:T.Bone,child:T.Bone,x:number,y:number,z:number){
+  const axis=child.getWorldPosition(new T.Vector3()).sub(joint.getWorldPosition(new T.Vector3()))
+  const rotation=new T.Quaternion().setFromUnitVectors(axis.normalize(),new T.Vector3(x,y,z).normalize())
+  rotation.multiply(joint.getWorldQuaternion(new T.Quaternion()))
+  joint.quaternion.copy(joint.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(rotation))
+ }
+ for(const side of ['L','R']){
+  const sign=side==='L'?1:-1
+  if(!both&&sign*bias<0)continue
+  const wrist=skeleton.getBoneByName('Wrist'+side)!
+  const elbow=wrist.parent! as T.Bone
+  const upper=elbow.parent! as T.Bone
+  aim(upper,elbow,arm*sign,up,.4)
+  aim(elbow,wrist,sign*(stage===0?.28:both?-.18+.15*reach:.52*reach),.98,stage===0?.96:.21)
+ }
+}
+
 // Gaze, inclination and wrist landmarks for each costume. Let the palms
 // rest independently, across each other or on the fabric over the knee.
 const seatedPose:Record<string,[number,number,number[],number[]]>={
@@ -334,8 +361,11 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
  const mixer=new T.AnimationMixer(g.scene)
  const clips:[string,number][]=[['Idle',4],['Walk',16],['Run',12],['StandUp',2],['Interact',2]]
  const stride=2048*Math.ceil(n/2048),frames=clips.reduce((sum,c)=>sum+c[1],0)
- const poses=new Uint16Array(8*stride*frames)
- const soles=new Float32Array(6*frames)
+ // Keep the 36-frame locomotion and transit atlas independent. The
+ // spectator extension lives in adjacent storage for a single GPU upload.
+ clips.push(['Cheer',6])
+ const poses=new Uint16Array(8*stride*(frames+6))
+ const soles=new Float32Array(6*(frames+6))
  const half=T.DataUtils.toHalfFloat
  const hands=p.skeleton.bones.filter(b=>b.name.startsWith('Wrist'))
  const head=p.skeleton.getBoneByName('Head')!,neck=p.skeleton.getBoneByName('Neck')!,chest=p.skeleton.getBoneByName('Chest')!
@@ -347,10 +377,11 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
  let row=0
  for(const [clip,count] of clips){
   const seated=clip==='StandUp',pole=clip==='Interact'
-  const action=mixer.clipAction(g.animations.find(c=>c.name===clip)!)
+  const spectator=clip==='Cheer'
+  const action=mixer.clipAction(g.animations.find(c=>c.name===(spectator?'Idle':clip))!)
   action.play()
   for(let frame=0;frame<count;frame++){
-   const t=seated?0:pole?.5:(frame/count+(clip==='Run'?11/24:0))%1
+   const t=seated||spectator?0:pole?.5:(frame/count+(clip==='Run'?11/24:0))%1
    action.time=action.getClip().duration*t
    mixer.update(0)
    for(let j=0;j<rest.length;j++){
@@ -372,7 +403,7 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
      hand(p.skeleton,'R',new T.Vector3().fromArray(right),false,right[3])
     }else hand(p.skeleton,'R',new T.Vector3(-.198,1.354,.476),true)
    }else{
-    const idle=clip==='Idle'
+    const idle=clip==='Idle'||spectator
     if(clip==='Walk')walkingPose(p.skeleton,frame,support,yaw)
     if(idle){
      // Rest one foot slightly behind the other, keeping both soles down.
@@ -392,6 +423,11 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
       const bend=new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),-angle)
       bend.multiply(elbow.getWorldQuaternion(new T.Quaternion()))
       elbow.quaternion.copy(elbow.parent!.getWorldQuaternion(new T.Quaternion()).invert().multiply(bend))
+     }
+     if(spectator){
+      chest.rotateZ(yaw*(frame%3===1?.18:-.084))
+      head.rotateX(.098)
+      cheer(p.skeleton,frame,yaw)
      }
     }else if(clip==='Walk'){
      const turn=Math.sin(2*Math.PI*t)
@@ -491,14 +527,16 @@ export async function bake(bytes:ArrayBuffer,name:string):Promise<Baked>{
   }
   action.stop()
  }
- return {position:xyz,normal:norm,near,mid,colour,uv,poses,soles,stride,frames}
+ return {position:xyz,normal:norm,near,mid,colour,uv,stride,frames,
+  poses:poses.subarray(0,8*stride*frames),soles:soles.subarray(0,6*frames),
+  cheers:poses.subarray(8*stride*frames),cheerSoles:soles.subarray(6*frames)}
 }
 
 if(typeof self!=='undefined'&&typeof document==='undefined'){
  self.onmessage=async({data:{bytes,name}})=>{
   try{
    const packet=await bake(bytes,name)
-   self.postMessage({packet},{transfer:Object.values(packet).flatMap(v=>typeof v==='number'?[]:[v.buffer])})
+   self.postMessage({packet},{transfer:[...new Set(Object.values(packet).flatMap(v=>typeof v==='number'?[]:[v.buffer]))]})
   }catch(error){self.postMessage({error:String(error)})}
  }
 }

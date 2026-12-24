@@ -1,6 +1,6 @@
 import * as T from 'three/webgpu'
 import {onCrossing} from './crossings'
-import {grade,regrade} from './grade'
+import {grade,regrade,northRail} from './grade'
 import {approach} from './ramps'
 import {underfoot,type Pavement} from './pavement'
 import {atRoads,wallBounds} from './proximity'
@@ -159,6 +159,12 @@ export class TileWorld{
    this.getTile=tileReader()
    if(this.read===request)this.read=path=>this.getTile(path,'hits')
   }
+  // Re-seat the lamp that was surveyed before the rebuilt northern
+  // bridge kerb. Render, reflections and collision share this list.
+  const lamp=places.lamps?.find(([x,z])=>x===3240.99&&z===-828.54)
+  if(lamp){
+   this.places={...places,lamps:places.lamps.map(l=>l===lamp?[3240.27,-828.72,l[2],10.44]:l)}
+  }
   this.entries=index.tiles.map(id=>{const [x,z]=id.split('_').map(Number);return {id,x:x*250,z:z*250}})
  }
  static async create(){
@@ -182,7 +188,10 @@ export class TileWorld{
   this.queue=[]
   for(const {id,d} of list){
    if(d<(this.expanded||!this.visual?850:475)&&!this.pending.has(id)&&!this.loaded.has(id)){
-    this.pending.set(id,retry(()=>this.read('/tiles/'+id+'/collision.bin')).then(data=>{this.loaded.set(id,data)})
+    this.pending.set(id,retry(()=>this.read('/tiles/'+id+'/collision.bin')).then(data=>{
+     if((id==='12_-4'||id==='13_-4')&&data.props)data={...data,props:northRail(data.props)}
+     this.loaded.set(id,data)
+    })
      .catch(e=>{this.failure=e;this.last.x=Infinity}).finally(()=>{this.pending.delete(id)}))
    }else if(d>1000)this.loaded.delete(id)
    if(!this.visual)continue

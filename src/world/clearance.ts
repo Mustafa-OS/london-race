@@ -1,3 +1,4 @@
+import {retaining,upperLane} from './grade'
 import {entrances} from './stations'
 import {crossings} from './crossings'
 import {guardAt} from './quay'
@@ -202,6 +203,12 @@ function bridges(grid:Grid){
  }
  for(const sign of [-1,1])for(const [a,b,y1,y2] of [[-148,-125,8.47,8.9484],[125,225.4,8.6634,6.12]]){
   west.box((a+b)/2,(y1+y2)*.5-.23,sign*12.12,b-a,1.82,.56,(y2-y1)/(b-a))
+ }
+ const bank=retaining
+ const barrier=grid.at(bank.x,0,bank.z,Math.atan2(bank.s,bank.c))
+ for(let a=bank.lo;a<bank.hi;a+=3){
+  const base=upperLane(a),end=upperLane(a+3)
+  barrier.box(a+1.5,(base+end)/2-7,bank.u,3,8.53,.51,(end-base)/3)
  }
  const tower=grid.at(3173.07,0,-615.04,-.3721)
  const height=(s:number)=>13.64-.0137*Math.abs(s)-.0115*Math.max(0,s-46)

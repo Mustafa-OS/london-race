@@ -61,6 +61,17 @@ try{
  await page.keyboard.up('w')
  if(!process.argv.includes('--first')){
   assert.equal(await page.locator('#order li').count(),8)
+  const tower=await page.locator('#order li').evaluateAll(rows=>({
+   position:Number(document.querySelector('#position').textContent),
+   ranks:rows.map(r=>Number(r.firstChild.textContent)),
+   driver:rows.findIndex(r=>r.classList.contains('local'))+1,
+   names:rows.map(r=>r.querySelector('b').textContent),
+   clear:rows.every((r,i)=>!i||r.getBoundingClientRect().top>=rows[i-1].getBoundingClientRect().bottom-.5)
+  }))
+  assert.deepEqual(tower.ranks,[1,2,3,4,5,6,7,8])
+  assert.equal(tower.driver,tower.position)
+  assert.equal(new Set(tower.names).size,8)
+  assert(tower.clear)
   assert.equal(await page.evaluate(()=>window.__game.race.pack.length),7)
   assert(await page.evaluate(()=>window.__game.player.car.boost.charge>0))
   await page.keyboard.down('s')

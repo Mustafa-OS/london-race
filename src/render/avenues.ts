@@ -1,7 +1,7 @@
-import {artificial,night} from './climate'
+import {artificial,night,rain,day} from './climate'
 import * as T from 'three/webgpu'
 import {meadow} from './meadow'
-import {texture,int,mix,vec2,vec3,normalViewGeometry,normalWorldGeometry,positionWorld,cameraViewMatrix} from 'three/tsl'
+import {texture,int,mix,time,smoothstep,positionGeometry,positionLocal,uv,vec2,vec3,normalViewGeometry,normalWorldGeometry,positionWorld,cameraViewMatrix} from 'three/tsl'
 import {cityMaps} from './surfaceAtlas'
 import {outerCrown,outerLeaves} from './grove'
 import type {TileWorld} from '../world/tiles'
@@ -18,6 +18,23 @@ const variations=[9.87,8.16,15.09]
 const mat=new T.Matrix4(),size=new T.Vector3(),c=new T.Color()
 function leafTone(x:number,z:number,r:number){
  return c.setHSL(.186+.109*Math.sin(r),.362,.746+.131*Math.cos(x+z))
+}
+// Sway the tips under the same wind as the rain. Leaves are cut from
+// four atlas cells. Feather their margins to suppress fine lines caused
+// by the bark and neighbouring sprays bleeding through smaller mipmaps.
+function breeze(m:T.MeshStandardNodeMaterial,low:boolean){
+ const p=positionLocal
+ const weight=smoothstep(2.2,8.7,positionGeometry.y)
+ const phase=p.x.mul(.29).add(p.z.mul(.247)).sub(time.mul(1.49))
+ const sway=phase.sin().mul(.052).add(phase.mul(2.62).add(p.y.mul(.86)).sin().mul(.023))
+ const wind=sway.mul(weight).mul(rain.mul(1.36).add(1))
+ m.positionNode=p.add(vec3(wind,wind.mul(.18),wind.mul(-.55)))
+ const coords=uv().mul(vec2(low?4:2,2)).fract().sub(.5).abs()
+ const edge=coords.x.max(coords.y)
+ const opacity=smoothstep(.411,.49,edge).oneMinus()
+ m.opacityNode=low?uv().x.lessThan(.5).select(1,opacity):opacity
+ m.alphaToCoverage=true
+ if(m.map)m.map.anisotropy=4
 }
 function stamp(group:List,matrix:T.Matrix4,tone?:T.Color){
  for(const m of group){
@@ -91,12 +108,15 @@ function trees(scene:T.Scene,w:TileWorld){
     leaf.normalNode=normalViewGeometry
     leaf.color.setRGB(1.024,.902,.823)
     leaf.emissiveNode=texture(m.map!).rgb.mul(vec3(.061,.083,.044)).mul(night.mul(-.91).add(1))
-    if(m.map)m.map.anisotropy=4
+    breeze(leaf,false)
     material=leaf
    }else if(m.name==='Crown'){
-    m.color.setRGB(.895,.944,1.018)
-    m.emissiveMap=m.map;m.emissive.setRGB(.048,.074,.055)
-    m.alphaTest=.334;m.side=T.DoubleSide
+    const canopy=new T.MeshStandardNodeMaterial({map:m.map,vertexColors:true,roughness:.88,side:T.DoubleSide,alphaTest:.321})
+    canopy.normalNode=normalViewGeometry
+    canopy.color.setRGB(.826,.843,.782)
+    canopy.emissiveNode=texture(m.map!).rgb.mul(vec3(.067,.079,.048)).mul(night.mul(-.91).add(1)).mul(day.mul(.37).add(.91))
+    breeze(canopy,true)
+    material=canopy
    }else if(m.name==='Bark'){
     if(!bark){
      const p=positionWorld,maps=cityMaps(),n=normalWorldGeometry

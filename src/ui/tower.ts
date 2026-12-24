@@ -17,14 +17,13 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
  const list=host.querySelector('ol')!,current=host.querySelector('b')!
  const rows=[...lineup,null].map((d,i)=>{
   const row=document.createElement('li')
-  if(!d)row.className='local'
   row.innerHTML='<strong></strong><i></i><b></b><span></span>'
-  if(d)row.style.setProperty('--livery','#'+d.paint)
+  row.children[0].textContent=String(i+1).padStart(2,'0')
   list.append(row)
   const label=document.createElement('div')
   label.hidden=true;label.innerHTML='<b></b><span></span>'
   if(d)layer.append(label)
-  return {row,label,slot:i}
+  return {row,label,driver:-2}
  })
  const v=new Vector3()
  let next=0
@@ -38,14 +37,20 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
   current.textContent=String(pos)
   for(const [index,a] of order.entries()){
    const self=a.k<0
-   const slot=rows[self?rows.length-1:a.k]
-   const {row,label}=slot
-   const rank=String(index+1).padStart(2,'0')
-   if(slot.slot!==index||!row.style.transform){
-    row.style.transform='translateY('+index*100+'%)'
-    slot.slot=index
-    row.children[0].textContent=label.children[0].textContent=rank
-    row.children[2].textContent=label.children[1].textContent=a.name
+   // The rows are fixed rank slots. Move names and paint chips together
+   // so consecutive passes can never animate through each other's text.
+   const slot=rows[index],row=slot.row
+   if(slot.driver!==a.k){
+    slot.driver=a.k
+    row.classList.toggle('local',self)
+    row.children[2].textContent=a.name
+    if(self)row.style.removeProperty('--livery')
+    else{
+     row.style.setProperty('--livery','#'+lineup[a.k].paint)
+     const label=rows[a.k].label
+     label.children[0].textContent=String(index+1).padStart(2,'0')
+     label.children[1].textContent=a.name
+    }
    }
    const d=a.metres-points
    const gap=self?'':a.time<Infinity?'Finished':Math.abs(d)<.5?'Level':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
@@ -68,11 +73,14 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
    if(v.z<0||v.z>1||Math.abs(v.x)>.943||v.y>.67||v.y<-.65)continue
    const x=(v.x+1)*innerWidth*.5
    let y=(1-v.y)*innerHeight*.5
-   if(x>innerWidth*.785&&y<innerHeight*.38)continue
    const w=Math.min(124,innerWidth*.126)
    const h=Math.max(23,Math.min(37,innerWidth*.021))
    const initial=y
    for(let n=0;n<3&&occupied.some(p=>Math.abs(p.x-x)<w&&Math.abs(p.y-y)<h);n++)y-=h
+   // Reserve the timing panel after stacking. Lifting a second name
+   // above another car can otherwise move it into the bottom two rows.
+   if(x+w*.5>innerWidth*(innerWidth<600?.68:.79)&&y-h<innerHeight*.41)continue
+   if(x-w*.5<innerWidth*.27&&y-h<innerHeight*.2)continue
    if(y<innerHeight*(innerHeight<510?.35:.225)&&Math.abs(x-innerWidth*.5)<innerWidth*.114)continue
    if(y<innerHeight*.14||initial-y>2.1*h)continue
    occupied.push({x,y})

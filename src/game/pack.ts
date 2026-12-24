@@ -60,6 +60,41 @@ export function grid(s:Survey,mode:Mode,wet=0){
  })
 }
 export type Pack=ReturnType<typeof grid>
+// Reserve actual car footprints before the countdown. On a bow or
+// a one-way street a rigid two-wide formation can put both cars in
+// the same space. Move the next slot forward to clear the rear wing.
+export function stageGrid(s:Survey,pack:Pack,clear:(x:number,z:number,angle:number,k:number)=>boolean){
+ const parked:Pack=[]
+ let last=0
+ for(const car of [...pack].sort((a,b)=>a.slot-b.slot)){
+  const start=Math.max(last+1.24,car.slot)
+  function reserve(m:number,d:number,check:boolean){
+   const pos=racingPoint(s,m,0,d)
+   for(const b of parked){
+    const x=pos.x-b.x,z=pos.z-b.z
+    if(Math.hypot(x,z)>6)continue
+    const diff=Math.abs(Math.sin(pos.angle-b.angle))
+    const overlap=(a:number)=>Math.abs(x*Math.sin(a)+z*Math.cos(a))<5.26+diff&&
+     Math.abs(x*Math.cos(a)-z*Math.sin(a))<2.29+2.29*diff
+    if(overlap(b.angle)&&overlap(pos.angle))return false
+    if(m-b.metres<4.98&&Math.abs(d-b.shift)<2.2)return false
+   }
+   if(check&&!clear(pos.x,pos.z,pos.angle,car.k))return false
+   Object.assign(car,pos,{metres:m,shift:d,slot:m,lane:Math.sign(d)||car.lane})
+   parked.push(car);last=m
+   return true
+  }
+  let placed=false
+  for(let i=0;i<17&&!placed;i++){
+   for(const offset of [1.47,1.17,.74,.35,0,-.74,-1.17,-1.47]){
+    if(reserve(start+i*.5,car.lane*offset,true)){placed=true;break}
+   }
+  }
+  // If the road surface data has not yet arrived, the course spline
+  // still gives a safe single-file gap behind the next driver.
+  if(!placed)reserve(Math.max(start,last+6.5),0,false)
+ }
+}
 type Player={metres:number,x:number,z:number,speed:number}
 const clamp=(x:number,limit:number)=>Math.max(-limit,Math.min(limit,x))
 export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Player){

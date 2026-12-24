@@ -2,7 +2,8 @@ import type {Margin} from './verge'
 import * as T from 'three/webgpu'
 import {walkCycle} from '../render/pedestrianStride'
 import {crowd,luggage,rigOf,type CrowdMember} from '../render/crowd'
-import {bridge,deck,type TileWorld} from './tiles'
+import {approach} from './ramps'
+import {bridge,deck,towerCoords,type TileWorld} from './tiles'
 import {crossings as spans} from './crossings'
 import {clearance} from './clearance'
 import {signalPhase} from './fittings'
@@ -50,11 +51,21 @@ function ground(w:TileWorld,x:number,z:number,crossing=false):Sample|undefined{
  }
  // The approach slabs run above the riverbank mesh. Keep people on
  // the coping level instead of the lower quay directly underneath.
- if(x>=-183&&x<=185&&abs(z-axis(x))<=12.39&&w.readyAt({x,z})){
+ if(x>=-183&&x<=190.4&&abs(z-axis(x))<=12.39&&w.readyAt({x,z})){
   const edge=abs(z-axis(x))
   if(edge<9.64||edge>11.68)return
-  const slopeX=x< -160?.4784/23:-2.3834/95
+  const slopeX=x< -160?.4784/23:-2.5434/100.4
   return {y:(x< -160?8.9484+slopeX*(x+160):8.6634+slopeX*(x-90))+.14,finish:14,slopeX,slopeZ:0}
+ }
+ if(x>3080&&x<3280&&z> -851&&z< -439){
+  const {u,s}=towerCoords(x,z)
+  const local=u-(s< -163?(s+163)*12.72/69:0)
+  if(s>=-232&&s<=174&&abs(local)<8.66){
+   if(abs(local)<6.16||abs(local)>7.98)return
+   const y=approach(x,z,u,s)??w.surface(x,z).y
+   const slope=s< -163?1.2369/69:s>158?-.3574/16:s<0?.0137:s<=46?-.0137:-.0252
+   return {y:y+.14,finish:14,slopeX:-.36356*slope,slopeZ:.93156*slope}
+  }
  }
  const p=w.contact(x,z)
  if(!p||abs(p.slopeX)>.42||abs(p.slopeZ)>.42)return
@@ -466,12 +477,15 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
   return true
  }
  function travel(a:Member,dt:number,car?:Volume){
+  const last=a.cheering??0
+  a.cheering=0
   if(bridge(a.x,a.z)&&onBridge(a,dt)||dodge(a,dt)){a.checked=0;return}
   if(car&&!a.crossing&&pass(a,dt,car))return
   // Some bystanders pause to watch the field go by. Keep stepping
   // aside for stray cars before entering the spectator stance.
   if(closed&&a.id%3!==0&&closed(a.x,a.z)<14**2&&sq(ux-a.x,uz-a.z)<46**2){
    idle(a,dt);a.checked=0
+   if(a.pace<.47&&hash(a.id+51)<.62)a.cheering=last+dt
    a.yaw+=angle(atan2(ux-a.x,uz-a.z)-a.yaw)*(1-Math.exp(-dt*5))
    return
   }

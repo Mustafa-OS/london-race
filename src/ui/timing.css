@@ -15,7 +15,7 @@ aside #placing{top:3.75vh;right:3.2vw;width:clamp(157px,14.5vw,272px);font:600 c
 #placing #position{font:italic 800 3.3em/.94 Arial;letter-spacing:-.05em;margin-right:.14em}
 #placing .leader span{margin-right:.58em;font-size:1.36em;letter-spacing:0}
 #order{list-style:none;margin:0;padding:0;position:relative;height:calc(8 * var(--row));color:#fff;border-radius:5px;overflow:hidden;background:linear-gradient(107deg,#08121de3,#101d2c82)}
-#order li{display:flex;align-items:center;height:var(--row);position:absolute;top:0;width:100%;border-bottom:1px solid #fff2;transition:transform .18s ease-out;padding:0 .72em;gap:.64em;font-variant-numeric:tabular-nums}
+#order li{display:flex;align-items:center;height:var(--row);width:100%;border-bottom:1px solid #fff2;padding:0 .72em;gap:.64em;font-variant-numeric:tabular-nums}
 #order li b{font-weight:600}
 #order li strong{font-weight:650;opacity:.8;font-size:.82em}
 #order li i{background:var(--livery);height:.8em;width:4px;transform:skew(-13deg)}
@@ -51,4 +51,4 @@ aside #timing #completed{height:3px;margin-top:10px;background:#06142666;border-
 [data-view=finish] #standings div{padding:.65vh 0}
 [data-view=finish] nav{margin-top:1.25vh;padding-top:.6vh}
 @media(max-width:850px){#timing #towards{max-width:7.3em}#placing{width:139px}#hud #notes{left:50%}#boost{width:176px}#placing .leader{font-size:.72em}}
-@media(prefers-reduced-motion:reduce){#order li,#completed i{transition:none}}
+@media(prefers-reduced-motion:reduce){#completed i{transition:none}}

@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {retaining,upperLane,wallBlocks} from './grade'
 import {palette} from './palette'
 // Measured centreline tie-ins to dry street level. The river edge on the DTM
 // includes quays several metres below these two decks.
@@ -77,9 +78,9 @@ export function ramps(material:T.Material,wet:T.Material){
   const length=Math.abs(r.start-r.stop)
   // The two-lane Palace approach is offset three metres towards the
   // Embankment. Fan its kerbs into the deck before the cycle separators.
-  const fan=!r.tower&&r.stop<0
-  const kerb=r.width-(r.tower?2.86:3.15)
-  const edgeAt=(sign:number,t:number)=>sign*kerb+(sign*(5-kerb)-3.016)*t
+  const north=!!r.skew,fan=north||!r.tower&&r.stop<0
+  const kerb=north?5.07:r.width-(r.tower?2.86:3.15)
+  const edgeAt=(sign:number,t:number)=>north?sign*(kerb+(3.27-kerb)*t):sign*kerb+(sign*(5-kerb)-3.016)*t
   const edgePaint=0xf36956
   function taper(sign:number,u:number,v:number,h:number,k:number,col:number,walk=false){
    const i=pos.length/3
@@ -91,14 +92,22 @@ export function ramps(material:T.Material,wet:T.Material){
    indices.push(i,i+1,i+2,i+1,i+3,i+2)
   }
   if(fan){
-   const i=pos.length/3
-   for(const t of [0,1])for(const sign of [-1,1])vertex(t,edgeAt(sign,t),0,0x1c1c21)
-   indices.push(i,i+1,i+2,i+1,i+3,i+2)
+   if(north){
+    // Retain the full asphalt deck up to the structural kerbs at
+    // 5.79 m. The approach footways extend over it in a shallow taper.
+    const deckEdge=r.width-2.86
+    strip(-deckEdge,deckEdge,0,0,0x1c1c21)
+    for(const sign of [-1,1])strip(sign*deckEdge,sign*deckEdge,0,-.53,0x756051)
+   }else{
+    const i=pos.length/3
+    for(const t of [0,1])for(const sign of [-1,1])vertex(t,edgeAt(sign,t),0,0x1c1c21)
+    indices.push(i,i+1,i+2,i+1,i+3,i+2)
+   }
    // Leave the two new lanes undivided through the flare.
-   for(let j=0;j<4;j++){
+   for(let j=0;j<Math.floor((length+1)/6);j++){
     const k=pos.length/3
     for(const t of [(j*6+.57)/length,(j*6+2.92)/length]){
-     for(const u of [-.064,.064])vertex(t,-3.016*t+u,.018,0xddd9cf)
+     for(const u of [-.064,.064])vertex(t,(north?0:-3.016*t)+u,.018,0xddd9cf)
     }
     indices.push(k,k+1,k+2,k+1,k+3,k+2)
    }
@@ -156,6 +165,16 @@ export function ramps(material:T.Material,wet:T.Material){
   const n=Math.round(Math.abs(r.stop-r.start)/6)
   for(let i=0;i<n;i++)strip(-.07,.07,.02,.02,0xafa999,(i+.26)/n,(i+.74)/n)
  }
+ const {c,s,x,z}=retaining
+ wallBlocks((a,b,u,w,base,cap,col)=>{
+  const start=pos.length/3
+  for(const along of [a,b])for(const h of [base,cap])for(const offset of [u-w/2,u+w/2]){
+   pos.push(x+c*along+s*offset,upperLane(along)+h,z-s*along+c*offset)
+   rgb.push(col>>16,col>>8&255,col&255,255)
+  }
+  for(const [p,q,r,t] of [[0,1,3,2],[4,5,7,6],[0,4,6,2],[1,5,7,3],[2,6,7,3],[0,4,5,1]])
+   indices.push(start+p,start+q,start+r,start+p,start+r,start+t)
+ })
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  const color=Uint8Array.from(rgb),index=Uint32Array.from(indices)

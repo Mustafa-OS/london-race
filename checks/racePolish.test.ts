@@ -1,5 +1,8 @@
 import {expect,test} from 'vitest'
-import {grade,regrade} from '../src/world/grade'
+import {grid,stageGrid} from '../src/game/pack'
+import {compose} from '../src/ui/podium'
+import {garage} from '../src/game/garage'
+import {grade,regrade,northRail} from '../src/world/grade'
 import {unpack} from '../src/world/readTile'
 import {underfoot} from '../src/world/pavement'
 import {readFileSync} from 'node:fs'
@@ -10,6 +13,46 @@ import {survey} from '../src/game/rounds'
 import {signsFor} from '../src/render/bends'
 import {steering} from '../src/move/pedals'
 
+test('the countdown fits all seven rivals on constrained and wide starts',()=>{
+ const s=survey([[0,0],[0,-170]])
+ for(const width of [.5,1.2,1.8]){
+  const pack=grid(s,'Expert')
+  stageGrid(s,pack,x=>Math.abs(x)<=width)
+  expect(pack.length).toBe(7)
+  for(const a of pack){
+   expect(Math.abs(a.x)).toBeLessThanOrEqual(width)
+   for(const b of pack){
+    if(a===b)continue
+    expect(Math.abs(a.x-b.x)>=2.29||Math.abs(a.z-b.z)>=5.26).toBe(true)
+   }
+  }
+ }
+})
+
+test('the replacement parapet supersedes the old fence only on the deck',()=>{
+ const quay:['railing',number,number,number,number,number]=['railing',3255.5,8.034,-841.25,-1.67,2.53]
+ const p=northRail([quay,['railing',3239.66,10.223,-829.6,1.4676,2.537,.189],
+  ['railing',3251.05,9.284,-836.38,-1.67,2.523,-.019]])
+ expect(p).toHaveLength(2)
+ expect(p[0]).toBe(quay)
+ expect(p[1][2]).toBeCloseTo(10.265,2)
+ expect(p[1][6]).toBeGreaterThan(.04)
+})
+
+test('all finish camera angles fit all four corners of each car beside the results',()=>{
+ for(const car of garage)for(const yaw of [.692,-.692,.384,-.384,2.61,-2.61,0,Math.PI]){
+  for(const aspect of [4/3,16/9,21/9]){
+   const {half,offset}=compose(car.w,car.l,yaw,7.77,aspect)
+   const c=Math.cos(yaw),s=Math.sin(yaw)
+   for(const u of [-car.w,car.w])for(const v of [-car.l,car.l]){
+    const projected=((u*c-v*s)/(7.77-u*s-v*c)-offset)/half
+    const screen=(1+projected)/2
+    expect(screen).toBeGreaterThan(.411)
+    expect(screen).toBeLessThan(.964)
+   }
+  }
+ }
+})
 test('sector comparisons measure each part independently across a retraced circuit',()=>{
  const times=sectors(10,2,[5,6,10,16,19,25])
  const events=[4,6,11,17,21,26]

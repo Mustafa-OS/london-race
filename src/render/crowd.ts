@@ -4,7 +4,7 @@ import type {Baked} from './crowd.worker'
 
 export type CrowdMember={
  x:number,y:number,z:number,yaw:number,scale:number,style:number,
- phase:number,pace:number,slopeX?:number,slopeZ?:number,pose?:'seated'|'pole',carrying?:boolean
+ phase:number,pace:number,cheering?:number,slopeX?:number,slopeZ?:number,pose?:'seated'|'pole',carrying?:boolean
 }
 // Return a floor origin for a rider's right hand around a 34 mm pole.
 export function poleStance(xPole:number,zPole:number,yaw:number,scale=.94){
@@ -21,7 +21,7 @@ export function luggage(style:number){
 }
 // First frame of each sequence baked in crowd.worker.ts. Each frame
 // consumes one block of positions followed by a block of normals.
-const walkStart=4,runStart=20,seatStart=32,poleStart=34
+const walkStart=4,runStart=20,seatStart=32,poleStart=34,cheerStart=36
 const swatches=[
  [0x234169,0x933e34,0xb6894e,0x1d615e,0x454c58,0x8b6444,0xd8cfbf,0x7b3e56,0x89758c,0x24364b,0x9db1b9,0x3d5547],
  [0x4f4250,0x27354b,0x403e42,0x5a564b,0x243945,0x222329,0x3e4549,0x493433,0x214446,0x30364a],
@@ -180,7 +180,8 @@ function tailoring(){
 // Indexed geometry uses the original vertex number at both levels. Each
 // frame occupies consecutive rows for position, followed by its normals.
 function appearance(b:Baked,face:T.Texture){
- const atlas=new T.DataTexture(b.poses,2048,b.poses.length/8192,T.RGBAFormat,T.HalfFloatType)
+ const frames=new Uint16Array(b.poses.buffer,b.poses.byteOffset,b.poses.length+b.cheers.length)
+ const atlas=new T.DataTexture(frames,2048,frames.length/8192,T.RGBAFormat,T.HalfFloatType)
  atlas.needsUpdate=true
  const m=new T.MeshStandardNodeMaterial({roughness:.78})
  const centre=attribute('feet','vec4'),pose=attribute('pose','vec4')
@@ -252,7 +253,7 @@ async function loadPeople(){
     position:new T.BufferAttribute(b.position,3),normal:new T.BufferAttribute(b.normal,3),
     pigment:new T.BufferAttribute(b.colour,4),uv:new T.BufferAttribute(b.uv,2)
    }
-   costumes.push({stride:b.stride,soles:b.soles,material:appearance(b,face),attributes,
+   costumes.push({stride:b.stride,soles:new Float32Array(b.soles.buffer,b.soles.byteOffset,b.soles.length+b.cheerSoles.length),material:appearance(b,face),attributes,
     near:new T.BufferAttribute(b.near,1),mid:new T.BufferAttribute(b.mid,1)})
   }
   return costumes
@@ -295,6 +296,15 @@ function batch(b:Costume,near:boolean,capacity:number){
   let one=base+f,two=base+(f+1)%n,t=phase-f
   if(p.pose){
    one=p.pose==='seated'?seatStart:poleStart;two=one+1;t=.5-.5*Math.cos(2*Math.PI*cycle)
+  }else if(p.cheering&&p.pace<.47){
+   const start=cheerStart+(p.style%3===0?3:0)
+   const arm=2*T.MathUtils.smoothstep(p.cheering,0,.45)
+   if(arm<1){one=0;two=start;t=arm}
+   else if(arm<2){one=start;two=start+1;t=arm-1}
+   else{
+    one=start+1;two=start+2
+    t=.5-.5*Math.cos((p.cheering-.45)*(7.2+(p.style%13)*.35))
+   }
   }else if(!idle&&p.pace<.9){
    one=Math.floor(cycle*4)%4;two=walkStart+Math.round(phase)%16
    t=T.MathUtils.smoothstep(p.pace,.12,.9)

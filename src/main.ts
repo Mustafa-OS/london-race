@@ -105,7 +105,7 @@ async function start(){
   open:life.open
  })
  touchControls(pad,race.recover,()=>tip(player.cameraView()))
- const podium=resultCamera(camera,player.car)
+ const podium=resultCamera(camera,player)
  const wide=matchMedia('(min-width:960px) and (min-height:600px) and (min-aspect-ratio:4/3)')
  const studio=showroom(player,camera,race,map.getRoads)
  async function prepareVehicles(){

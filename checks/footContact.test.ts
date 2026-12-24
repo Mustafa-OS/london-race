@@ -11,6 +11,21 @@ test('street and platform shoes land, stay planted in world space and clear the 
  for(const file of models){
   const b=await bake(Uint8Array.from(readFileSync(folder+file)).buffer,file.slice(0,-4))
   const half=DataUtils.fromHalfFloat
+  // Validate both cheering gestures for every body. Hands must rise above
+  // the head while shoes remain on the floor throughout the transition.
+  expect(b.cheers.length).toBe(6*8*b.stride)
+  expect(b.cheers.byteOffset).toBe(b.poses.byteLength)
+  expect(b.cheers.buffer).toBe(b.poses.buffer)
+  expect(b.cheerSoles.buffer).toBe(b.soles.buffer)
+  for(let f=0;f<6;f++){
+   expect(b.cheerSoles[6*f+1],file).toBeLessThan(.025)
+   expect(b.cheerSoles[6*f+4],file).toBeLessThan(.025)
+   if(f%3===0)continue
+   let top=0
+   for(let i=0;i<b.position.length/3;i++)top=Math.max(top,half(b.cheers[f*8*b.stride+4*i+1]))
+   expect(top,file).toBeGreaterThan(1.81)
+   expect(top,file).toBeLessThan(2.48)
+  }
   const walk=4 // four idle samples precede the sixteen walking poses
   let minGap=Infinity,drift=0
   const soles=[0,0],toe=new Vector3(),root=new Vector3()

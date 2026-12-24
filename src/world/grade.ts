@@ -28,11 +28,54 @@ export function grade(x:number,z:number,y:number){
   const u=(x+1979.7)*.6113+(z+249.9)*.7914
   if(s> -7&&s<68&&Math.abs(u)<5.65){
    const weight=feather(-7,1,s)*feather(68,50,s)*feather(5.65,3.43,Math.abs(u))
-   const line=16.34-.0285*s+.014*Math.max(0,s-33)
+   const line=upperLane(s)
    return y+weight*(line-y)
   }
  }
  return y
+}
+
+
+// The two surfaces diverge at Hyde Park Corner. Keep the collision,
+// rendered parapet and the upper lane on the same local coordinates.
+export const retaining={x:-1979.7,z:-249.9,c:.7914,s:.6113,u:3.49,lo:-4,hi:59}
+export const upperLane=(s:number)=>16.34-.0285*s+.014*Math.max(0,s-33)
+export function wallBlocks(put:(a:number,b:number,u:number,w:number,low:number,high:number,colour:number)=>void){
+ const {u,lo,hi}=retaining
+ for(let a=lo;a<hi;a+=3){
+  put(a,a+2.996,u,.47,-7,.42,0x756051)
+  put(a,a+2.996,u,.51,.42,.513,0xa6977b)
+  put(a,a+2.996,u,.49,.02,.151,0x807465)
+  for(const h of [.587,1.237,1.366])put(a,a+3,u,.076,h,h+.062,0x133630)
+  for(let i=0;i<16;i++){
+   const s=a+i*.1875
+   put(s,s+(i?.029:.083),u,i?.034:.108,.496,i?1.25:1.48,0x133630)
+  }
+  put(a-.038,a+.122,u,.155,1.48,1.533,0x847562)
+  put(a+.173,a+.43,u-.242,.02,.268,.342,0xdbba65)
+ }
+}
+
+// At the north abutment the original roadside fence and the new deck
+// parapet overlap. Keep the lower quay fencing independent and seat each
+// surviving bay by its two ends so neighbouring tops meet on a slope.
+type Fixture=[string,number,number,number,number,number,number?]
+export function northRail(props:Fixture[]){
+ return props.flatMap<Fixture>(p=>{
+  const [kind,x,y,z,a,length,rise=0]=p
+  if(kind!=='railing'||x<3235||x>3256||z< -878||z> -804||y<8.55)return [p]
+  const s=-.36356*(x-3173.07)+.93156*(z+615.04)+232
+  const u=.93156*(x-3173.07)+.36356*(z+615.04)+12.72-s*.18435
+  if(Math.abs(u)>8.6||s< -34)return [p]
+  if(s>0)return []
+  function end(sign:number){
+   const t=s-(.36356*Math.cos(a)+.93156*Math.sin(a))*length*.5*sign
+   const h=y+rise*.5*sign
+   return h+feather(-35,-8,t)*(10.31+.01792*t-h)
+  }
+  const l=end(-1),r=end(1)
+  return [[kind,x,(l+r)*.5,z,a,length,r-l]]
+ })
 }
 
 // Contact triangles share these buffers. Their XZ index is unchanged.
