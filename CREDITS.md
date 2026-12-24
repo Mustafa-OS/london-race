@@ -118,6 +118,6 @@ Quaternius supplied the neutral idle, walk, run, interact and wave clips. The pr
 
 ## London Race opening artwork and race effects
 
-Original Westminster title illustration created with OpenAI ImageGen for London Race. The event photographs are captures from the game in Chrome, including the London data and artwork credited above. The launch illustration is separate from gameplay.
+The title and event photographs are captures from the game in Chrome, including the London data and artwork credited above. The cover uses the Normal preset and an in-game camera on Westminster Bridge.
 
 Original non-musical sound effects created with OpenAI Sound for this project. The eight recordings under public/art/fx-*.wav cover idle, V8, V12, electric motor, impact, boost, skid and tyre spray. The clips are trimmed, looped where applicable and mixed by the game.
