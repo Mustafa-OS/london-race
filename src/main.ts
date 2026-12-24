@@ -1,3 +1,5 @@
+import {localSigns} from './ui/locality'
+import {roadPlates} from './render/roadPlates'
 import {contactSparks} from './render/impact'
 import {friendRaces} from './online/friends'
 import {resultCamera} from './ui/podium'
@@ -96,6 +98,7 @@ async function start(){
   if(e.code==='KeyB'&&!e.repeat&&state.screen==='drive')tip(player.cameraView())
  })
  const map=mapUI(scene,player)
+ const where=localSigns(world,map.getRoads),plates=roadPlates(scene,world)
  const bays=parking(scene,world,player)
  const piers=jetty(scene,world)
  const frontages=stationEntrances(scene,world)
@@ -105,7 +108,7 @@ async function start(){
  let movementReady=false,opening:Promise<void>|undefined
  const race=events(scene,player,map,{
   ready:launchCity,
-  reset(path){life.reset(path);bays.update(player.car.position);lamps.reset()},
+  reset(path){where.reset();life.reset(path);bays.update(player.car.position);lamps.reset()},
   open:life.open
  })
  touchControls(pad,race.recover,()=>tip(player.cameraView()))
@@ -210,6 +213,10 @@ async function start(){
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
    const car=player.car
+   if(active){
+    plates(car.position)
+    where.update(car.position.x,car.position.z,car.angle,performance.now(),!race.current||race.elapsed>.2)
+   }
    if(active){map.discover();frontages(car.position);piers.update(car.position);bays.update(car.position)}
    if(active){
     let nearest=Infinity,place=''

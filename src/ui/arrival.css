@@ -1,0 +1,13 @@
+#district{position:absolute;left:3.75vw;bottom:calc(6.8vh + min(23vh,19vw));max-width:26vw;display:grid;justify-items:start;gap:.48em;color:white;pointer-events:none;font:600 clamp(12px,1.04vw,22px)/1.1 "Bahnschrift","Segoe UI",sans-serif;text-shadow:0 1px 3px #061020b5}
+#hud:not([data-racing]) #district{bottom:17vh}
+#roadLabel,#arrival{display:flex;align-items:center;gap:.62em;background:linear-gradient(100deg,#041528cb,#07192c91);padding:.48em .86em;box-shadow:0 1px 0 #ffffff42 inset}
+#roadLabel i{width:.62em;height:.62em;transform:rotate(45deg);border:2px solid #61f6ff;box-shadow:0 0 5px #002136}
+#arrival{background:linear-gradient(100deg,#081931e6,#09223999);border-left:.24em solid #5fe5ff;animation:enterArea 3.42s both}
+#arrival canvas{width:3.1em;height:3.1em;flex:none}
+#arrival small{display:block;color:#7af2ff;text-transform:uppercase;letter-spacing:.16em;font-size:.72em}
+#arrival strong{display:block;margin-top:.16em;font-size:1.39em;font-weight:800;letter-spacing:-.025em;transform:skew(-6deg)}
+@keyframes enterArea{0%{opacity:0;transform:translateX(-1em)}9%,85%{opacity:1;transform:none}100%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#arrival{animation:none}}
+@media(max-width:800px),(max-height:520px){#district{font-size:10px;max-width:29vw;gap:3px}#arrival strong{font-size:1.16em}#arrival canvas{width:2.5em;height:2.5em}}
+@media(pointer:coarse){#hud #district{bottom:calc(7vh + clamp(48px,13.4vh,90px) + min(25vh,16vw))}}
+@media(orientation:portrait){#hud #district{bottom:calc(27.5vh + 23vw);max-width:45vw}}
