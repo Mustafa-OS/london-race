@@ -41,8 +41,8 @@ class Spring{
  }
 }
 
-export function suspension(mode:Model,platform:T.Group,body:T.Group,axles:T.Group[]){
- const d=dimensions[mode],track=d.w-.131
+export function suspension(mode:Model,platform:T.Group,body:T.Group,axles:T.Group[],d=dimensions[mode]){
+ const track=d.w-.131
  const pitch=new Spring(),roll=new Spring(),heave=new Spring()
  const stiffness={sport:21,hatch:16,taxi:13,electric:14}[mode]
  const last=new T.Vector3(Infinity,0,0)

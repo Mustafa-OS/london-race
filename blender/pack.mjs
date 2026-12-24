@@ -29,7 +29,7 @@ async function batch(doc,name){
 for(const name of process.argv.slice(2)){
  if(!/^[a-z0-9-]+$/.test(name))throw Error('asset name')
  const doc=await io.read('checks/out/'+name+'.glb')
- if(!['hatch','sport','electric','taxi','bus','proof'].includes(name))await batch(doc,name)
+ if(!name.startsWith('gt-')&&!['hatch','sport','electric','taxi','bus','proof'].includes(name))await batch(doc,name)
  await doc.transform(meshopt({encoder:MeshoptEncoder,level:'high',quantizePosition:16}))
  const path='public/art/'+name+'.glb'
  await io.write(path,doc)

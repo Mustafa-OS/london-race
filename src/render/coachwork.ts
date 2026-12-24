@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {buildSpec,type Design} from '../game/garage'
+import {lacquer} from './lacquer'
 import {loader} from './westminster'
 
 export const dimensions={
@@ -8,7 +10,7 @@ export const dimensions={
  taxi:{w:.957,l:2.354,axle:1.532,r:.374,rear:.59,front:.349,light:.868,reg:'LR  33  SF'}
 }
 export type Model=keyof typeof dimensions
-const cached=new Map<Model,Promise<T.Group>>()
+const cached=new Map<string,Promise<T.Group>>()
 
 let drops:T.DataTexture
 // Raised drops in the clear coat, in body space so that they travel with the car.
@@ -76,12 +78,13 @@ function plate(id:string,front:boolean){
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
  return new T.MeshStandardMaterial({map:tex,roughness:.347,metalness:.12})
 }
-export async function coachwork(name:Model){
- if(!cached.has(name))cached.set(name,loader.loadAsync('/art/'+name+'.glb').then(g=>g.scene))
- const raw=(await cached.get(name)!).clone(),low=new T.Group(),body=new T.Group()
+export async function coachwork(name:Model,design?:Design){
+ const key=design?'gt-'+design.id:name
+ if(!cached.has(key))cached.set(key,loader.loadAsync('/art/'+key+'.glb').then(g=>g.scene).catch(e=>{cached.delete(key);throw e}))
+ const raw=(await cached.get(key)!).clone(),low=new T.Group(),body=new T.Group()
  const shell=raw.getObjectByName('Shell')!,lamp:T.MeshStandardMaterial[]=[]
  const wheels:T.Group[]=[]
- const d=dimensions[name]
+ const d=design?buildSpec(design):dimensions[name]
  for(const o of [...raw.children]){
   if(o.name.startsWith('Park')){low.add(o);continue}
   if(o.name.startsWith('Tyre')){
@@ -98,7 +101,8 @@ export async function coachwork(name:Model){
    const m=o.material as T.MeshStandardMaterial
    o.castShadow=o.receiveShadow=true
    if(m.name==='Paint'||m.name==='Glass'){
-    o.material=coated(m,o.geometry,m.name==='Glass')
+    const coat=coated(m,o.geometry,m.name==='Glass')
+    o.material=design?lacquer(coat,m.name==='Glass'):coat
     if(m.name==='Glass'){o.castShadow=false;o.renderOrder=2}
    }
    if(m.name==='Tail'){o.material=m.clone();lamp.push(o.material)}
@@ -116,12 +120,12 @@ export async function coachwork(name:Model){
   const k=name==='taxi'?.051:.111
   const nose={taxi:.866,electric:.886,hatch:.774,sport:.597}[name]
   const belt=sign<0?nose:{taxi:1.069,electric:1.088,hatch:.977,sport:.827}[name]
-  const off=d.l-k+k*(.74+.26*Math.sin(Math.PI*h/belt))+.061
+  const off=d.l-k+k*(.74+.26*Math.sin(Math.PI*h/belt))+(design?.081:.061)
   const mount=new T.Mesh(new T.PlaneGeometry(.502,.119),plate(d.reg,sign<0))
   mount.position.set(0,h,sign*off)
   mount.rotation.y=sign<0?Math.PI:0
   body.add(mount)
  }
  body.name='Sprung body';low.name='Parked'
- return {body,wheels,low,lamp,shell}
+ return {body,wheels,low,lamp,shell,d}
 }

@@ -63,6 +63,7 @@ export async function westminster(scene:T.Scene){
   try{
    const m=(await loader.loadAsync('/art/westminster-'+i+'.glb')).scene
    patina(m,'minster')
+   m.userData.reflect=true
    m.traverse(item=>{if(item instanceof T.Mesh)item.castShadow=item.receiveShadow=true})
    m.visible=false;scene.add(m);levels[i]=m
   }finally{loading.delete(i)}

@@ -5,16 +5,17 @@ import {tyreSpray} from './tyreSpray'
 import {radial} from './post'
 import {prefs} from './quality'
 import type {Car} from '../move/car'
-import {dimensions,coachwork,type Model} from './coachwork'
+import type {Design} from '../game/garage'
+import {coachwork,type Model} from './coachwork'
 export type {Model} from './coachwork'
 export const fleet={hatch:[.917,2.036],sport:[.978,2.218],electric:[.992,2.293],taxi:[.957,2.354]}
-export async function vehicle(name:Model){
- const {body,wheels,low,lamp}=await coachwork(name)
+export async function vehicle(name:Model,design?:Design){
+ const {body,wheels,low,lamp,d}=await coachwork(name,design)
  const pilot=motorist(body,name)
  const root=new T.Group(),platform=new T.Group()
- const springs=suspension(name,platform,body,wheels)
+ const springs=suspension(name,platform,body,wheels,d)
  platform.add(body,...wheels);root.add(platform)
- const {w,l,r,light}=dimensions[name]
+ const {w,l,r,light}=d
  const map=radial()
  const red=new T.SpriteMaterial({color:0xff2106,map,transparent:true,blending:T.AdditiveBlending,depthWrite:false})
  const effects=new T.Group()
@@ -39,9 +40,9 @@ export async function vehicle(name:Model){
  const contact=new T.Mesh(new T.PlaneGeometry(4.31,7.2),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x090811,opacity:1}))
  contact.rotation.x=-Math.PI/2;contact.position.y=.045
  ground.add(contact)
- const spray=tyreSpray(platform,name)
+ const spray=tyreSpray(platform,name,d)
  let spin=0,rear=0
- return {root,low,body,wheels,ready:pilot.ready,update(c:Car,dt:number,braking:boolean){
+ return {root,low,body,wheels,d,ready:pilot.ready,update(c:Car,dt:number,braking:boolean){
   pilot.turn(c.steer,c.speed)
   spin=(spin-c.speed*dt/r)%(2*Math.PI)
   rear=(rear-c.speed*dt/r*(1-Math.min(1,Math.abs(c.slip)*1.55)))%(2*Math.PI)
@@ -49,7 +50,7 @@ export async function vehicle(name:Model){
   const steer=-c.steer*.48/(1+Math.abs(c.speed)*.108)
   for(const wheel of wheels){
    const front=wheel.position.z<0
-   const angle=Math.atan2(Math.sin(steer),Math.cos(steer)+wheel.position.x*Math.sin(steer)/(2*dimensions[name].axle))
+   const angle=Math.atan2(Math.sin(steer),Math.cos(steer)+wheel.position.x*Math.sin(steer)/(2*d.axle))
    wheel.rotation.set(front?spin:rear,front?angle:0,0,'YXZ')
   }
   red.opacity=braking?.571:.159

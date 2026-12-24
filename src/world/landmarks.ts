@@ -52,6 +52,7 @@ export async function icons(scene:T.Scene,world:TileWorld){
      if(o.material.name==='45414a')roadFinish(o,world.road!,0x0b1c1c21)
      if(o.material.name==='a59584')roadFinish(o,world.road!,0x0d46413c)
     })
+    m.userData.reflect=true
     m.name=asset
     m.visible=false
     scene.add(m);return m

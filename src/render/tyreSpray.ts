@@ -6,8 +6,8 @@ import {radial} from './post'
 
 // One draw for airborne water. Fine droplets are ballistic. The larger,
 // translucent portion is slower mist that spreads as the plume disperses.
-export function tyreSpray(platform:T.Group,name:Model){
- const {w,axle}=dimensions[name]
+export function tyreSpray(platform:T.Group,name:Model,d=dimensions[name]){
+ const {w,axle}=d
  const count=296
  const g=new T.BufferGeometry()
  const p=new T.BufferAttribute(new Float32Array(12*count),3).setUsage(T.DynamicDrawUsage)

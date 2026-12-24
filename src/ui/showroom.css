@@ -1,0 +1,64 @@
+:root{--accent:#eaff44;--paper:#fff;--ink:#0c1220;--charcoal:#101624;--gap:5vw}
+button:focus-visible{outline:3px solid white;outline-offset:4px}
+button:disabled{opacity:.5}
+main .primary{color:#10131d;padding:1.04em 1.38em;min-width:13em;gap:1.75em;white-space:nowrap;justify-content:space-between}
+#title,#garage{background:linear-gradient(90deg,#050910ee,#060d19a8 25%,#11162609 58%),linear-gradient(0deg,#080b16be,transparent 35%)}
+.hero{left:var(--gap);top:51%}
+.hero h1{font-size:min(9.7vw,17.5vh);margin:.22em 0 .35em -.05em}
+.hero em{font-size:1.18em}
+.hero .kicker{font-size:clamp(11px,1vw,15px)}
+#title .primary{font-size:clamp(16px,1.4vw,25px);width:22vw;min-width:254px}
+.navline{display:flex;gap:2vw;margin-top:2.5vh}
+.navline button,#featured small,#garage small,#calendar small,#calendar header button,#garage header button,.specs h4{font-size:clamp(11px,.92vw,16px);font-weight:800;text-transform:uppercase;letter-spacing:.13em}
+.navline button{padding:12px 0;font-style:italic;border-bottom:2px solid transparent}
+.navline button:hover{border-bottom-color:var(--accent);color:var(--accent)}
+.signature{left:var(--gap)}
+#featured{position:absolute;display:grid;grid-template-columns:auto auto;gap:4px 22px;bottom:4vh;right:var(--gap);text-align:left;background:#07101acc;padding:17px 25px;border-left:4px solid var(--accent)}
+#featured small{font-size:11px;color:#c5d3da}
+#featured b,#garage header strong,#calendar header strong{font:italic 900 clamp(19px,1.7vw,35px)/1.16 'Arial Black',Arial,sans-serif;text-transform:uppercase;letter-spacing:-.04em}
+#featured span{grid-column:2;grid-row:1/3;align-self:center;font-size:26px;color:var(--accent)}
+#garage header,#calendar header{position:absolute;top:4vh;left:var(--gap);right:var(--gap);display:flex;justify-content:space-between;align-items:center}
+#garage header strong,#calendar header strong{display:flex;align-items:center;gap:16px}
+#garage header button,#calendar header button{background:#07101ab0}
+#garage{background:linear-gradient(90deg,#060b13f5,#121c29db 29%,transparent 51%),linear-gradient(0deg,#060911d9,transparent 37%)}
+.specs{position:absolute;left:var(--gap);top:19vh;width:30vw}
+.specs small,#chapter{color:var(--accent);white-space:pre}
+.specs h2,#calendar h2{font-size:clamp(34px,min(5.25vw,9vh),96px);line-height:1;margin:.15em 0 .08em -.03em;width:125%}
+.specs p,#trackRoute{font-size:clamp(14px,1.27vw,22px);margin:0 0 3vh;color:#e7eaf0;white-space:pre}
+#specBars>div{display:flex;align-items:center;margin:1.2vh 0;font-size:clamp(13px,1.12vw,19px);font-weight:bold}
+#specBars span{width:8em}
+#specBars i{display:block;width:14vw;background:#ffffff32;height:7px;transform:skewX(-22deg)}
+#specBars b{display:block;height:100%;background:var(--accent)}
+#garage h4{margin:3vh 0 1.5vh;font-size:12px}
+#paint{display:flex;gap:.53vw}
+#paint button{width:2.07vw;min-width:18px;aspect-ratio:1;padding:0;border:1px solid #ffffff70;transform:skewX(-7deg)}
+#paint button[aria-pressed=true]{outline:2px solid white;outline-offset:3px}
+#garage .primary{margin-top:4vh;font-size:clamp(14px,1.1vw,20px)}
+#spin{position:absolute;inset:13% 1% 20% 40%;pointer-events:auto;cursor:grab;touch-action:none;user-select:none}
+#spin:active{cursor:grabbing}
+#spin span{position:absolute;bottom:0;right:3%;font-weight:bold;letter-spacing:.04em;text-shadow:0 1px 5px black}
+#garage footer{position:absolute;bottom:4vh;display:flex;left:4vw;right:4vw;gap:10px}
+#garage footer>button{font-size:42px;background:#111927c7;padding:4px 13px}
+#catalogue{display:flex;gap:5px;overflow:auto;pointer-events:auto;scrollbar-width:none}
+#catalogue button{position:relative;display:flex;flex:1 0 max(6.72vw,124px);padding:1.7vh 13px;gap:1.2vh;text-align:left;flex-direction:column;background:#0c1320e8;font-style:italic;text-transform:uppercase;white-space:nowrap}
+#catalogue button i{position:absolute;right:12px;width:24px;height:10px;transform:skewX(-24deg)}
+#catalogue b{font-size:clamp(12px,.91vw,17px);letter-spacing:-.035em}
+#catalogue button[aria-pressed=true],#rounds button[aria-pressed=true]{color:var(--ink);background:var(--accent)}
+#calendar{background:linear-gradient(100deg,#080f19f7 18%,#0d1725cc 95%);backdrop-filter:blur(14px)}
+#rounds{position:absolute;left:var(--gap);top:17%;bottom:6%;width:32%;overflow:auto;pointer-events:auto;scrollbar-width:thin}
+#rounds button{width:100%;display:flex;align-items:center;text-align:left;gap:1.7vw;padding:2.2vh 2vw;margin-bottom:5px;background:#95aaf414;font-size:clamp(17px,1.72vw,31px);text-transform:uppercase;font-style:italic;font-weight:900;letter-spacing:-.04em}
+#rounds button:hover,#catalogue button:hover{box-shadow:inset 4px 0 white}
+#rounds button span small{display:block;font:500 clamp(11px,.95vw,17px) Arial,sans-serif;letter-spacing:0;text-transform:none;margin-top:.6vh}
+#calendar article{position:absolute;top:18vh;right:var(--gap);width:50%}
+#outline{width:100%;height:30vh;fill:none;stroke-linecap:round;stroke-linejoin:round;background:radial-gradient(#afcee230 1px,transparent 1.25px) 50%/19px 19px}
+#awards,#startOptions{display:flex;align-items:center;justify-content:space-between;margin-top:3vh}
+#awards div{font-size:clamp(18px,1.87vw,33px);font-weight:800;font-style:italic;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+#awards small{display:block;color:#ebc76b;font-size:11px;margin-bottom:4px}
+#awards div:nth-child(2) small{color:#d5dbe5}
+#awards div:nth-child(3) small{color:#f9a47f}
+#startOptions{border-top:1px solid #ffffff3b;padding-top:3.1vh}
+#startOptions button{font-size:clamp(14px,1.2vw,23px)}
+#changeCar{padding:12px 5px;text-transform:uppercase;white-space:pre;color:var(--accent)}
+.transfer{background:#070e1ee3;display:flex;justify-content:center;align-items:center;gap:16px;font-style:italic;font-weight:900;font-size:28px;text-transform:uppercase}
+@media(max-height:750px){.specs{top:15vh}.specs p{margin-bottom:1.6vh}#garage .primary{margin-top:2.5vh}#catalogue button{padding-block:1.25vh}#calendar article{top:16vh}#outline{height:26vh}}
+@media(max-width:940px){#startOptions button{font-size:12px}.navline button{font-size:11px}#calendar article{width:51%}.specs{width:37vw}.specs h2{font-size:4.8vw}#awards div{font-size:16px}#calendar .primary{min-width:0;gap:1em}#paint{flex-wrap:wrap;gap:7px}}

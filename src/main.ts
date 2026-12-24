@@ -1,3 +1,4 @@
+import {localLight} from './render/lacquer'
 import {warm} from './render/warm'
 import {mirrors} from './render/materials'
 import {finish} from './render/finish'
@@ -7,7 +8,7 @@ import {stationEntrances} from './render/entrances'
 import {parking} from './world/parking'
 import {clearance} from './world/clearance'
 import {jetty} from './world/jetty'
-import {names} from './move/options'
+import {showroom} from './ui/showroom'
 import {mapUI} from './ui/worldMap'
 import {settings,state,hud,show} from './ui/settings'
 import {prefs,applyQuality} from './render/quality'
@@ -71,6 +72,7 @@ async function start(){
   reset(path){life.reset(path);lamps.reset()},
   open:life.open
  })
+ const studio=showroom(player,camera,race,map.getRoads)
  async function prepareVehicles(){
   if(game.backend!=='webgpu')return
   const [pier]=await Promise.all([piers.sample(),lamps.ready(),life.ready()])
@@ -103,6 +105,7 @@ async function start(){
  scene.matrixAutoUpdate=false
  scene.matrixWorldAutoUpdate=false
  const present=finish(r,scene,camera)
+ const probe=localLight(r,world,scene)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
  if(import.meta.env.DEV&&photos)Object.assign(game,{show,r,scene,camera,monuments,frontages,bays,reviewReady:streamed,async pose(p:number[],interior?:()=>void){
@@ -140,11 +143,9 @@ async function start(){
    player.car.position.set(x,world.heightAt(x,-8),-8+(x+35)*.019)
    player.car.angle=(Math.sin(at*.286)>0?1:-1)*Math.PI/2-.019
   }
-  if(!active&&(state.screen==='title'||!state.started&&!view)){
+  if(!active&&(state.screen==='title'||state.screen==='garage'||!state.started&&!view)){
    player.update(0)
-   camera.position.set(53.18,11.37,-5.96)
-   camera.lookAt(-214,26,49)
-   camera.fov=43;camera.updateProjectionMatrix()
+   studio(dt)
   }else if(view){
    camera.position.fromArray(view)
    camera.lookAt(view[3],view[4],view[5])
@@ -161,7 +162,7 @@ async function start(){
      const d=Math.hypot(car.position.x-x,car.position.z-z)
      if(d<nearest){nearest=d;place=name}
     }
-    hud(car.speed,names[player.mode],place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
+    hud(car.speed,player.design.name,place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''))
    }
    mixSound(car.speed,player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
    if(active&&prefs.sound)mixStreet(car,life.cars,true,camera)
@@ -175,6 +176,7 @@ async function start(){
   city(camera.position)
   light(camera.position)
   scene.updateMatrixWorld()
+  if(!view)probe(player.car.position)
   present()
  })
  game.ready=true

@@ -5,7 +5,6 @@ import {recording} from './recording'
 import {type Roads,distance} from './places'
 import type {Point} from '../world/tiles'
 import type {Racer} from '../move/racer'
-import type {Model} from '../render/coachwork'
 import type {mapUI} from '../ui/worldMap'
 import {show,state,$,tip} from '../ui/settings'
 import '../ui/races.css'
@@ -35,7 +34,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  const quit=button('Leave race',end)
  quit.hidden=true;$('resume').after(quit)
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
- let path:Point[]=[],roads:Roads,at=0,next=0,mode:Model='sport',best=Infinity
+ let path:Point[]=[],roads:Roads,at=0,next=0,best=Infinity
  const {clear,show:ghost}=recording(scene,player)
  function unlock(){
   clear();map.features.locked=false;map.pin()
@@ -47,9 +46,8 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   traffic.open();contest=undefined;unlock();show('drive')
  }
  const key=(r:Course)=>'lr.race.1.'+r.from
- async function start(r:Course,retry=false){
+ async function start(r:Course){
   if(state.screen==='loading')return
-  if(!retry)mode=player.mode
   show('loading');clear()
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
@@ -60,7 +58,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    path=roads.route(r.start,r.end)
    c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0);c.vista=0
    c.angle=launchHeading(r,path)
-   player.use(mode);player.update(0)
+   player.restart();player.update(0)
    traffic.reset([r.start,...path,r.end]);elapsed=-3;track=[];at=next=0
    const stored=JSON.parse(localStorage.getItem(key(r))??'{}')
    best=stored.time??Infinity;record=stored.track??[]
@@ -72,11 +70,11 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   }catch(err){end();tip(String(err))}
  }
  map.features.start=name=>void start(courses.find(r=>title(r)===name)!)
- $('again').onclick=()=>start(contest!,true)
+ $('again').onclick=()=>start(contest!)
  $('roam').onclick=end
  addEventListener('keydown',e=>{
   if(e.repeat)return
-  if(e.code==='KeyR'&&contest&&state.screen!=='loading')void start(contest,true)
+  if(e.code==='KeyR'&&contest&&['drive','pause','finish'].includes(state.screen))void start(contest)
   else if(e.code==='KeyF'&&state.screen==='drive'&&!contest&&near)void start(near)
  })
  function finish(r:Course){
@@ -117,7 +115,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   draw(path.slice(Math.max(0,at-1)),'#ff693f',6)
   g.restore();g.fillStyle='#fff';g.beginPath();g.moveTo(104,108);g.lineTo(112,128);g.lineTo(104,124);g.lineTo(96,128);g.fill()
  }
- return {get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
+ return {start,get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
   if(!contest){
    if(state.screen==='drive'){
     near=courses.find(r=>distance(r.start,here())<35)
@@ -125,7 +123,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    }
    return false
   }
-  if(['pause','finish','loading'].includes(state.screen))return false
+  if(state.screen!=='drive')return false
   elapsed+=dt
   $('count').textContent=elapsed<0?String(Math.ceil(-elapsed)):elapsed<.8?'Go':''
   $('elapsed').textContent=timeString(elapsed)

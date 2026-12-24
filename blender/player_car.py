@@ -319,7 +319,7 @@ class Coach:
                     dy=h+(2-j//3)*.022
                     for face in (-1,1):
                         g.block((-dx*face,dy,z+face*.136),(.024,.023,.009),'Trim','131312',0)
-        else:
+        elif not getattr(self,"bespoke_deck",False):
             x,y,z=self.roof(0,.78)
             g.block((x,y+.027,z),(.067,.087,.16),'Trim',rubber,.023,-.29)
             x,y,z=self.roof(0,1)
