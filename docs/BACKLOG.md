@@ -2,9 +2,10 @@
 
 ## Racing build
 
-1. Check race starts and the sequence of cars at narrow junctions, especially during an overtake. Keep the player and all seven opponents readable.
-2. Improve distant office variation, shadows under elevated roads, close pavement seams and pedestals at hand-built bridge approaches.
-3. Profile on a wider range of hardware. Actual touch devices, integrated GPUs and uncached slow connections need more coverage.
+1. Smooth the first seconds of Free drive while the city streams in. The latest 1080p opening sample measured 26.76 fps in the slowest 1%. The 12 full races each stayed above 53 fps for this measure.
+2. Refine close overtakes. Non-contact rivals can briefly disappear when they overlap. Check that fast changes of position remain clear at narrow junctions.
+3. Improve distant office variation, shadows under elevated roads, close pavement seams and pedestals at hand-built bridge approaches. Check for spectators close to the results camera.
+4. Test on physical phones, gamepads, integrated GPUs and slower connections. Review difficulty with human players.
 
 ## Archived ten-hour exploration build
 
