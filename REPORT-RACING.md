@@ -1,14 +1,16 @@
 # London Race
 
-[Play in Chrome](https://london-race-apex.captivatingcrumb128.chatgpt.site/) · [Credits](https://london-race-apex.captivatingcrumb128.chatgpt.site/credits.txt)
+[Play the current local game](http://127.0.0.1:5266/) · [Race friends](docs/FRIENDS.md) · [Progress](PROGRESS.md)
 
-[Eight 1080p screenshots](checks/out/london-race-demo.zip) · [Westminster Bridge](checks/out/london-race-demo/01-westminster-boost.jpg) · [Rain at St Paul’s](checks/out/london-race-demo/03-cathedral-run.jpg) · [Two Bridges finish](checks/out/london-race-demo/06-two-bridges.jpg)
+[Title and controls](checks/out/compiled-final/ready.jpg) · [Street names and arrival cards](checks/out/street-1/6-location-2.jpg) · [Wet Westminster Bridge](checks/out/reflection-1/blocked.jpg) · [Room garage](checks/out/long-duo-2/swapped.jpg) · [Eight drivers](checks/out/eight-4/results-0.jpg)
+
+This build runs locally. The earlier public version 6 lacks the new racing physics, audio and multiplayer. The public site is unchanged.
 
 ## First drive
 
 Select **Race events** and start **Clockwork**. This short run from Big Ben towards the London Eye puts all eight cars on Westminster Bridge. Aim for a blue lightning pad, brake for the bend and hold Shift as you accelerate out. The gauge stores two charges. Boost increases acceleration up to the existing 30 m/s speed cap. A full bar lasts five seconds under load.
 
-For a longer demo, choose **Cathedral Run** in Afterglow to race from St Paul’s to Tower Bridge. Try **Royal Circuit** for two laps around the Palace and St James’s Park, or **London Grand Tour** to cross the city. Pick a car from the event screen, change the weather, or switch from Club to Expert, Pro or a solo time trial.
+For a longer demo, choose **Cathedral Run** in Afterglow to race from St Paul’s to Tower Bridge. Try **Royal Circuit** for two laps around the Palace and St James’s Park, or **London Grand Tour** to cross the city. Pick a car from the event screen, change the weather, or switch from Expert to Club, Pro or a solo time trial.
 
 | Action | Keyboard |
 | --- | --- |
@@ -17,6 +19,7 @@ For a longer demo, choose **Cathedral Run** in Afterglow to race from St Paul’
 | Recover to a recent safe spot, restart event | X and R |
 | Change view | B |
 | Look left, right, behind | Q, C, V |
+| Orbit and raise the chase camera | Drag either mouse button. Release to centre. |
 | Tracks, garage, map | T, G, M |
 | Pause | Esc |
 
@@ -26,32 +29,62 @@ Driving also supports gamepad sticks and triggers, A for drift, RB for boost and
 
 - Twelve courses through central London. The event map previews the route, length, lap count, medals and local best.
 - Twelve original sports cars. Change paint, drag to orbit, and compare launch, braking, turn-in and drift.
-- Seven computer drivers plus the player. The side leaderboard shows positions and gaps. Racing is non-contact. Cars that overlap in tight spaces can temporarily disappear. This is a single-player game.
+- Seven computer drivers compete in Club, Expert and Pro. Expert is the default on a fresh save. They collect boost, brake and contest passing lanes. Cars stay visible during contact. Impacts can knock you off line.
+- The off-course clock warns for five seconds. Going over the limit moves you back to a safe point behind the field, bounded by the start. A separate recovery helps cars pinned on the course under throttle.
+- Private multiplayer for two to eight drivers on one Node server. Pick a course, set weather, create a room and share its code. No bots fill vacant seats. The [room guide](docs/FRIENDS.md) covers rematches and hosting.
+- 972 street plates for 630 mapped names, 113 Underground entrance signs and 277 direction signs. Area boundaries and post locations are approximations. The 17 illustrated location cards use the game's map artwork.
+- Eight Sound recordings cover idle, two combustion engines, electric drive, spray, skidding, boost and crashes. Seven engine profiles change with the selected car. Rival engines pan with the camera. Buildings add short stereo echoes. Door taps are shorter and quieter than head-on impacts. No music.
 - Free drive stays in the car. Street-level Tube entrances are scenery. A red T marks stations on the race maps.
-- Afterglow, Clear day, Downpour, Midnight and Changing conditions. Detailed materials stream as you play. Some distant buildings and off-route streets are simplified.
-- Times, settings, selected car and personal ghosts are local to the browser. A private window starts fresh.
+- Afterglow, Clear day, Downpour, Midnight, River fog, Sun shower and Changing conditions. Detailed materials stream as you play. Some distant buildings and off-route streets are simplified.
+- Times, settings, selected car and personal ghosts are local to the browser. Each browser origin has separate storage. The compiled game on port 5266 starts with its own records. Existing times on [port 4173](http://127.0.0.1:4173/) stay there.
 
-## Verification
+## Local verification
 
-### Version 6 on the public site
+### Play and difficulty
 
-The [anonymous Chrome test](checks/out/live-6/log.json) loaded the title in 6.1 seconds with 20.62 MB transferred. The grid appeared at 12.9 seconds, including the time spent choosing events. The test switched between Royal Circuit and Clockwork, verified all eight positions, collected a 2.5 second charge, used boost, paused, resumed, and finished the 664 m race with keyboard input in 32.71 seconds. The results showed three sectors, eight drivers and a new personal best. Returning to the event list worked. Chrome logged no HTTP or JavaScript errors. The served script, Flux model and credits matched the local production files byte for byte.
+An [automated keyboard driver](checks/out/keys-2/keyboard.json) finished all 12 courses across the seven weather settings, reaching 30 m/s with boost in every race. It won three of four on Club, two of four on Expert and none on Pro. The tracks differed between levels, so the results cannot predict human win rates.
 
-An earlier version returned HTML for the entry script on one launch. The new [retry screen](checks/out/boot-2/retry.jpg) recovered from this failure in a local test. Network speed and hardware will affect loading times.
+[The fast Expert run](checks/out/expert-2/runs.json) completed all 12 courses in a Raptor LM on clear roads. The automated driver won six races, all on longer routes. It averaged 59.88–59.97 fps with 1% lows of 51.45–59.49 at Normal 1080p on this machine. Earlier changing-weather trials fell below 45 fps on some busy starts. Camera sweeps used real mouse events while driving. [WebGPU](checks/out/orbit-1/performance.json) measured 59.97 fps with a 59.52 fps 1% low. [WebGL 2](checks/out/orbit-gl/performance.json) measured 59.87 with a 52.20 fps 1% low. Both returned to chase view when the driver released the mouse.
 
-### Driving and performance
+In the [final mixed calendar](checks/out/endurance-11/runs.json), the Pro driver got stuck on two courses. I moved the line in from the kerb at Admiralty Arch and the north end of Waterloo Bridge. [36 corner trials](checks/out/ties-2/corner.json) passed, then [both original cases](checks/out/ties-real/runs.json) passed again in real time, with the same cars and conditions. The Nimbus missed the podium by 0.03 s on [The Mall](checks/out/ties-real/9-2-end.jpg). The Meridian finished second on [Two Bridges](checks/out/ties-real/6-11-end.jpg).
 
-The [final local drive](checks/out/final-grid/runs.json) used the same game code as the release with a scripted driver providing steering, braking, throttle and boost. It completed 12 courses with 12 different cars across five weather settings and three difficulty levels. All seven opponents raced each time. The runs covered 42,383 m, passed 319 gates and collected 229 boosts. No car exceeded 30 m/s. The player recorded no barrier contacts or falls. The test driver won every race, so this run does not establish human difficulty.
+Combining the ten clean finishes and the two reruns gives 42,383 m, 319 gates and 229 boosts collected. The per-course average was 59.63–59.97 fps. The 1% low fell below 45 fps on Gallery Row (43.80) and Clockwork (38.08). An isolated [Clockwork repeat](checks/out/clockwork-repeat/runs.json) on the same settings reached 48.17. The dip is intermittent. All twelve races kept seven rivals and stayed at or below 30 m/s.
 
-At Normal 1080p in Chrome with WebGPU on the RTX 5060 Ti, course averages ranged from 59.90 to 59.97 fps. The slowest 1% ranged from 53.28 to 59.17 fps. The longest interval between frames during racing was 33.5 ms.
+### Contact and recovery
 
-The [production performance check](checks/out/release/report.json) measured a different case. The first six seconds of Free drive averaged 59.46 fps with a 26.76 fps slowest 1%, below the 45 fps target. The short hitch occurs while detail streams in. Rendering throughput was 145.16 fps at Normal 1080p and 129.56 fps at Ultra 1440p. These throughput numbers measure capacity, separate from frame delivery to the window.
+The [impact test](checks/out/contact-final/impact.jpg) kept all seven rivals visible and slowed the striking car from 23 to 10.16 m/s. Pausing froze the [warning](checks/out/contact-final/warning.jpg). After five seconds of active off-course time, the [driver rejoined in eighth](checks/out/contact-final/penalty.jpg). The [keyboard](checks/out/rescue-final/keys.jpg) and [emulated gamepad](checks/out/rescue-final/pad.jpg) recovery controls passed. Holding the throttle against the barrier triggered [automatic recovery](checks/out/auto-final/moving.jpg). A parked car stayed put.
 
-### Fixes checked
+Holding Shift while braking showed [Release brake](checks/out/mix-final/blocked.jpg). Lifting the brake while still holding Shift [activated boost](checks/out/mix-final/burst.jpg). Pausing silenced the output.
 
-- Two Bridges used to lead some cars too close to a lamp at the Charing Cross exit. Moving the suggested line inward cleared 216 combinations of car, pace, grip and boost. A new [recovery prompt](checks/out/recover-1/keys.jpg) helps when a driver is pinned against a barrier.
-- A cabin lining protruded through the door of the Flux E. Compare [before](checks/out/door-1/flux.jpg) and [after](checks/out/door-3/flux.jpg). The new geometry test checks both doors on all 12 cars.
-- The street camera caught an iron fence intersecting the Tower Bridge deck. Compare [before](checks/out/sight-1/opening.jpg) and [after](checks/out/sight-2/opening.jpg).
-- TypeScript, 299 Vitest tests, 40 Python tests, WebGL 2, WebGPU, desktop and emulated touch layouts, the production build and the release checks passed. Vite warns about the size of the main JavaScript bundle.
+### Sound and multiplayer
 
-The public release is a separate compiled static bundle. It includes game artwork and compressed city tiles. Source checkout files, local saves, browser data, reference photos and review images are excluded. No YC application was submitted.
+The [stereo check](checks/out/stereo-final/output.json) measured 811 frames of the game output in Chrome. Both channels peaked below 0.34, with separate left and right signals. All six loops, boost and impact played. Physical speakers were not evaluated.
+
+[Two Bridges](checks/out/long-duo-2/finish-0.jpg) ran for two laps with a guest pause and shared weather. Both drivers saw identical results. The [eight-window test](checks/out/eight-4/session.json) used four WebGPU and four WebGL 2 contexts with automated driving. All eight finished Clockwork and agreed on the result. When the host left, all seven remaining drivers finished [The Mall at midnight](checks/out/eight-4/results-1.jpg). Eight simultaneous WebGPU contexts on this PC stalled on loading the sixth window. Separate machines and internet play remain unverified.
+
+The [compiled head-to-head race](checks/out/compiled-final/boost.jpg) ran with keyboard controls on a local Node server. Both clients saw the same start and the host’s boost. The guest paused, the host saw the stopped car and both could leave the race.
+
+### Production build
+
+TypeScript, 353 Vitest tests, 40 Python tests, [WebGL 2 and WebGPU](checks/out/1798135385221), the production build and the standalone multiplayer build passed. Vite flags the large main JavaScript bundle, 545 kB compressed. Opening transfer measured 25.82 MB on the compiled game. The cap is 60 MB.
+
+[Chrome release checks](checks/out/release/report.json) on the RTX 5060 Ti passed the existing throughput and download budgets. The first six seconds of Free drive still have short hitches as detail streams in. The table separates measured frame delivery to the window from rendering capacity.
+
+| Preset | Visible fps | Visible 1% low | Throughput fps |
+| --- | ---: | ---: | ---: |
+| [Normal 1080p](checks/out/release/normal-drive.png) | 59.38 | 25.02 | 133.24 |
+| [Ultra 1440p](checks/out/release/ultra-drive.png) | 59.41 | 26.46 | 119.17 |
+
+The [local build](checks/out/club-1798135606134/) contains the server and game together. From the project directory, use the following PowerShell commands to restart it after shutdown.
+
+```powershell
+$env:PORT = '5266'
+$env:GAME_HOST = '127.0.0.1'
+node checks/out/club-1798135606134/server.mjs
+```
+
+## Next checks
+
+1. Measure streaming and graphics compilation on cold launches in Free drive, Gallery Row and Clockwork. Bring the slowest 1% above 45 fps in those scenes.
+2. Test the room service on separate physical machines with real latency. The local address works only on this PC.
+3. Playtest the difficulty with human drivers across repeated courses. Check touch controls and physical controllers before claiming mobile support.

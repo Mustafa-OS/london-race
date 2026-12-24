@@ -2,10 +2,11 @@
 
 ## Racing build
 
-1. Smooth the first seconds of Free drive while the city streams in. The latest 1080p opening sample measured 26.76 fps in the slowest 1%. The 12 full races each stayed above 53 fps for this measure.
-2. Refine close overtakes. Non-contact rivals can briefly disappear when they overlap. Check that fast changes of position remain clear at narrow junctions.
-3. Improve distant office variation, shadows under elevated roads, close pavement seams and pedestals at hand-built bridge approaches. Check for spectators close to the results camera.
-4. Test on physical phones, gamepads, integrated GPUs and slower connections. Review difficulty with human players.
+1. Smooth the first seconds of Free drive while the city streams in. The compiled Normal 1080p opening sample measured 25.02 fps in the slowest 1%. Investigate the busy starts of Clockwork and Gallery Row, which measured 38.08 and 43.80 fps in the last mixed run. Keep the 45 fps target.
+2. Test multiplayer across separate machines. The last eight-client race and seven-driver rematch agreed on all positions on one PC with four WebGPU and four WebGL 2 windows. Check close passes, latency, host changes and recovery after connection loss on actual devices.
+3. Review difficulty with human players across all three levels. Check two-wide racing around Admiralty Arch and the north end of Waterloo Bridge. The revised lines passed 36 automated trials and both full Pro events.
+4. Improve distant office variation, shadows under elevated roads, close pavement seams and pedestals at hand-built bridge approaches. Check for spectators close to the results camera.
+5. Test on physical phones, gamepads, integrated GPUs and slower connections. Compare street echoes and crash dynamics on headphones and speakers.
 
 ## Archived ten-hour exploration build
 
