@@ -4,7 +4,7 @@ import {inspect} from './paddock.mjs'
 import {summarise} from './speed.ts'
 import {writeFile} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const [label='launch-speed',tracks='5,4,7,1',seconds='22']=process.argv.slice(2)
+const [label='launch-speed',tracks='5,4,7,1',seconds='22',style='']=process.argv.slice(2)
 const output=[]
 await inspect(label,async(page,shot)=>{
  await page.evaluate(async()=>{
@@ -17,16 +17,20 @@ await inspect(label,async(page,shot)=>{
   g.study={rounds,survey,coursePath,pilot,roads:(await g.map.getRoads()).surface()}
  })
  for(const n of tracks.split(',').map(Number)){
-  await page.evaluate(async n=>{
+  await page.evaluate(async ({n,style})=>{
    const g=window.__game
    const {rounds,survey,coursePath,roads,pilot}=g.study,r=rounds[n-1]
    g.race.release()
-   g.climate.set(n===5?'fog':n===4?'midnight':n===7?'sunshower':'shower',true)
+   if(style==='traffic'){
+    const {garage}=await import('/src/game/garage.ts')
+    await g.player.select(garage[({4:5,11:4,5:10,9:5})[n]??0])
+   }
+   g.climate.set(style==='traffic'?(n===5?'sunset':'shifting'):n===5?'fog':n===4?'midnight':n===7?'sunshower':'shower',true)
    g.race.choose('Expert')
    await g.race.start(r)
    const bot=pilot(survey(coursePath(roads,r)),g.player.car,38,.39,1.53)
    g.driver.control=()=>bot.control()
-  },n)
+  },{n,style})
   await page.waitForFunction(()=>window.__game.race.elapsed>-1.94&&window.__game.state.screen==='drive')
   await shot('grid-'+n,0)
   const data=await page.evaluate(async duration=>{

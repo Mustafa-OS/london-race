@@ -43,15 +43,22 @@ export async function vehicle(name:Model,design?:Design,opponent=false){
  const contact=new T.Mesh(new T.PlaneGeometry(4.31,7.2),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x090811,opacity:1}))
  contact.rotation.x=-Math.PI/2;contact.position.y=.045
  ground.add(contact)
+ // These strips already sit on the road. Mirroring them a second
+ // time doubles light on a ramp and adds five draws per reflected car.
+ if(design)ground.traverse(item=>item.layers.set(1))
  const project=design?sunPatch(ground,w,l,design.height):undefined
  const spray=tyreSpray(platform,name,d)
  let detail:Awaited<ReturnType<typeof fieldCar>>|undefined
  let ready:Promise<void>|undefined
  async function prepare(){
   await pilot.ready()
-  if(opponent&&design){
+  if(design){
    // A missing detail mesh must leave the original car visible.
-   try{detail=await fieldCar(design,body,wheels)}
+   try{
+    const display=await fieldCar(design,body,wheels)
+    // The player is always full detail in the main camera.
+    if(opponent)detail=display
+   }
    catch(err){console.warn('Using full car for mirrors',err)}
   }
  }
