@@ -1,5 +1,11 @@
 # Start here
 
+[Play London Race](https://london-race-apex.captivatingcrumb128.chatgpt.site/) · [Current controls and verification](REPORT-RACING.md)
+
+The current build is car-only. Select Race events for the twelve tracks. The setup notes below describe the original development run.
+
+## Original setup notes
+
 Open this folder in Codex on the PC, signed in to the `builder` Windows account. Choose GPT-6.3 Astra. Keep the sandbox on.
 
 ## 1. Setup, while you are there

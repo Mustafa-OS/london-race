@@ -16,6 +16,12 @@ await inspect(label,async(page,shot)=>{
   // Correlate first-use uploads and shader work with visible missed frames.
   const g=window.__game
   g.probe=[]
+  const backend=g.r.backend,create=backend.createRenderPipeline
+  backend.createRenderPipeline=function(...args){
+   const {object:o,material:m,context}=args[0]
+   g.probe.push([g.race.elapsed.toFixed(3),'compile',o.name,o.parent?.name,m.name,m.type,context?.sampleCount,!!args[1]])
+   return create.apply(this,args)
+  }
   const instrument=(object,method,detail)=> {
    const original=object[method]
    object[method]=function(...args){
@@ -175,6 +181,6 @@ await inspect(label,async(page,shot)=>{
    }
   }
  }
-},false,'?driver=1')
+},false,'?driver=1'+(variant.includes('profile')?'&profile=1':''))
 if(variant.includes('boost'))assert(output.every(r=>r.collected>0&&r.bursts>0&&r.opposition===(r.level==='3'?0:7)))
 assert(output.every(r=>r.finished&&!r.hidden&&!r.falls&&!r.contacts.length&&r.over<=30.0001&&!r.garage))

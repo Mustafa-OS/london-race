@@ -1,5 +1,16 @@
 # London Race · work queue
 
+## Racing build
+
+1. Check race starts and the sequence of cars at narrow junctions, especially during an overtake. Keep the player and all seven opponents readable.
+2. Improve distant office variation, shadows under elevated roads, close pavement seams and pedestals at hand-built bridge approaches.
+3. Profile on a wider range of hardware. Actual touch devices, integrated GPUs and uncached slow connections need more coverage.
+
+## Archived ten-hour exploration build
+
+The older brief and queue below predate the switch to a car-only racing game. Tube travel and leaving the vehicle have been retired.
+
+
 Read [the ten-hour brief](prompts/2026-12-23-ten-hour-build.md) and [progress](../PROGRESS.md) after every context summary. PC start 08:25:54.673 UTC, 23 December 2026. Feature freeze 17:55:54.673. Earliest finish 18:25:54.673 UTC. Use the PC clock.
 
 1. Improve the two lowest-rated views by fixing shared systems. Break up repeated floors, office grids, shelves and rooflines on streets 02, 05, 08, 09 and the Westminster station exterior, then match the station arcade and shop bays more closely. Give West Carriage Drive and the other park paths a richer verge, proper tree roots, shrubs and cycle markings. Vary drainage, wetness, parked cycles and wear across the ordinary streets.
