@@ -155,7 +155,7 @@ async function start(){
  scene.matrixAutoUpdate=false
  scene.matrixWorldAutoUpdate=false
  const present=finish(r,scene,camera)
- const river=riverRace(scene,world)
+ const river=riverRace(scene)
  const sparks=contactSparks(scene,player.car)
  const probe=localLight(r,world,scene)
  let view:number[]|undefined

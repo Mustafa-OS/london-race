@@ -1,4 +1,3 @@
-import {halfDeck} from './millenniumRace'
 import {sites} from './roadNames.json'
 import {breakable,posts,type Breakaways,type Fixture} from './breakaways'
 import {retaining,upperLane} from './grade'
@@ -503,9 +502,6 @@ export function clearance(w:TileWorld,vehicles:()=>readonly Parked[]){
  }
  let previous:readonly Parked[]|undefined,parked=new Grid(),count=0
  function blocked(x:number,y:number,z:number,radius:number,height:number,ignore?:string,contacts?:Set<Fixture>){
-  // In a closed heat the portable barriers replace the lower pedestrian rails.
-  const deck=w.raceDeck?.(x,z)
-  if(deck&&Math.abs(y-deck.y)<1.65)return deck.d+radius>halfDeck
   // parking.update publishes a new nearby array after pickups and returns.
   const stock=vehicles()
   if(stock!==previous||stock.length!==count){

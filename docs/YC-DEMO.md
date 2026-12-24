@@ -11,7 +11,7 @@ London Race is a browser racing game set on the streets of central London. Pick 
 
 ## First race
 
-**The Embankment** is a 5.11 km sprint. Launch north on Tower Bridge and turn west through the City of London. Pass City of London School, cross Millennium Bridge south toward Tate Modern, then return north at Blackfriars for the run to Embankment. The racing deck on the pedestrian bridge is fictional.
+**The Embankment** is a 4.10 km sprint. Launch north on Tower Bridge and turn west through the City of London. Follow Queen Victoria Street past City of London School. Look left at the school to see Millennium Bridge, which is for pedestrians only. Stay on the north bank through Blackfriars to the finish at Embankment.
 
 Drive with **WASD** or the **arrow keys**. Collect a blue lightning pad and hold **Shift** on a straight. Brake before tight corners. **Space** initiates a drift. Deep cuts cost speed on Expert and Pro. Stay off the course for five seconds and you rejoin behind the field.
 

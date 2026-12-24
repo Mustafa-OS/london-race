@@ -1,12 +1,6 @@
 import * as T from 'three/webgpu'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {stages,halfDeck,tieIn} from '../world/millenniumRace'
 import {patina} from './patina'
-import {roadFinish} from './wetRoad'
-import type {TileWorld} from '../world/tiles'
-
-// Batch coloured architectural parts. Keep the deck on the city's wet
-// asphalt shader so spray and headlights continue across the Thames.
 function kit(parent:T.Group){
  const parts:T.BufferGeometry[]=[]
  function add(g:T.BufferGeometry,c:number){
@@ -18,75 +12,13 @@ function kit(parent:T.Group){
  function block(x:number,y:number,z:number,w:number,h:number,d:number,c:number){
   add(new T.BoxGeometry(w,h,d).translate(x,y,z),c)
  }
- function beam(a:T.Vector3,b:T.Vector3,w:number,h:number,c:number){
-  const g=new T.BoxGeometry(w,h,a.distanceTo(b)+.012)
-  g.lookAt(b.clone().sub(a))
-  add(g.translate((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2),c)
- }
  function finish(){
   const mesh=new T.Mesh(mergeGeometries(parts),new T.MeshStandardMaterial({vertexColors:true,roughness:.58,metalness:.12}))
   mesh.castShadow=mesh.receiveShadow=true
   parent.add(mesh)
   for(const p of parts)p.dispose()
  }
- return {block,beam,finish}
-}
-function raceDeck(mat:T.Material,path=stages){
- const root=new T.Group(),{beam,block,finish}=kit(root)
- root.name='Millennium race deck'
- const verts:number[]=[],index:number[]=[]
- const points=path.map(([x,z,y],i)=>{
-  const a=path[Math.max(0,i-1)],b=path[Math.min(i+1,path.length-1)]
-  const normal=new T.Vector3(b[1]-a[1],0,a[0]-b[0]).normalize()
-  const centre=new T.Vector3(x,y,z)
-  for(const d of [-halfDeck,halfDeck])verts.push(...centre.clone().addScaledVector(normal,d).toArray())
-  if(i){
-   const j=(i-1)*2
-   index.push(j,j+2,j+1,j+1,j+2,j+3)
-  }
-  return {normal,centre}
- })
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(verts,3))
- g.setAttribute('uv',new T.BufferAttribute(new Uint8Array(verts.length/3*2),2,true))
- g.setIndex(index)
- const deck=new T.Mesh(g,mat)
- roadFinish(deck,mat,0x1c1c1c21)
- deck.receiveShadow=true
- root.add(deck)
- for(let i=1;i<points.length;i++){
-  const a=points[i-1],b=points[i],length=a.centre.distanceTo(b.centre),n=Math.ceil(length/3)
-  function at(t:number,d:number,h:number){
-   const p=a.centre.clone().lerp(b.centre,t)
-   p.y+=h
-   return p.addScaledVector(a.normal.clone().lerp(b.normal,t),d)
-  }
-  if(path===stages&&i>=21&&i<points.length-1){
-   for(let k=0;k<Math.ceil(length/13);k++){
-    const t=k/Math.ceil(length/13),p=at(t,0,-.34)
-    block(p.x,(p.y+3)/2,p.z,.71,p.y-3,.71,0x56606a)
-    for(const s of [-1,1])beam(at(t,0,-2.04),at(t,s*3.6,-.33),.29,.28,0x6c818e)
-   }
-  }
-  for(const s of [-1,1]){
-   const bar=(d:number,h:number,w:number,t:number,c:number)=>beam(at(0,s*d,h),at(1,s*d,h),w,t,c)
-   bar(2.07,-.21,4.16,.38,0x465764)
-   bar(3.64,.019,.095,.012,0xf1efdc)
-   bar(4.12,.13,.23,.28,0xaab6bd)
-   bar(4.12,.52,.07,.064,0xc7d6d9)
-   bar(4.12,.81,.07,.045,0x8ca8b9)
-   bar(4.12,1.08,.11,.095,0xe1ecee)
-   for(let k=0;k<n;k++){
-    const t=k/n,u=(k+1)/n
-    beam(at(t,s*4.12,.24),at(t,s*4.12,1.08),.09,.095,0x697783)
-    beam(at(t,s*4.12,.24),at(u,s*4.12,1.08),.045,.045,0xa2bac4)
-    beam(at(t,s*3.96,.17),at(u,s*3.96,.17),.11,.19,(k+i)%2?0x087483:0xecf6f8)
-   }
-  }
-  for(let k=0;k<n;k+=2)beam(at(k/n,0,.018),at((k+.78)/n,0,.018),.1,.012,0xe9e6da)
- }
- finish()
- return root
+ return {block,finish}
 }
 function school(){
  const root=new T.Group(),{block,finish}=kit(root)
@@ -146,6 +78,27 @@ function school(){
  pen.font='bold 79px Arial';pen.fillText('S C H O O L',512,211)
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  const plaque=new T.MeshBasicMaterial({map})
+ // North entrance and projecting sign at the Queen Victoria Street
+ // corner. The street and river elevations are a block apart.
+ const entrance=1541.4
+ block(entrance,13.5,-1277.57,6.25,4.45,.76,brick)
+ for(const dx of [-2.86,-.04,2.86])block(entrance+dx,13.52,-1278.02,.27,4.4,.32,stone)
+ for(const dx of [-1.45,1.45]){
+  block(entrance+dx,13.27,-1277.99,2.56,3.6,.12,0x24354a)
+  block(entrance+dx,13.56,-1278.08,2.32,2.78,.07,0x506579)
+  block(entrance+dx,13.27,-1278.16,.07,3.53,.06,frame)
+  block(entrance+dx,14.52,-1278.16,2.4,.09,.06,frame)
+  for(const side of [-1,1])block(entrance+dx+.21*side,13.03,-1278.23,.045,.68,.08,0xb99b62)
+ }
+ block(entrance,15.61,-1278.39,7.42,.25,2.78,frame)
+ block(entrance,15.74,-1278.39,7.56,.11,2.92,stone)
+ block(entrance,16.61,-1279.46,6.6,1.77,.26,frame)
+ block(1549.55,16.42,-1273.52,1.07,1.84,6.65,frame)
+ for(const [x,y,z,a] of [[entrance,16.61,-1279.61,Math.PI],[1550.1,16.42,-1273.52,Math.PI/2]]){
+  const sign=new T.Mesh(new T.PlaneGeometry(6.4,1.6),plaque)
+  sign.position.set(x,y,z);sign.rotation.y=a
+  root.add(sign)
+ }
  for(const side of [0,1]){
   const p=new T.Mesh(new T.PlaneGeometry(6.4,1.6),plaque)
   p.rotation.y=side*Math.PI/2
@@ -157,15 +110,11 @@ function school(){
  patina(root,'bankside')
  return root
 }
-export function riverRace(scene:T.Scene,w:TileWorld){
- let span:T.Group|undefined,building:T.Group|undefined
+export function riverRace(scene:T.Scene){
+ let building:T.Group|undefined
  return (p:T.Vector3)=>{
   const near=Math.abs(p.x-1554)<690&&Math.abs(p.z+1090)<760
   if(near&&!building)scene.add(building=school())
-  if(near&&w.raceBridge&&w.road&&!span){
-   span=raceDeck(w.road);span.add(raceDeck(w.road,tieIn));scene.add(span)
-  }
-  if(span)span.visible=near&&w.raceBridge
   if(building)building.visible=near
  }
 }

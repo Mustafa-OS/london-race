@@ -10,7 +10,7 @@ This build runs locally. The earlier public version 6 lacks the new racing physi
 
 ## First drive
 
-Press **Enter** for Quick Play from Tower Bridge. The Embankment passes City of London School, crosses Millennium Bridge south toward Tate Modern and returns north via Blackfriars. Watch the three aerial shots or press Enter to skip. Ultra is the default. Expert and Pro drivers brake later, and cutting the inside of a bend now costs speed.
+Press **Enter** for Quick Play from Tower Bridge. The 4.10 km Embankment route follows Queen Victoria Street past City of London School and stays north of the Thames through Blackfriars. Look left at the school to see the pedestrian bridge. Watch the three aerial shots or press Enter to skip. Ultra is the default. Expert and Pro drivers brake later, and cutting the inside of a bend now costs speed.
 
 For a second drive, choose **Select race** and start **Clockwork**. Race from Big Ben across Westminster Bridge past the London Eye, then take Waterloo Bridge to finish on Strand. Aim for a blue lightning pad, brake for the bend and hold Shift as you accelerate out. The gauge stores two charges. Boost increases acceleration up to the existing 30 m/s speed cap. A full bar lasts five seconds under load.
 
@@ -65,9 +65,9 @@ Cars can knock down [lampposts](checks/out/knock-final/fall-1.jpg), bollards, [s
 
 The static and standalone builds passed with Vite's chunk-size warning. The [local delivery archive](checks/out/London-Race-YC.zip) includes the generated city tiles, eight audio files and the room server. See the [demo guide](docs/YC-DEMO.md).
 
-- TypeScript, 400 Vitest tests and 40 pipeline tests passed. The route suite checks all twelve flyovers. The Embankment also passed four accelerated driving simulations.
-- The [paired test](checks/out/qc-pair-3/grid.jpg) joined two Chrome clients to the built server. Only the host skipped the tour. Both clients received the same countdown, moved, reported their opponents' progress and handled a pause and departure.
-- [WebGPU and WebGL 2](checks/out/1798152518930/report.json) passed on the RTX 5060 Ti. The startup transfer was 57.34 MB. The first throughput run with multiple games open missed budget at 103 fps with a 47 fps low. After throttling inactive menu rendering and restarting Chrome, the rerun reached 211.9 fps with a 99.5 fps low. These figures measure offscreen throughput at Normal. Visible Ultra gameplay was not benchmarked. An additional check held the WebGPU request open until WebGL 2 took over, then verified that the tour could be skipped and the car accelerated.
+- TypeScript, 400 Vitest tests and 40 pipeline tests passed. The route suite checks all twelve flyovers. The revised Embankment passed [four accelerated runs](checks/out/qvs-drive/corner.json). The [school entrance](docs/demo/school.jpg) and [footbridge flyover](checks/out/qvs-opening/crossing.jpg) show the new course.
+- Before the route change, the [paired test](checks/out/qc-pair-3/grid.jpg) joined two Chrome clients to the built server. Only the host skipped the tour. Both clients received the same countdown, moved, reported their opponents' progress and handled a pause and departure.
+- Before the route change, [WebGPU and WebGL 2](checks/out/1798152518930/report.json) passed on the RTX 5060 Ti. The startup transfer was 57.34 MB. The first throughput run with multiple games open missed budget at 103 fps with a 47 fps low. After throttling inactive menu rendering and restarting Chrome, the rerun reached 211.9 fps with a 99.5 fps low. These figures measure offscreen throughput at Normal. Visible Ultra gameplay was not benchmarked. An additional check held the WebGPU request open until WebGL 2 took over, then verified that the tour could be skipped and the car accelerated.
 - Tested browser output for engine, boost and impact sounds, resume after suspension and the U shortcut. Physical speaker output remains unverified.
 
 ### Previous measurements
@@ -117,12 +117,12 @@ TypeScript, 353 Vitest tests, 40 Python tests, [WebGL 2 and WebGPU](checks/out/1
 
 ## Restart the updated game
 
-The [local build](checks/out/club-1798152425029/) contains the server and game together. From the project directory, use the following PowerShell commands to restart it after shutdown.
+The [local build](checks/out/club-1798153571729/) contains the server and game together. From the project directory, use the following PowerShell commands to restart it after shutdown.
 
 ```powershell
 $env:PORT = '5266'
 $env:GAME_HOST = '127.0.0.1'
-node checks/out/club-1798152425029/server.mjs
+node checks/out/club-1798153571729/server.mjs
 ```
 
 ## Next checks

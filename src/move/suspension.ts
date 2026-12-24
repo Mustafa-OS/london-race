@@ -12,8 +12,6 @@ const {clamp}=T.MathUtils
 export function roadLevel(c:Car,lateral:number,longitudinal:number){
  const a=cos(c.angle),b=sin(c.angle),p=c.position
  const x=p.x+a*lateral+b*longitudinal,z=p.z-b*lateral+a*longitudinal
- const race=c.world.raceDeck?.(x,z)
- if(race&&race.d<4.5&&abs(race.y-p.y)<.76)return race.y
  if(bridge(x,z)&&abs(deck(x)-p.y)<.66)return bridgeLevel(x,z)
  // Approach slabs sit over the original embankment triangles.
  // A wheel on the ramp must never snap to the service road below.

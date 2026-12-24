@@ -250,6 +250,19 @@ function engraving(name:string){
       water(87)
       break
 
+    case 'City of London School':
+      shape('M9 81V35H27V24H70V35H91V81Z',brick)
+      shape('M28 34V18H72V34Z',cream)
+      shape('M39 18Q50 -2 61 18Z',slate)
+      row(35,22,6,6,9,3)
+      for(const y of [42,56,70])row(16,y,9,8.5,8,4.5)
+      shape('M35 81V65H65V81Z',cream)
+      cut('M42 81V69H58V81Z')
+      line('M50 69V81',2,paper)
+      base(7,82)
+      water(87)
+      break
+
     case 'Millennium Bridge':
       // Strong vanishing point towards the tiny dome across the Thames.
       shape('M36 39V34C36 11 64 11 64 34V39Z',slate,2.9)

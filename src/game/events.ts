@@ -87,28 +87,13 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   $('toGrid').hidden=false;($('weather') as HTMLSelectElement).disabled=false
  }
  function release(){
-  w.raceBridge=false
   disconnect();traffic.open();contest=undefined;unlock()
  }
  function end(){
   const session=online
-  const {x,z}=c.position
-  const leaving=w.raceDeck(x,z)
   release()
   if(session){session.close();show('title')}
-  else if(leaving){
-   // Removing the temporary deck under a car would drop it into the river.
-   const [u,v]=x<1300?[1144,-1154]:z< -1050?[1584.8,-1286.18]:[1382.05,-847.07]
-   c.position.set(u,leaving.y,v)
-   c.angle=x<1300?0:Math.PI/2
-   c.clearMotion()
-   w.update(c.position,{x:0,z:0})
-   show('loading')
-   void w.settled().then(()=>{
-    c.position.y=w.heightAt(u,v)
-    player.restart();player.update(0);show('drive')
-   }).catch(()=>{show('title');tip('Could not load the riverbank')})
-  }else show('drive')
+  else show('drive')
  }
 
  async function start(r:Course,link?:RaceLink){
@@ -125,7 +110,6 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    'WASD or arrows to drive   ·   Space to drift   ·   Shift to boost   ·   Drag to look around'
   tour.clear()
   show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset(true)
-  w.raceBridge=r.id==='bridge-embankment'
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
   try{

@@ -43,11 +43,15 @@ export function localSigns(world:TileWorld,roads:()=>Promise<Roads>){
   const area=streetName==='Strand'?'Strand':streetName==='The Mall'&&x< -620?'St James’s Park':neighbourhood(x,z)
   if(area!==pending){pending=area;since=t}
   street=streetName
-  const crossing=world.raceBridge&&Math.abs(x-1556)<10
-  const name=crossing&&z>=-1278&&z< -1165?'City of London School':
-   crossing&&z>=-1165&&z< -897?'Millennium Bridge':street||current||area
+  const school=x>1440&&x<1590&&Math.abs(z+1290)<11
+  const name=school?'Queen Victoria Street':street||current||area
   if(road.textContent!==name)road.textContent=name
-  if(!driving||t<again)return
+  if(!driving)return
+  if(school&&t-(seen.get('City of London School')??-Infinity)>68000){
+   enter('Queen Victoria Street','City of London School',t)
+   return
+  }
+  if(t<again)return
   const moved=!current||area!==current&&t-since>1100
   if(moved)current=area
   let closest=154,mark=''

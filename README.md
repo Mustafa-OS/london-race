@@ -8,7 +8,7 @@ Race across central London in a browser. Twelve courses link streets and landmar
 
 The [demo guide](docs/YC-DEMO.md) covers the self-contained local build. Extract the supplied ZIP, run `node server.mjs` and open [the local game](http://127.0.0.1:5265/). The server includes the multiplayer room service. For a shared race, all players need to reach the same server.
 
-Press **Enter** for The Embankment, a 5.11 km sprint from Tower Bridge. The flyover previews three places on the route. Cross the City past City of London School, take the fictional race deck south across Millennium Bridge and return via Blackfriars.
+Press **Enter** for The Embankment, a 4.10 km sprint from Tower Bridge. The flyover previews three places on the route. Follow Queen Victoria Street past City of London School, then keep west through Blackfriars. Look left at the school to see the pedestrian approach to Millennium Bridge.
 
 ![The bird's-eye tour above the starting grid](docs/demo/flyover.jpg)
 
@@ -29,6 +29,6 @@ The browser client uses TypeScript, Three.js and WebGPU with a WebGL 2 fallback.
 
 Generated city tiles and raw geodata stay outside Git. Use the standalone demo to play without the asset pipeline. In a prepared checkout with the local toolchain and source data, `npm run map` generates tiles, `npm run dev` starts the development server, `npm test` runs Vitest and `npm run build:friends` builds the game and room server together.
 
-![City of London School and St Paul's seen from the Millennium Bridge race deck](docs/demo/school.jpg)
+![City of London School on Queen Victoria Street](docs/demo/school.jpg)
 
 Map © OpenStreetMap contributors. Contains Environment Agency data. See the [credits and licences](CREDITS.md).

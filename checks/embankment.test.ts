@@ -4,12 +4,12 @@ import {Roads,distance} from '../src/game/places'
 import {rounds,coursePath,survey,openingRound} from '../src/game/rounds'
 import {marshal,cutSpeed,insideCut} from '../src/game/progress'
 import {advance,grid} from '../src/game/pack'
-import {towerCoords} from '../src/world/tiles'
+import {towerCoords,shoreline} from '../src/world/tiles'
 
 const roads=new Roads(JSON.parse(readFileSync('public/map/roads.json','utf8'))).surface()
 const race=rounds[openingRound]
 const route=survey(coursePath(roads,{...race,id:'direct',via:[]}))
-const crossing=survey(coursePath(roads,race))
+const northBank=survey(coursePath(roads,race))
 
 test('opening event heads north across Tower Bridge then west to Embankment station',()=>{
  expect(race.name).toBe('The Embankment')
@@ -25,13 +25,22 @@ test('opening event heads north across Tower Bridge then west to Embankment stat
  expect(route.total).toBeLessThan(4250)
 })
 
-test('the detour passes the school, crosses south through both piers, and returns north at Blackfriars',()=>{
+test('the driving line stays on Queen Victoria Street past the school and never crosses south',()=>{
+ const graph=roads.graph
+ const street=graph.edges.filter(e=>graph.names?.[e[5]]==='Queen Victoria Street')
  let i=0
- for(const p of [[1557,-1250],[1556,-1189],[1554,-1026],[1552,-916],[1506,-868],[1142,-1133]]){
-  i=crossing.points.findIndex(([x,z],n)=>n>i&&Math.hypot(x-p[0],z-p[1])<3)
-  expect(i).toBeGreaterThan(0)
+ for(const p of [[1577.11,-1286.45],[1552.61,-1287.96],[1510.54,-1287.73],[1478.29,-1289.42],[1308.82,-1299.87],[1153.32,-1263.04]]){
+  const j=northBank.points.findIndex(([x,z],n)=>n>i&&Math.hypot(x-p[0],z-p[1])<.05)
+  expect(j).toBeGreaterThan(i)
+  expect(street.some(([a,b])=>[a,b].some(k=>distance(northBank.at(j),graph.nodes[k])<.05))).toBe(true)
+  i=j
  }
- expect(crossing.total).toBeCloseTo(5110.66,2)
+ const river=JSON.parse(readFileSync('public/map/places.json','utf8')).river
+ const wet=shoreline(river)
+ expect(northBank.points.filter(([x,z])=>x<3100&&wet(x,z))).toEqual([])
+ expect(northBank.points.every(([x,z])=>x<1100||x>1700||z< -1180)).toBe(true)
+ expect(northBank.total).toBeCloseTo(4098.69,2)
+ expect(race.id).not.toBe('bridge-embankment')
 })
 
 test.each([1,-1])('cutting across a sharp bend costs speed, passing and going wide do not (%i)',sign=>{
@@ -51,7 +60,7 @@ test.each([1,-1])('cutting across a sharp bend costs speed, passing and going wi
  expect(race.cut).toBe(0)
 })
 
-test.each([[route,174],[crossing,209]] as const)('Expert pace stays competitive over the full route %#',(route,target)=>{
+test.each([[route,174],[northBank,174]] as const)('Expert pace stays competitive over the full route %#',(route,target)=>{
  const pack=grid(route,'Expert')
  const front={x:0,z:0,metres:-100,speed:0}
  for(let i=1;i<60*(target+26)&&pack.some(a=>!Number.isFinite(a.time));i++)

@@ -862,7 +862,6 @@ export function fittings(scene:T.Scene,w:TileWorld){
     const [kind,x,,z]=prop
     const d2=(x-origin.x)**2+(z-origin.z)**2
     if(d2>radius*radius||i!==Math.floor(x/250)||j!==Math.floor(z/250))continue
-    if(w.raceBridge&&w.raceDeck(x,z))continue
     const model=modelFor(kind)
     if(!model)continue
     const item=items[count]??(items[count]={prop,model,d2,body:model.far})
