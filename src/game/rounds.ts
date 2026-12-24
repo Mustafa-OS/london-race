@@ -6,16 +6,19 @@ export type Round=Course&{id:string,name:string,via:Point[],laps:number}
 const make=(id:string,name:string,from:string,to:string,par:number,points:Point[],laps=1):Round=>({
  id,name,from,to,par,start:points[0],end:points.at(-1)!,via:points.slice(1,-1),laps
 })
-const original=['Clockwork','The Mall','Cross City','South Bank','The Embankment']
+const eye:Point=[251.84,-269.2],trafalgar:Point=[-486.94,-725.53]
+const original=['Cross City','South Bank','The Embankment']
 const palace:Point=[-1325.2,-39.94],square:Point=[-473.53,-746.46],west:Point=[-204.7,-19.03],
  circus:Point=[-943.26,-1015.29],corner:Point=[-2185.38,-173.65],stPauls:Point=[1555.44,-1436.71],
  tower:Point=[3075.74,-1056.72],tate:Point=[1540.99,-700.96],shard:Point=[2377.73,-510.61]
 export const rounds:Round[]=[
- ...courses.map((r,i)=>({...r,par:[29.45,45.65,304.44,147.4,180][i],name:original[i],id:'classic-'+(i+1),via:[],laps:1})),
- make('regent','Regent Rush','Piccadilly Circus','Big Ben',67,[circus,[-486.94,-725.53],west]),
+ make('clock-strand','Clockwork','Big Ben','Strand',96,[west,eye,[482.8,-542.5],[175,-1065],[-245.3,-921.38]]),
+ make('mall-west','The Mall','Buckingham Palace','Big Ben',88,[palace,square,west]),
+ ...courses.slice(2).map((r,i)=>({...r,par:[304.44,147.4,180][i],name:original[i],id:'classic-'+(i+3),via:[],laps:1})),
+ make('regent-eye','Regent Rush','Piccadilly Circus','London Eye',96,[circus,trafalgar,west,eye]),
  make('city','Cathedral Run',"St Paul's",'Tower Bridge',114,[stPauls,tower,[3116.04,-468.27]]),
- make('galleries','Gallery Row','London Eye','Tate Modern',98,[[251.84,-269.2],tate]),
- make('park','Park Lane','Hyde Park','Piccadilly Circus',85,[[-2389.36,-191.47],corner,circus]),
+ make('gallery-shard','Gallery Row','London Eye','The Shard',126,[eye,tate,shard]),
+ make('park-square','Park Lane','Hyde Park','Trafalgar Square',112,[[-2389.36,-191.47],corner,circus,trafalgar]),
  make('royal','Royal Circuit','Buckingham Palace','St James’s Park',279,[palace,square,[-346.22,61.01],[-1341.75,91.48],palace],2),
  make('arches','Two Bridges','Westminster Bridge','Waterloo Bridge',305,[west,[251.84,-269.2],[482.8,-542.5],[175,-1065],[-451.03,-686.75],west],2),
  make('grand','London Grand Tour','Hyde Park Corner','The Shard',272,[corner,palace,square,west,[251.84,-269.2],tate,shard])
@@ -66,11 +69,11 @@ export function coursePath(roads:Roads,r:Round){
   // Keep the outside car clear of the parapet at the north end of
   // Waterloo Bridge and the litter bin on the inside of Admiralty Arch.
   // Follow the driving lane through these offsets in the mapped centre.
-  if(r.id==='arches'){
+  if(r.id==='arches'||r.id==='clock-strand'){
    if(distance(p,[170.03,-1062.09])<.1)return [171.45,-1062.94] as Point
    if(distance(p,[165.96,-1067.18])<.1)return [167.16,-1067.9] as Point
   }
-  if(r.id==='classic-2'){
+  if(r.id==='mall-west'){
    if(distance(p,[-504.75,-671.44])<.1)return [-504.15,-670.78] as Point
    if(distance(p,[-500.52,-677.4])<.1)return [-499.19,-676.84] as Point
    if(distance(p,[-498.33,-686.29])<.1)return [-497.48,-685.97] as Point
