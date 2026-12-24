@@ -1,5 +1,6 @@
 import {expect,test} from 'vitest'
 import {grid,stageGrid} from '../src/game/pack'
+import {gridReveal} from '../src/move/chaseCamera'
 import {compose} from '../src/ui/podium'
 import {garage} from '../src/game/garage'
 import {grade,regrade,northRail} from '../src/world/grade'
@@ -12,6 +13,18 @@ import {verge} from '../src/world/verge'
 import {survey} from '../src/game/rounds'
 import {signsFor} from '../src/render/bends'
 import {steering} from '../src/move/pedals'
+
+test('the start camera is stationary by the time the player can accelerate',()=>{
+ expect(gridReveal(undefined)).toBe(0)
+ expect(gridReveal(-3)).toBe(1)
+ for(let i=-180;i<=0;i++){
+  const step=gridReveal(i/60)-gridReveal((i+1)/60)
+  expect(step).toBeGreaterThanOrEqual(0)
+  expect(step).toBeLessThan(.013)
+ }
+ expect(gridReveal(-.35)).toBe(0)
+ expect(gridReveal(0)).toBe(0)
+})
 
 test('the countdown fits all seven rivals on constrained and wide starts',()=>{
  const s=survey([[0,0],[0,-170]])

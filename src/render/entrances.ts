@@ -294,26 +294,36 @@ export function stationEntrances(scene:T.Scene,w:TileWorld){
  const top=new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(2.8,2.8,2.8)})
  const boards=new Map<string,ReturnType<typeof enamel>>()
  const objects=new Map<Entrance,T.Group>()
- return (p:T.Vector3)=>{
+ // Build the same arcade once for shader preparation and later street use.
+ // Refresh its map when local street data arrives.
+ function frontage(e:Entrance){
+  let sheet=boards.get(e.name)
+  if(!sheet)boards.set(e.name,sheet=enamel(e.name,w))
+  let root=objects.get(e)
+  if(!root){
+   root=headhouse(e,paint,top,sheet.material)
+   objects.set(e,root)
+   root.visible=false
+   scene.add(root)
+  }
+  return {root,sheet}
+ }
+ function update(p:T.Vector3){
   for(const e of entrances){
    const [x,z]=e.pt
-   let root=objects.get(e)
    // Stream the arcade on Play, while the player can still see the entire
    // bridge. Waiting until the last block compiled its glass mid-drive.
    const reach=e.type==='arcade'?385:205
    if((x-p.x)**2+(z-p.z)**2>reach**2||!w.readyAt({x,z})){
+    const root=objects.get(e)
     if(root)root.visible=false
     continue
    }
-   let sheet=boards.get(e.name)
-   if(!sheet)boards.set(e.name,sheet=enamel(e.name,w))
+   const {root,sheet}=frontage(e)
    sheet.refresh()
-   if(!root){
-    objects.set(e,root=headhouse(e,paint,top,sheet.material))
-    scene.add(root)
-   }
    root.visible=true
    root.position.set(x,w.contact(...e.at(0,.18))?.y??w.heightAt(x,z),z)
   }
  }
+ return Object.assign(update,{sample:()=>frontage(entrances.find(e=>e.type==='arcade')!).root})
 }

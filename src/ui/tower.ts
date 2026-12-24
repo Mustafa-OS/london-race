@@ -81,7 +81,7 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
    // above another car can otherwise move it into the bottom two rows.
    if(x+w*.5>innerWidth*(innerWidth<600?.68:.79)&&y-h<innerHeight*.41)continue
    if(x-w*.5<innerWidth*.27&&y-h<innerHeight*.2)continue
-   if(y<innerHeight*(innerHeight<510?.35:.225)&&Math.abs(x-innerWidth*.5)<innerWidth*.114)continue
+   if(y-h<innerHeight*(innerHeight<510?.35:.225)&&Math.abs(x-innerWidth*.5)<innerWidth*.114)continue
    if(y<innerHeight*.14||initial-y>2.1*h)continue
    occupied.push({x,y})
    label.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%) scale('+Math.min(1,1.14-d*.0052)+')'
@@ -98,10 +98,19 @@ export function chargeGauge(hud:HTMLElement,b:Boost){
  meter.id='boost';meter.hidden=true
  meter.innerHTML='<i aria-hidden="true">ϟ</i><strong>Boost</strong><span></span><div><u></u></div>'
  hud.append(meter)
+ const caption=meter.querySelector('strong')!
+ let until=-Infinity
  const label=meter.querySelector('span')!,bar=meter.querySelector('u')!
- return (visible:boolean)=>{
+ return (visible:boolean,elapsed=0,gain?:number)=>{
   meter.hidden=!visible
-  if(!visible)return
+  if(!visible){until=-Infinity;return}
+  if(gain!==undefined){
+   until=elapsed+1.1
+   caption.textContent=gain<.05?'Full':'+'+gain.toFixed(1)+' s'
+   meter.classList.add('charged')
+  }else if(elapsed>until&&until!==Infinity){
+   until=Infinity;caption.textContent='Boost';meter.classList.remove('charged')
+  }
   const state=b.intensity>.15?'active':b.charge>0?'ready':'empty'
   if(state!==meter.dataset.mode){
    meter.dataset.mode=state

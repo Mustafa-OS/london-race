@@ -29,6 +29,15 @@ export async function icons(scene:T.Scene,world:TileWorld){
  rows.push(['moored-east',['Belfast',2757,-722]])
  rows.push(['moored-west',['Embankment',235,-745]])
  for(const {id,x,z,u,v} of crossings)rows.push(['span-'+id,[id,(x+u)/2,(z+v)/2]])
+ function loadPark(asset:string){
+  if(!loaded.has(asset))loaded.set(asset,model(asset).then(m=>{
+   m.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
+   m.userData.reflect=true
+   m.name=asset;m.visible=false;scene.add(m)
+   return m
+  }))
+  return loaded.get(asset)!
+ }
  function stream(p:T.Vector3,initial=false){
   const pending:Promise<unknown>[]=[]
   for(const [id,[,x,z]] of rows){
@@ -37,6 +46,7 @@ export async function icons(scene:T.Scene,world:TileWorld){
    const wanted=initial?d<520:d<(id==='shard'?3300:span?1530:1750)
    const asset=d>horizon[id]?id+'-horizon':id
    requested.set(id,wanted?asset:'')
+   if(wanted&&id==='hyde')loadPark(asset)
    if(wanted&&!loaded.has(asset))loaded.set(asset,model(asset).then(m=>{
     if(id==='shard')m.traverse(o=>{
      if(o instanceof T.Mesh&&!o.material.emissive.getHex()){
@@ -78,7 +88,17 @@ export async function icons(scene:T.Scene,world:TileWorld){
  const last=new T.Vector3(Infinity,0,Infinity)
  // A west-facing start leaves the instanced capsules outside both
  // frusta. Compile them with other deferred objects before turning east.
- return {stream,wheelSamples:[centre,support],update(dt:number,p:T.Vector3,expand:boolean){
+ async function parkLights(){
+  // Park GLBs use double-sided emissive glass. Warm a representative
+  // piece of the actual lamp geometry, even if it is currently behind us.
+  const park=await (loaded.get('hyde')??loadPark('hyde-horizon'))
+  const samples:T.Mesh[]=[]
+  park?.traverse(o=>{
+   if(!samples.length&&o instanceof T.Mesh&&o.material.name==='!ffebad')samples.push(o)
+  })
+  return samples
+ }
+ return {stream,parkLights,wheelSamples:[centre,support],update(dt:number,p:T.Vector3,expand:boolean){
   if(expand&&p.distanceTo(last)>60){last.copy(p);void stream(p)}
   centre.visible=support.visible=centre.position.distanceTo(p)<2500
   if(!centre.visible)return

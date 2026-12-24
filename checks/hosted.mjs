@@ -56,6 +56,10 @@ try{
  await page.keyboard.down('w')
  await page.waitForFunction(()=>window.__game.player.car.speed>15)
  await stage('start')
+ if(process.argv.includes('--pulse')){
+  await page.waitForFunction(()=>window.__game.player.car.boost.charge>0)
+  await stage('pulse')
+ }
  await page.waitForFunction(()=>window.__game.race.progress.metres>60)
  await stage('charge')
  await page.keyboard.up('w')
@@ -74,6 +78,7 @@ try{
   assert(tower.clear)
   assert.equal(await page.evaluate(()=>window.__game.race.pack.length),7)
   assert(await page.evaluate(()=>window.__game.player.car.boost.charge>0))
+  assert.equal(await page.locator('#boost strong').textContent(),'+2.5 s')
   await page.keyboard.down('s')
   await page.waitForFunction(()=>window.__game.player.car.speed<10)
   await page.keyboard.up('s')

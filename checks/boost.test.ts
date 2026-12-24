@@ -27,6 +27,15 @@ test('charge pads are unique by lap, in order and only earned by driving through
  }
 })
 
+test('collecting near capacity reports only the seconds actually stored',()=>{
+ const charge=new Boost()
+ expect(charge.add()).toBe(2.5)
+ expect(charge.add()).toBe(2.5)
+ expect(charge.add()).toBe(0)
+ for(let i=0;i<60;i++)charge.step(true,15)
+ expect(charge.add()).toBeCloseTo(1)
+})
+
 test('boost adds acceleration, holds charge at the speed limit and clears between races',()=>{
  const w={readyAt:()=>true,surface:()=>({y:8,kind:1}),solid:()=>false} as unknown as TileWorld
  const normal=new Car(w),fast=new Car(w)

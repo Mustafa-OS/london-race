@@ -3,7 +3,12 @@ import type {Car} from './car'
 
 const dir=new Vector3(),back=new Vector3(),aim=new Vector3()
 const states=new WeakMap<PerspectiveCamera,{rear:boolean,yaw:number,view:number,grade:number}>()
-export function chase(camera:PerspectiveCamera,c:Car,dt:number,motion=1,pan=0,rear=false,close=false,view=0){
+// Reveal the grid from above, then settle on the chosen chase view
+// before launch. A reduced-motion or fixed bonnet camera never moves.
+export function gridReveal(t:number|undefined){
+ return t===undefined?0:MathUtils.smootherstep(-t,.38,3)
+}
+export function chase(camera:PerspectiveCamera,c:Car,dt:number,motion=1,pan=0,rear=false,close=false,view=0,gridTime?:number){
  const bike=c.kind==='bike',boat=c.kind==='boat',v=Math.abs(c.speed)
  const mounted=close&&view>=2
  const yaw=c.angle+.65*c.slip+(rear?Math.PI:0)+pan*1.38
@@ -36,9 +41,11 @@ export function chase(camera:PerspectiveCamera,c:Car,dt:number,motion=1,pan=0,re
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   return
  }
- dir.set(-Math.sin(state.yaw),0,-Math.cos(state.yaw))
+ const reveal=motion*gridReveal(gridTime)
+ const bearing=state.yaw+.093*reveal
+ dir.set(-Math.sin(bearing),0,-Math.cos(bearing))
  if(v>1)c.vista*=Math.exp(-dt*4)
- const radius=(bike?4.83:boat?8.71:close?view===1?8.13:6.86:8.4)+2.6*c.vista
+ const radius=(bike?4.83:boat?8.71:close?view===1?8.13:6.86:8.4)+2.6*c.vista+reveal*3.6
  let distance=radius
  if(!boat)for(let step=1;step<=9;step++){
   const d=radius*step/9
@@ -52,8 +59,8 @@ export function chase(camera:PerspectiveCamera,c:Car,dt:number,motion=1,pan=0,re
  // riders similarly. Never predict into a wall or across a camera cut.
  const rate=tight>0?32:bike?13:10
  if(!snap&&tight===0)back.addScaledVector(c.velocity,.82/rate)
- back.y+=(bike?2.11:boat?3.21:close?view===1?3.09:1.945:2.91)+tight*3.63+v*.005-state.grade*distance*.72
- camera.position.lerp(back,snap?1:1-Math.exp(-dt*rate))
+ back.y+=(bike?2.11:boat?3.21:close?view===1?3.09:1.945:2.91)+tight*3.63+v*.005-state.grade*distance*.72+reveal*4.18
+ camera.position.lerp(back,snap||gridTime!==undefined?1:1-Math.exp(-dt*rate))
  if(!boat&&c.world.solid(camera.position.x,camera.position.z,.12)){
   camera.position.copy(c.position).addScaledVector(dir,-distance)
   camera.position.y=back.y
@@ -61,7 +68,7 @@ export function chase(camera:PerspectiveCamera,c:Car,dt:number,motion=1,pan=0,re
  const look=bike?5.1:boat?9:close?9.7:9.6
  const lead=v*.071*(1-Math.abs(c.steer)*.74)
  aim.copy(c.position).addScaledVector(dir,(look+lead)*(1-tight)**2)
- aim.y+=(bike?1.02:boat?1.53:close?view===1?.41:.18:1.356)+state.grade*look*.65-tight*.59+c.vista*5*(1-tight)
+ aim.y+=(bike?1.02:boat?1.53:close?view===1?.41:.18:1.356)+state.grade*look*.65-tight*.59+c.vista*5*(1-tight)-reveal*1.42
  camera.lookAt(aim)
  const speedFov=motion*MathUtils.smoothstep(v,1,bike?13:30)*(bike?5.3:close?6.1:8.9)
  const portrait=close&&camera.aspect>0?MathUtils.clamp((1.03-camera.aspect)*49,0,31):0

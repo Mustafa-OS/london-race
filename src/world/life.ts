@@ -52,6 +52,9 @@ export function neighbourhood(scene:T.Scene,player:Racer,bus:Awaited<ReturnType<
   }
   return objects
  }
+ // Avoid uploading the entire road fleet, every animated costume
+ // and the river in one frame when the streaming workers complete.
+ let opening=0
  let accumulated=0
  function update(dt:number,seconds:number,eye?:T.Vector3){
   if(!lanes)return
@@ -65,8 +68,9 @@ export function neighbourhood(scene:T.Scene,player:Racer,bus:Awaited<ReturnType<
   const walking=!!eye
   const rows=lanes.update(pos,v,c.angle,walking?'foot':c.kind,dt,seconds,parking.nearby,pedestriansOnStreet.agents)
   motors.update(rows,pos,dt)
-  pedestriansOnStreet.update(pos,v,dt,seconds,rows,walking?undefined:player.mode,c.angle)
-  river.update(pos,v,dt,seconds)
+  if(eye||opening>=1)pedestriansOnStreet.update(pos,v,dt,seconds,rows,walking?undefined:player.mode,c.angle)
+  if(eye||opening>=2)river.update(pos,v,dt,seconds)
+  if(opening<2)opening++
  }
  return {ready:()=>promise??=load(),update,reset,samples,open(){parking.reserve();lanes?.open();pedestriansOnStreet.closeCourse()},get seconds(){return clock},get cars(){return lanes?.cars??[]},people:pedestriansOnStreet.agents}
 }

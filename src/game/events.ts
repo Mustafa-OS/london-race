@@ -243,9 +243,9 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   }
   if(elapsed>hideSplit)note.hidden=true
   opponents.update(s,elapsed,progress.metres)
-  if(elapsed>=0&&charges.collect(progress.index,here(),progress.wrong))c.boost.add()
-  pickUps.show(s,charges,progress.index,elapsed)
-  gauge(true)
+  const gain=elapsed>=0&&charges.collect(progress.index,here(),progress.wrong)?c.boost.add():undefined
+  pickUps.show(s,charges,progress.index,elapsed,gain)
+  gauge(elapsed>=-.8,elapsed,gain)
   place=tower.update(progress.metres,over?elapsed:Infinity)
   $('count').textContent=elapsed<0?String(Math.ceil(-elapsed)):elapsed<.8?'Go':''
   $('elapsed').textContent=timeString(elapsed)

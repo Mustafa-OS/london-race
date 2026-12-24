@@ -38,6 +38,25 @@ function bolt(){
  mesh.add(rim,glass)
  return mesh
 }
+// A broken ring on the road marks a successful pickup even when the
+// player is looking through the next corner, away from the charge meter.
+function pulse(){
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=256
+ const g=canvas.getContext('2d')!
+ const gradient=g.createRadialGradient(128,128,0,128,128,128)
+ for(const [k,col] of [[0,'#0bd4ff00'],[.42,'#0bd4ff20'],[.76,'#009aff72'],[.86,'#27efffb8'],[.9,'#04e6ff35'],[1,'#07ddff00']] as const)gradient.addColorStop(k,col)
+ g.fillStyle=gradient;g.fillRect(0,0,256,256)
+ g.strokeStyle='#9afcff';g.lineWidth=2.8
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6
+  g.beginPath();g.arc(128,128,111,a,a+.418);g.stroke()
+ }
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace
+ return new T.Mesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({
+  map,blending:T.AdditiveBlending,transparent:true,depthWrite:false
+ }))
+}
 export function boostPads(scene:T.Scene,c:Car){
  const group=new T.Group(),badge=bolt()
  group.name='Charge strips'
@@ -48,7 +67,22 @@ export function boostPads(scene:T.Scene,c:Car){
  group.add(strip,badge)
  group.traverse(o=>o.layers.set(1))
  group.visible=false;scene.add(group)
- function show(s:Survey,run:ReturnType<typeof pads>,i:number,t:number){
+ let start=-Infinity
+ const wave=pulse(),motion=matchMedia('(prefers-reduced-motion: no-preference)')
+ wave.visible=false;wave.layers.set(1);scene.add(wave)
+ function show(s:Survey,run:ReturnType<typeof pads>,i:number,t:number,gain?:number){
+  if(gain!==undefined&&group.visible&&motion.matches){
+   start=t
+   wave.position.copy(group.position)
+   wave.rotation.copy(group.rotation)
+   wave.rotateX(strip.rotation.x)
+  }
+  const phase=(t-start)/.46
+  wave.visible=phase>=0&&phase<1
+  if(wave.visible){
+   wave.scale.setScalar(2.5+3.1*(1-(1-phase)**2))
+   wave.material.opacity=(1-phase)**2
+  }
   const cell=run.cells.find(a=>!a.taken&&a.index>=i-4&&a.index<i+169)
   group.visible=!!cell
   if(!cell)return
@@ -62,5 +96,5 @@ export function boostPads(scene:T.Scene,c:Car){
   badge.rotation.y=Math.sin(t*2.7)*.51
   strip.rotation.x=T.MathUtils.clamp(Math.atan2(dy,6),-.17,.17)
  }
- return {show,hide(){group.visible=false}}
+ return {show,hide(){group.visible=wave.visible=false;start=-Infinity}}
 }

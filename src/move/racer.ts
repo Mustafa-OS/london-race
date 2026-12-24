@@ -85,14 +85,14 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    if(Math.abs(value-wet)<.001)return
    wet=value;car.tune=commission(design,wet)
   },
-  update(dt:number){
+  update(dt:number,gridTime?:number){
    step(dt)
    world.update(car.position,car.velocity)
    model.position.copy(car.position)
    model.rotation.y=car.angle
    rig.update(car,dt,braking)
    streaks(design,dt)
-   chase(camera,car,dt,Number(prefs.camera),pan,rear,true,view)
+   chase(camera,car,dt,Number(prefs.camera),pan,rear,true,view,gridTime)
   }
  }
 }

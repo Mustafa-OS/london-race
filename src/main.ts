@@ -99,8 +99,9 @@ async function start(){
  player.car.blocked=clearance(world,()=>bays.nearby).blocked
  map.features.onTravel=()=>{player.car.clearMotion();player.update(0)}
  const life=neighbourhood(scene,player,bus,bays,camera)
+ let movementReady=false,opening:Promise<void>|undefined
  const race=events(scene,player,map,{
-  ready:()=>life.ready().catch(e=>console.warn('Traffic omitted',e)),
+  ready:launchCity,
   reset(path){life.reset(path);lamps.reset()},
   open:life.open
  })
@@ -108,12 +109,19 @@ async function start(){
  const podium=resultCamera(camera,player)
  const wide=matchMedia('(min-width:960px) and (min-height:600px) and (min-aspect-ratio:4/3)')
  const studio=showroom(player,camera,race,map.getRoads)
+ function launchCity(){
+  return opening??=prepareVehicles()
+   .catch(e=>console.warn('Deferred pipeline preparation',e))
+   .finally(()=>{movementReady=true})
+ }
  async function prepareVehicles(){
-  if(game.backend!=='webgpu')return
-  const [pier]=await Promise.all([piers.sample(),lamps.ready(),life.ready()])
+  if(game.backend!=='webgpu'){await life.ready();return}
+  // Keep the arcade's display atlas and the park model off the title
+  // path. Begin both alongside the vehicle downloads after Play.
+  const [pier,park]=await Promise.all([piers.sample(),monuments.parkLights(),lamps.ready(),life.ready(),warm(r,scene,[frontages.sample()])])
   try{
    const plants=scene.children.filter(o=>o.name==='shrub'||o.name==='Wet grass')
-   await warm(r,scene,[...monuments.wheelSamples,scene.getObjectByName('Course markers')!,player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
+   await warm(r,scene,[...park,...monuments.wheelSamples,scene.getObjectByName('Course markers')!,player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
   }finally{pier.geometry.dispose()}
  }
  const photos=location.search.includes('shots=1')
@@ -168,8 +176,7 @@ async function start(){
   if(state.started||photos)world.expand()
   if(state.started&&!startedAssets){
    startedAssets=true
-   void life.ready().catch(e=>console.warn('Street life unavailable',e))
-   void prepareVehicles().catch(e=>console.warn('Deferred pipeline preparation',e))
+   void launchCity()
    void player.ready().catch(e=>console.warn('Rider unavailable',e))
   }
   player.grip(air.update(Math.min(.12,dt),state.screen==='drive'))
@@ -190,7 +197,7 @@ async function start(){
    camera.position.fromArray(view)
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
-  }else if(active)player.update(countdown?0:dt*driver.pace)
+  }else if(active)player.update(countdown?0:dt*driver.pace,countdown?race.elapsed:undefined)
   if(bus.bus.visible)bus.update(player.car.position,0)
   if(performance.now()>uiTime){
    uiTime=performance.now()+50
@@ -210,7 +217,7 @@ async function start(){
   if(world.expanded&&!active)bays.update(camera.position)
   const step=active&&!countdown?Math.min(.12,dt):0
   const time=lamps.update(camera.position,step)
-  if(state.started)life.update(step,time,view?camera.position:undefined)
+  if(state.started&&movementReady)life.update(step,time,view?camera.position:undefined)
   wet.update(camera.position,player.car,player.braking)
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)

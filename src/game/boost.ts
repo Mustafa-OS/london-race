@@ -30,7 +30,9 @@ export class Boost{
  reset(){this.charge=this.intensity=this.collected=0}
  add(){
   this.collected++
-  this.charge=Math.min(capacity,this.charge+2.5)
+  const gain=Math.min(capacity-this.charge,2.5)
+  this.charge+=gain
+  return gain
  }
  // Store the charge on the limiter. The advantage is torque out of
  // corners, with the same terminal speed as the rest of the grid.

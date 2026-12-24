@@ -9,7 +9,10 @@ await inspect(label,async(page,shot)=>{
   await page.selectOption('#forecast',['shower','sunset','clear','midnight'][index%4])
   await page.click('#launch')
   await page.waitForFunction(()=>window.__game.race.elapsed<0&&window.__game.state.screen==='drive')
-  await shot(index+'-grid',1560)
+  if(index===1||index===3||index===10){
+   await shot(index+'-lift',300)
+   await shot(index+'-grid',1050)
+  }else await shot(index+'-grid',1560)
   const state=await page.evaluate(()=>{
    const g=window.__game
    const root=g.world.group.parent.getObjectByName('Challengers')
