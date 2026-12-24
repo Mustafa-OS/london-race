@@ -5,8 +5,10 @@ import {createServer} from 'vite'
 import {readFileSync} from 'node:fs'
 import {mkdir} from 'node:fs/promises'
 import assert from 'node:assert/strict'
-const [label='friends',extra='0',mode='leave']=process.argv.slice(2)
+const [label='friends',extra='0',mode='leave',track='1']=process.argv.slice(2)
 assert(/^[\w-]+$/.test(label))
+const index=Number(track)-1
+assert(Number.isInteger(index)&&index>=0&&index<12&&(!index||extra==='0'))
 const dir='checks/out/'+label
 await mkdir(dir,{recursive:true})
 const server=await createServer({server:{host:'127.0.0.1',strictPort:true,port:5281,hmr:false},optimizeDeps:{noDiscovery:true,include:[]}})
@@ -34,20 +36,21 @@ async function player(name,code=''){
  await p.waitForFunction(()=>window.__game?.ready,null,{timeout:50000})
  if(!code)await p.click('#friends')
  await p.fill('#driverName',name)
- await p.evaluate(async()=>{
+ await p.evaluate(async index=>{
   const g=window.__game
   g.prefs.sound=false
   g.applyQuality('low')
   const {pilot}=await import('/checks/drivers/pilot.ts')
-  const {rounds,survey,coursePath}=await import('/src/game/rounds.ts')
-  const line=survey(coursePath((await g.map.getRoads()).surface(),rounds[0]))
+  const {rounds,survey,coursePath,racePath}=await import('/src/game/rounds.ts')
+  const course=rounds[index]
+  const line=survey(racePath(coursePath((await g.map.getRoads()).surface(),course),course.laps))
   const auto=pilot(line,g.player.car,40)
   g.driver.control=()=>{
    const input=auto.control()
    input.boost=Math.abs(input.steer)<.44
    return input
   }
- })
+ },index)
  return p
 }
 async function runGrid(start,y){
@@ -79,7 +82,9 @@ const shot=(p,name)=>p.screenshot({path:dir+'/'+name+'.jpg',quality:94})
 const both=task=>Promise.all(pages.map(task))
 try{
  const host=await player('Robin')
- await host.selectOption('#friendSky','sunshower')
+ await host.selectOption('#friendTrack',String(index))
+ const weather=index?'shifting':'sunshower'
+ await host.selectOption('#friendSky',weather)
  await shot(host,'setup')
  await host.click('#makeRoom')
  await host.waitForSelector('#roomCode',{timeout:6000})
@@ -109,7 +114,7 @@ try{
  }))
  console.log(data)
  assert.equal(data[0].start,data[1].start)
- assert(data.every(d=>d.size===2+peers.length&&d.weather==='sunshower'))
+ assert(data.every(d=>d.size===2+peers.length&&d.weather===weather))
  assert(data[0].names.includes('Bea')&&data[1].names.includes('Robin'))
  const moving=mode==='moving'
  if(moving)clearInterval(timer)
@@ -117,6 +122,17 @@ try{
  await both((p,i)=>shot(p,'grid-'+i))
  await both(p=>p.waitForFunction(()=>window.__game.race.pack.some(d=>d.speed>4),null,{timeout:15000}))
  await both((p,i)=>shot(p,'passing-'+i))
+ if(index){
+  await guest.keyboard.press('Escape')
+  await host.waitForFunction(()=>window.__game.race.online.room.drivers[1].pose?.paused&&window.__game.race.pack[0].speed===0,null,{timeout:4000})
+  await shot(guest,'paused');await shot(host,'ahead')
+  await guest.click('#resume')
+  await host.waitForFunction(()=>window.__game.race.pack[0].speed>5,null,{timeout:5000})
+  if(index===9||index===10){
+   await both(p=>p.waitForFunction(()=>window.__game.race.progress.lap===2,null,{timeout:290000}))
+   await both((p,i)=>shot(p,'lap-two-'+i))
+  }
+ }
  if(moving){
   await both(p=>p.waitForFunction(()=>window.__game.race.pack.every(d=>d.speed>5),null,{timeout:8000}))
   await both((p,i)=>shot(p,'pack-'+i))
@@ -124,7 +140,7 @@ try{
   clearInterval(timer)
   for(const peer of peers)await call({...peer,action:'leave'})
  }
- await both(p=>p.waitForFunction(()=>window.__game.state.screen==='raceResults'&&document.querySelector('#allResults .self span:last-child')?.textContent.includes(':'),null,{timeout:100000}))
+ await both(p=>p.waitForFunction(()=>window.__game.state.screen==='raceResults'&&document.querySelector('#allResults .self span:last-child')?.textContent.includes(':'),null,{timeout:index?480000:100000}))
  await run
  await host.waitForSelector('#rematch:visible',{timeout:6500})
  await guest.waitForTimeout(800)
@@ -139,7 +155,14 @@ try{
  await host.click('#rematch')
  await both(p=>p.waitForSelector('#roster li',{timeout:4500}))
  assert.equal(await host.locator('#roster li:first-child span:nth-child(2)').textContent(),'Bea')
+ await guest.click('#lobbyCar')
+ await guest.click('#previous')
+ await guest.waitForFunction(()=>document.querySelector('#carName').textContent==='Kestrel S')
+ await guest.click('#confirm')
+ await host.waitForFunction(()=>window.__game.state.screen==='friends'&&document.querySelector('#roster li:first-child span:nth-child(3)').textContent==='Kestrel S',null,{timeout:4500})
+ await shot(host,'swapped')
  await guest.click('#exitFriends')
+ assert.equal(await guest.evaluate(()=>window.__game.climate.key),'sunset')
  await host.click('#exitFriends')
  assert.deepEqual(errors,[])
 } catch(e){

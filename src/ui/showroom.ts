@@ -15,7 +15,7 @@ import './showroom.css'
 
 const number=(i:number)=>String(i+1).padStart(2,'0')
 const names=courses.map(r=>r.name)
-export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof events>,getRoads:()=>Promise<Roads>){
+export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof events>,getRoads:()=>Promise<Roads>,syncCar:()=>void){
  const stage=document.createElement('div')
  stage.innerHTML=`
  <section data-view="loading" class="transfer" hidden><div><small><b class="bars"></b> Preparing grid</small><strong id="incoming"></strong><p id="startTip"></p></div></section>
@@ -110,10 +110,11 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   }
   label();drag=undefined
   p.restart();show(back)
+  if(back==='friends'&&save)syncCar()
  }
  $('confirm').onclick=()=>closeCars(true)
  $('leaveGarage').onclick=()=>closeCars(false)
- for(const id of ['collection','featured','changeCar','tune','friendCar'])$(id).onclick=openCars
+ for(const id of ['collection','featured','changeCar','tune','friendCar','lobbyCar'])$(id).onclick=openCars
  const spin=$('spin')
  spin.onpointerdown=e=>{spin.setPointerCapture(e.pointerId);drag=e.clientX}
  spin.onpointermove=e=>{

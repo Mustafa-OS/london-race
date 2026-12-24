@@ -60,7 +60,10 @@ it('shares finishes, rejects teleports and rotates the grid for a rematch',()=>{
  const result=run(0,'frame',{pose:finish})
  expect(result.room.phase).toBe('results')
  expect(result.room.drivers[1].time).toBeLessThan(result.room.drivers[0].time!)
+ expect(result.room.drivers.map(d=>d.wins)).toEqual([0,1])
+ expect(run(0,'poll').room.drivers.map(d=>d.wins)).toEqual([0,1])
  const again=run(0,'rematch')
+ expect(again.room.drivers.map(d=>d.wins)).toEqual([1,0])
  expect(again.room.drivers.map(a=>a.id)).toEqual([2,1])
  expect(again.room.heat).toBe(2)
  expect(again.room.phase).toBe('lobby')
@@ -139,4 +142,29 @@ it('keeps a room together when the host changes the event and clears stale readi
  run(1,'ready',{ready:true});run(2,'ready',{ready:true})
  expect(run(0,'start').room.phase).toBe('loading')
  expect(()=>run(0,'configure',{track:2,weather:'shower'})).toThrow()
+})
+
+it('changes only your own car while unready and locks it on the grid',()=>{
+ const {run}=meeting(2)
+ const change={car:5,paint:'ffa120'}
+ const room=run(1,'car',change).room
+ expect(room.drivers[0].car).toBe(1)
+ expect(room.drivers[1]).toMatchObject({...change,id:2,name:'Driver 1'})
+ expect(()=>run(0,'car',{car:40})).toThrow()
+ run(1,'ready',{ready:true})
+ expect(()=>run(1,'car',change)).toThrow()
+ run(0,'car',{car:8})
+ run(0,'start')
+ expect(()=>run(0,'car',change)).toThrow()
+})
+
+it('stops predicting motion and boost while a friend has paused',()=>{
+ const {begin,run,tick}=meeting(2)
+ const [x,z]=rounds[0].start
+ begin();tick(4200)
+ const pose={x,y:10,z,index:0,angle:0,speed:23,steer:0,boost:true,metres:0,passed:0,paused:true}
+ const driver=run(1,'frame',{pose}).room.drivers[1]
+ expect(driver.pose).toMatchObject({paused:true,boost:false,brake:true,speed:0})
+ tick(3500)
+ expect(run(1,'frame',{pose:{...pose,paused:false}}).room.drivers[1].pose).toMatchObject({speed:23,boost:true,paused:false})
 })

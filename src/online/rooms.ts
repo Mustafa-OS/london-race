@@ -19,7 +19,7 @@ function makeEntry(id:number,q:Payload):Entrant{
  if(!integer(q.car,cars.length))throw Error('Choose a car first')
  return {id,car:q.car,name:clean(q.name)||'Driver '+id,
   paint:typeof q.paint==='string'&&/^[a-f0-9]{6}$/i.test(q.paint)?q.paint:cars[q.car].paint,
-  ready:false,loaded:false,out:false,stamp:0}
+  wins:0,ready:false,loaded:false,out:false,stamp:0}
 }
 const layouts=new Map<number,{line:Survey,gates:number[]}>()
 function layout(index:number,roadsPath:string){
@@ -33,7 +33,7 @@ function layout(index:number,roadsPath:string){
 }
 function receive(room:Meeting,d:Entrant,member:Member,value:unknown,now:number,roadsPath:string){
  if(d.time!==undefined||d.out||!value||typeof value!=='object')return
- const {x,y,z,angle,speed,steer,brake,boost,index,metres,passed,finished}=value as Pose
+ const {x,y,z,angle,speed,steer,brake,boost,paused,index,metres,passed,finished}=value as Pose
  if(![x,y,z,angle,speed,steer,metres].every(Number.isFinite)||Math.abs(x)>7000||Math.abs(z)>7000||
   Math.abs(y)>500||speed>30.001||speed< -7.001||Math.abs(steer)>1.01)return
  const {line,gates}=layout(room.track,roadsPath)
@@ -47,7 +47,7 @@ function receive(room:Meeting,d:Entrant,member:Member,value:unknown,now:number,r
  member.away=d.pose&&index===d.pose.index&&Math.hypot(x-u,z-v)>8.5?Math.min(150,member.away+Math.abs(speed)*step):0
  if(finished&&elapsed>0&&index===line.last&&passed===gates.length&&Math.hypot(x-u,z-v)<=10)
   d.time=elapsed
- d.pose={x,y,z,angle,speed,steer,brake:!!brake,boost:!!boost,metres,index,passed,finished:d.time!==undefined}
+ d.pose={x,y,z,angle,speed:paused?0:speed,steer,brake:!!paused||!!brake,boost:!paused&&!!boost,paused:!!paused,metres,index,passed,finished:d.time!==undefined}
  d.stamp=now
 }
 export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
@@ -72,7 +72,11 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
     a.score=Math.max(0,Math.round(p.metres+dt*p.speed))
    }
   }
-  if(s.phase==='race'&&s.drivers.every(d=>d.out||d.time!==undefined))s.phase='results'
+  if(s.phase==='race'&&s.drivers.every(d=>d.out||d.time!==undefined)){
+   s.phase='results'
+   const first=s.drivers.filter(d=>d.time!==undefined).sort((a,b)=>a.time!-b.time!||a.id-b.id)[0]
+   if(first)first.wins++
+  }
  }
  function remove(r:Room,m:Member,now:number){
   const d=r.state.drivers.find(d=>d.id===m.id)!
@@ -121,6 +125,11 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
   const d=s.drivers.find(d=>d.id===m.id)!
   r.updated=m.seen=now
   if(action==='leave')remove(r,m,now)
+  if(action==='car'){
+   if(s.phase!=='lobby'||q.heat!==s.heat||d.ready&&m.id!==s.host)throw Error('Cancel ready before changing cars')
+   const next=makeEntry(m.id,q)
+   d.paint=next.paint;d.car=next.car
+  }
   if(action==='configure'){
    if(m.id!==s.host||s.phase!=='lobby'||q.heat!==s.heat)throw Error('Only the host can change this race in the lobby')
    if(!integer(q.track,rounds.length)||typeof q.weather!=='string'||!skies.includes(q.weather))throw Error('Choose a track and weather')

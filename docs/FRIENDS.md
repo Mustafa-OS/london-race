@@ -4,7 +4,9 @@ Choose **Multiplayer** from the title. Pick a car, enter a driver name and choos
 
 The other drivers choose **Multiplayer**, enter their names and code, then select **Join room** and **Ready up**. The host selects **Start race** when everyone is ready. Two drivers make a head-to-head race. Drivers can join until the start, up to eight total. No computer cars fill the empty seats.
 
-Wait for everyone to load, then follow the countdown. The race clock keeps running in the pause menu. **Leave race** retires your car, and the host can choose **Rematch** after the other drivers finish or leave. Starting positions rotate. In the lobby, the host can use **Change event** to switch tracks and weather without creating another room. Each guest must ready up again after a change.
+Wait for everyone to load, then follow the countdown. The race clock and weather keep running in the pause menu. Other drivers see a stationary car and a Paused label. **Leave race** retires your car, and the host can choose **Rematch** after the other drivers finish or leave. Starting positions rotate. In the lobby, the host can use **Change event** to switch tracks and weather without creating another room. Each guest must ready up again after a change.
+
+Open **Garage** in the lobby to change car or paint before the next start. If you are ready, select **Cancel ready** first. The colour by each car matches its paint. Gold counters next to names show races won in this room. A new room starts a fresh score.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -30,4 +32,6 @@ A separately authorised deployment should use a shared HTTPS origin with a singl
 - `npm.cmd test -- checks/rooms.test.ts` covers room capacity, permissions, timing, equal distances, host transfer and rematches.
 - `node checks/friends.mjs duel` runs two isolated Chrome contexts on the local test server.
 - `node checks/friends.mjs full 6 moving` adds six scripted drivers and checks both browsers agree on all eight results. Omit `moving` to test six departures.
+- `node checks/friends.mjs circuit 0 leave 11` drives two laps of Two Bridges with changing weather, including a pause, shared finish order and a car change. Use a track number from 1–12.
+- `node checks/fleetRooms.mjs group 8 4` uses eight independent Chrome contexts on one machine, four on each renderer, then runs a rematch after the host leaves.
 - `node checks/paired.mjs compiled 5265` drives the standalone build with keyboard events. These browser tests use the project Chrome instance on port 9222.

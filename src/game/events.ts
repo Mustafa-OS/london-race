@@ -269,6 +269,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    }
    return false
   }
+  if(online)online.paused=state.screen==='pause'
   if(state.screen!=='drive')return false
   if(online)elapsed=online.elapsed
   else elapsed+=Math.min(dt,5/60)

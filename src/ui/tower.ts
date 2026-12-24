@@ -4,7 +4,7 @@ import {lineup,type Pack} from '../game/pack'
 import type {rivals} from '../render/rivals'
 import {capacity,type Boost} from '../game/boost'
 
-type Score={k:number,name:string,time:number,metres:number}
+type Score={paused?:boolean,k:number,name:string,time:number,metres:number}
 export function classification(pack:Pack,playerMetres:number,playerTime=Infinity){
  const rows:Score[]=[...pack,{k:-1,name:'You',metres:playerMetres,time:playerTime}]
  return rows.sort((a,b)=>a.time-b.time||b.metres-a.metres||a.k-b.k)
@@ -19,7 +19,7 @@ export function sharedOrder(pack:Pack,points:number,online:Pick<RaceLink,'id'|'r
   const slot=self?-1:k++
   const start=self?points:pack[slot].metres
   const metres=d.out&&d.time===undefined?-1:d.score??start
-  return {k:slot,id:d.id,metres,name:self?'You':d.name,time:d.time??Infinity}
+  return {k:slot,paused:d.pose?.paused,id:d.id,metres,name:self?'You':d.name,time:d.time??Infinity}
  }).sort((a,b)=>a.time-b.time||b.metres-a.metres||a.id-b.id)
 }
 
@@ -71,7 +71,7 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
     }
    }
    const d=a.metres-points
-   const gap=self?'':a.metres<0?'Left':a.time<Infinity?'Finished':Math.abs(d)<.5?'Level':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
+   const gap=self?'':a.metres<0?'Left':a.time<Infinity?'Finished':a.paused?'Paused':Math.abs(d)<.5?'Level':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
    if(row.lastChild!.textContent!==gap)row.lastChild!.textContent=gap
   }
   return pos

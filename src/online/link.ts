@@ -25,7 +25,9 @@ export class RaceLink{
  private failures=0
  private loaded=0
  pose?:Pose
+ paused=false
  closed=false
+ restore:()=>void=()=>{}
  changed:()=>void=()=>{}
  lost:(reason:string)=>void=()=>{}
  constructor(snap:Snapshot){
@@ -59,7 +61,7 @@ export class RaceLink{
   const {phase,heat}=this.room
   try{
    if(phase==='loading'&&this.loaded===heat)await this.send('loaded')
-   else if(phase==='race'&&this.pose)await this.send('frame',{pose:this.pose})
+   else if(phase==='race'&&this.pose)await this.send('frame',{pose:this.paused&&!this.pose.finished?{...this.pose,paused:true,speed:0,brake:true,boost:false}:this.pose})
    else await this.send('poll')
    this.failures=0
   }catch(e){
@@ -75,7 +77,7 @@ export class RaceLink{
  }
  close(){
   if(this.closed)return
-  this.closed=true;clearTimeout(this.timer)
+  this.closed=true;clearTimeout(this.timer);this.restore()
   void fetch(endpoint,{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},
    body:JSON.stringify({...this.credentials,action:'leave'})}).catch(()=>{})
  }

@@ -100,3 +100,15 @@ test('road repairs have distinct sealant and exposed aggregate, stable across re
  expect(aggregate).toBeGreaterThan(seams)
  expect(bytes.every((v,i)=>v===other.image.data![i])).toBe(true)
 })
+
+test('two room members get the same driving conditions despite loading and pause time',()=>{
+ const air=climate()
+ air.set('shifting',true)
+ air.update(.1,true,false,-2.1)
+ expect(weather()).toEqual([0,0,0,1,0])
+ air.update(.1,false,false,120)
+ const paused=weather()
+ expect(rain.value).toBe(1)
+ air.update(.016,true,false,120+cycleLength)
+ expect(weather()).toEqual(paused)
+})

@@ -43,14 +43,14 @@
 .friends #share strong{font:750 2.8em/1 var(--face);letter-spacing:.12em}
 .friends #copyRoom{background:#f8fbffea;color:#101930;font-size:.8em;margin-top:.5em}
 .friends ol{margin:0;padding:0;list-style:none}
-.friends li{font-size:.9em;border-top:1px solid #15294022;padding:.62em .25em;display:grid;grid-template-columns:auto 1fr 1fr auto}
+.friends ol li{font-size:.9em;border-top:1px solid #15294022;padding:.62em .25em;display:grid;grid-template-columns:auto 1fr 1fr auto}
 .friends li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .friends li.self{background:#ffe5d9;color:#9f2907}
 .friends #roomNotice{display:block;min-height:1.5em;margin-top:.68em;color:#fff;text-shadow:0 1px 4px #050c12;user-select:text;overflow-wrap:anywhere}
 body[data-online] #pause .hub #toGrid{display:none}
-body[data-online] #pause .hub{grid-template-rows:auto;grid-template-columns:1fr;align-content:end;background:linear-gradient(0deg,#0715265e,transparent),url('/art/circuit-3.jpg') center/cover}
+body[data-online] #pause .hub{grid-template-rows:auto;grid-template-columns:1fr;align-content:end;background:linear-gradient(0deg,#0715265e,transparent),var(--room-picture) center/cover}
 body[data-online] #pause .hub #leaveRace{grid-column:1;font-size:1em}
-body[data-online] #pause .hub::before{content:"Race in progress";font-size:1.5em;padding:1.2em;font-weight:800;text-shadow:1px 1px 5px #101421}
+body[data-online] #pause .hub::before{content:"Race clock running";font-size:1.5em;padding:1.2em;font-weight:800;text-shadow:1px 1px 5px #101421}
 @media(max-height:640px){
  .friends{font-size:12px}
  .friends .privateGrid{width:91vw}
@@ -80,6 +80,12 @@ body[data-online] #pause .hub::before{content:"Race in progress";font-size:1.5em
 .friends #roomEditor>div{display:flex;gap:.6em}
 .friends #roomEditor button{flex:1}
 .friends #saveEvent{background:linear-gradient(105deg,#ff760c,#fc214d)}
+.friends #roomOptions{display:flex;gap:.6em;margin-top:auto}
+.friends #roomOptions button{flex:1;padding-inline:.8em}
+.friends li span:nth-child(3)::before{content:'';display:inline-block;background:var(--body);box-shadow:inset 0 0 0 1px #10183033;width:.42em;height:.86em;transform:skew(-10deg);margin-right:.47em;vertical-align:-.04em}
+.friends li [data-wins]::after{content:attr(data-wins);font-size:.85em;margin-left:.55em;padding:.06em .38em;color:#382300;background:#ffd563;font-weight:bold}
+.friends #seriesWinner{font-weight:700;color:#ffdc7b}
+.friends #seriesWinner:empty{display:none}
 .friends #editEvent{background:#fafbffed;color:#101930}
 .friends button:disabled{cursor:default;filter:saturate(.35);opacity:.66}
 .friends #roomCode{user-select:all}

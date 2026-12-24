@@ -40,10 +40,11 @@ export function climate(){
   key=next;elapsed=0
   if(snap)update(0,false,true)
  }
- function update(dt:number,drive:boolean,snap=false){
+ function update(dt:number,drive:boolean,snap=false,roomClock?:number){
   let def:Weather=conditions[key]
   if(key==='shifting'){
-   if(drive)elapsed=(elapsed+dt)%cycleLength
+   if(roomClock!==undefined)elapsed=Math.max(0,roomClock)%cycleLength
+   else if(drive)elapsed=(elapsed+dt)%cycleLength
    let i=1
    while(frames[i][0]<elapsed)i++
    const [start,a]=frames[i-1],[end,b]=frames[i]

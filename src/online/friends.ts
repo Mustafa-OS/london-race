@@ -36,7 +36,8 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  <article id="clubLobby" hidden>
  <div class="hostRace"><span id="meetingTime"></span><h3 id="clubRoute"></h3>
  <div id="share"><small>Room code</small><strong id="roomCode"></strong><button id="copyRoom">Copy invite link</button></div>
- <p id="roomStatus"></p><button id="editEvent">Change event</button>
+ <p id="roomStatus"></p>
+ <div id="roomOptions"><button id="editEvent">Change event</button><button id="lobbyCar">Garage</button></div>
  <div id="roomEditor" hidden>
   <label>Track<select id="roomTrack"></select></label>
   <label>Weather<select id="roomSky"></select></label>
@@ -52,7 +53,7 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  <section data-view="raceResults" class="friends" hidden>
  <div class="privateGrid"><header><h2 id="raceOutcome">Finish</h2></header>
  <article><div class="hostRace"><span id="raceSummary"></span><h3 id="privateCourse"></h3>
- <p id="waitingOn"></p><button id="exitResult">Leave room</button></div>
+ <p id="waitingOn"></p><p id="seriesWinner"></p><button id="exitResult">Leave room</button></div>
  <div class="joinRace"><h3>Results</h3><ol id="allResults"></ol>
  <button id="rematch">Rematch</button></div></article></div>
  </section>`
@@ -105,15 +106,38 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
   if(e.code==='Enter'&&e.target===code)btn('joinRoom').click()
  })
  // Build player rows as text, even on a private server.
- function row(target:HTMLElement,index:number,label:string,model:string,status:string,me:boolean){
+ function row(target:HTMLElement,index:number,label:string,model:string,status:string,me:boolean,paint:string,wins:number){
   const li=document.createElement('li')
   if(me)li.className='self'
   for(const str of [String(index+1).padStart(2,'0'),label,model,status]){
    const span=document.createElement('span');span.textContent=str;li.append(span)
   }
+  li.style.setProperty('--body','#'+paint)
+  if(wins){
+   const driver=li.children[1] as HTMLElement
+   driver.dataset.wins='×'+wins
+   driver.title=wins+' race '+(wins===1?'win':'wins')
+  }
   target.append(li)
  }
  const ready=btn('readyDriver')
+ const weatherField=$('weather') as HTMLSelectElement
+ const restore=()=>{air.set(oldWeather,true);weatherField.value=oldWeather}
+ let changing=false
+ async function syncCar(){
+  const session=link
+  if(!session||session.closed||session.room.phase!=='lobby')return
+  changing=true;draw()
+  try{
+   await session.send('car',{car:garage.indexOf(player.design),paint:player.colour})
+   if(session===link&&!session.closed)notify('Car selected')
+  }catch{
+   if(link===session){
+    session.close();link=undefined;started=0
+    setup();notify('Could not update this car. Rejoin the room to try again.')
+   }
+  }finally{changing=false;draw()}
+ }
  function draw(){
   if(!link||link.closed)return
   const {room,id,hosting,mine}=link,{drivers,phase,heat}=room
@@ -124,7 +148,10 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
    }
    if(!hosting)editor.hidden=true
    $('share').hidden=$('roomStatus').hidden=!editor.hidden
-   $('editEvent').hidden=!hosting||!editor.hidden
+   $('roomOptions').hidden=!editor.hidden
+   $('editEvent').hidden=!hosting
+   btn('lobbyCar').disabled=changing||(!hosting&&mine.ready)
+   btn('lobbyCar').title=!hosting&&mine.ready?'Cancel ready to change cars':'Change car and colour'
    photo(editor.hidden?room.track:route.selectedIndex)
    $('clubSetup').hidden=true;$('clubLobby').hidden=false
    $('exitFriends').textContent='Leave room'
@@ -134,15 +161,16 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
    $('driverCount').textContent=drivers.length+' / 8 drivers'
    $('roster').replaceChildren()
    for(const [i,a] of drivers.entries())
-    row($('roster'),i,a.name,garage[a.car].name,a.id===room.host?'Host':a.ready?'Ready':'Waiting',id===a.id)
-   ready.disabled=!editor.hidden||hosting&&(drivers.length<2||drivers.some(a=>!a.ready&&a.id!==room.host))
+    row($('roster'),i,a.name,garage[a.car].name,a.id===room.host?'Host':a.ready?'Ready':'Waiting',id===a.id,a.paint,a.wins)
+   ready.disabled=changing||!editor.hidden||hosting&&(drivers.length<2||drivers.some(a=>!a.ready&&a.id!==room.host))
    ready.textContent=hosting?'Start race':mine.ready?'Cancel ready':'Ready up'
    $('roomStatus').textContent=hosting?drivers.length<2?'Waiting for a friend to join':ready.disabled?'Waiting for drivers to ready up':'Everyone is ready':mine.ready?'Waiting for the host to start':'Ready up when you’re set'
    return
   }
   if(phase==='loading'&&heat!==started){
    editor.hidden=true
-   started=heat;state.started=true;air.set(weather,true)
+   $('pause').style.setProperty('--room-picture','url(/art/circuit-'+(room.track+1)+'.jpg)')
+   started=heat;state.started=true;air.set(weather,true);weatherField.value=weather
    void race.start(course,link).then(()=>{
     if(link?.closed){link=undefined;started=0;notify('Could not load this race. Try again.');setup()}
    })
@@ -155,9 +183,12 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
   $('raceSummary').textContent=mine.time?timeString(mine.time):'Finish'
   $('privateCourse').textContent=course.name
   $('waitingOn').textContent=phase==='results'?hosting?'All drivers accounted for':'Waiting for a rematch':'Waiting for the remaining drivers'
+  const top=drivers.filter(d=>!d.out||d.time).sort((a,b)=>b.wins-a.wins)
+  $('seriesWinner').textContent=phase==='results'&&top.length&&top[0].wins?
+   (top[1]?.wins===top[0].wins?'Tied at ':top[0].name+' leads with ')+top[0].wins+(top[0].wins===1?' win':' wins'):''
   $('allResults').replaceChildren()
   for(const [i,a] of order.entries())
-   row($('allResults'),i,a.name,garage[a.car].name,a.time?timeString(a.time):a.out?'Left':'Racing',id===a.id)
+   row($('allResults'),i,a.name,garage[a.car].name,a.time?timeString(a.time):a.out?'Left':a.pose?.paused?'Paused':'Racing',id===a.id,a.paint,a.wins)
   $('rematch').hidden=!hosting||phase!=='results'
  }
  async function join(host:boolean){
@@ -173,7 +204,7 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
    try{localStorage.setItem('lr.nickname',link.mine.name)}catch{/* Private storage is optional. */}
    $('copyRoom').textContent=local?'Copy room code':'Copy invite link'
    notify(local?'Local game · Open another window on this computer to join with the code.':'');draw()
-   link.changed=draw
+   link.restore=restore;link.changed=draw
    link.lost=reason=>{
     if(race.online)race.end()
     link=undefined;started=0;setup();notify(reason)
@@ -210,4 +241,5 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  }
  const invite=new URLSearchParams(location.search).get('room')
  if(invite&&/^[A-Z0-9]{7}$/i.test(invite)){code.value=invite.toUpperCase();setup()}
+ return {syncCar}
 }

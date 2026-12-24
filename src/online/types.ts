@@ -1,9 +1,9 @@
 export type Pose={
  x:number,y:number,z:number,angle:number,speed:number,steer:number,brake:boolean,
- boost:boolean,metres:number,index:number,passed:number,finished:boolean
+ boost:boolean,paused?:boolean,metres:number,index:number,passed:number,finished:boolean
 }
 export type Entrant={
- id:number,name:string,car:number,paint:string,ready:boolean,loaded:boolean,out:boolean,
+ id:number,name:string,car:number,paint:string,wins:number,ready:boolean,loaded:boolean,out:boolean,
  pose?:Pose,stamp:number,time?:number,score?:number
 }
 export type Meeting={

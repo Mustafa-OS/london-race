@@ -111,8 +111,8 @@ async function start(){
  touchControls(pad,race.recover,()=>tip(player.cameraView()))
  const podium=resultCamera(camera,player)
  const wide=matchMedia('(min-width:960px) and (min-height:600px) and (min-aspect-ratio:4/3)')
- friendRaces(player,air,race)
- const studio=showroom(player,camera,race,map.getRoads)
+ const friends=friendRaces(player,air,race)
+ const studio=showroom(player,camera,race,map.getRoads,friends.syncCar)
  function launchCity(){
   return opening??=prepareVehicles()
    .catch(e=>console.warn('Deferred pipeline preparation',e))
@@ -186,7 +186,7 @@ async function start(){
    void launchCity()
    void player.ready().catch(e=>console.warn('Rider unavailable',e))
   }
-  player.grip(air.update(Math.min(.12,dt),state.screen==='drive'))
+  player.grip(air.update(Math.min(.12,dt),state.screen==='drive',false,race.online?.elapsed))
   const countdown=race.tick(dt)
   const active=state.screen==='drive'||at!==undefined
   if(at!==undefined){
