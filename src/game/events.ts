@@ -1,3 +1,4 @@
+import {raceTour} from '../ui/tour'
 import type {RaceLink} from '../online/link'
 import {sectors,deltaLabel} from './splits'
 import {radar} from '../ui/radar'
@@ -27,7 +28,7 @@ function button(label:string,action:()=>void){
  return b
 }
 export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,traffic:{reset:(path:Point[])=>void,ready:()=>Promise<void>,open:()=>void}){
- const c=player.car,w=c.world
+ const c=player.car,w=c.world,tour=raceTour(w)
  const here=():Point=>[c.position.x,c.position.z]
  const list=$('courseList')
  const menu=button('Race list   ▾',()=>list.hidden=!list.hidden)
@@ -72,6 +73,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  }
  const {clear,show:ghost}=recording(scene,player)
  function unlock(){
+  tour.clear()
   clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset()
   delete $('hud').dataset.racing
   $('notes').hidden=$('guidance').hidden=true
@@ -121,16 +123,21 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   $('startTip').textContent=matchMedia('(pointer:coarse)').matches?'Hold Gas to drive   ·   Collect ϟ for boost':
    navigator.getGamepads?.()[0]?'RT Accelerate   ·   LT Brake   ·   A Drift   ·   RB Boost':
    'WASD or arrows to drive   ·   Space to drift   ·   Shift to boost   ·   Drag to look around'
+  tour.clear()
   show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset(true)
   w.raceBridge=r.id==='bridge-embankment'
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
   try{
-   w.update({x,z},{x:0,z:0})
-   ;[roads]=await Promise.all([map.getRoads(),w.settled(),traffic.ready()])
+   w.expand()
+   roads=await map.getRoads()
    roads=roads.surface()
    path=coursePath(roads,r)
    s=survey(racePath(path,r.laps));progress=marshal(s,r.laps);turns=paceNotes(s);charges=pads(s)
+   tour.prepare(s,r)
+   w.update({x,z},{x:0,z:0})
+   await Promise.all([w.settled(),traffic.ready()])
+   if(contest!==r||online!==link)return
    c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0);c.vista=0
    c.angle=launchHeading(r,path)
    player.restart();player.update(0)
@@ -141,7 +148,6 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
     if(link.closed||online!==link)return
     player.restart();player.update(0)
     progress.rewind(startIndex??0)
-    link.gridReady()
    }
    $('placing').hidden=activeMode==='Time trial'
    cutUntil=-Infinity
@@ -158,6 +164,8 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    $('towards').textContent='Progress'
    $('count').textContent=link?'Ready':'3'
    show('drive');tip('')
+   opponents.update(s,elapsed,progress.metres)
+   if(!tour.begin())link?.gridReady()
   }catch(err){end();tip(String(err))}
  }
  map.features.start=name=>void start(courses.find(r=>title(r)===name)!)
@@ -279,7 +287,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   g.fillStyle='#fff';g.beginPath();g.moveTo(208,222);g.lineTo(226,269);g.lineTo(208,261);g.lineTo(190,269);g.closePath()
   g.strokeStyle='#132332';g.lineWidth=5;g.stroke();g.fill()
  }
- return {project:tower.project,start,end,release,get online(){return online},recover:()=>recover(),choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
+ return {flyover:tour.frame,project:tower.project,start,end,release,get online(){return online},recover:()=>recover(),choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
   if(!contest){
    if(state.screen==='drive'){
     near=courses.find(r=>distance(r.start,here())<35)
@@ -287,8 +295,18 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    }
    return false
   }
-  if(online)online.paused=state.screen==='pause'
+  if(online){
+   online.paused=state.screen==='pause'
+   if(online.paused&&tour.visible()){
+    tour.clear()
+    online.gridReady()
+   }
+  }
   if(state.screen!=='drive')return false
+  if(tour.visible()){
+   if(tour.tick(dt))return true
+   online?.gridReady()
+  }
   if(online)elapsed=online.elapsed
   else elapsed+=Math.min(dt,5/60)
   const padReset=!!navigator.getGamepads?.()[0]?.buttons[3]?.pressed

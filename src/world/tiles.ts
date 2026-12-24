@@ -158,6 +158,13 @@ export class TileWorld{
    requestAnimationFrame(drain)
   })
  }
+ private tour:{x:number,z:number}[]=[]
+ // Only request mid-distance scenery for the aerial camera. The physics
+ // tiles and all detailed geometry stay centred on the waiting grid.
+ preview(stops:{x:number,z:number}[]){
+  this.tour=stops
+  this.last.x=Infinity
+ }
  private last=new T.Vector3(Infinity,0,Infinity)
  road?:T.Material
  material:T.Material=new T.MeshLambertMaterial({vertexColors:true,flatShading:true,side:T.DoubleSide})
@@ -197,7 +204,7 @@ export class TileWorld{
    return {...t,d:dist-ahead}
   }).sort((a,b)=>a.d-b.d)
   this.queue=[]
-  for(const {id,d} of list){
+  for(const {id,d,x,z} of list){
    if(d<(this.expanded||!this.visual?850:475)&&!this.pending.has(id)&&!this.loaded.has(id)){
     this.pending.set(id,retry(()=>this.read('/tiles/'+id+'/collision.bin')).then(data=>{
      if((id==='12_-4'||id==='13_-4')&&data.props)data={...data,props:northRail(data.props)}
@@ -207,8 +214,9 @@ export class TileWorld{
    }else if(d>1000)this.loaded.delete(id)
    if(!this.visual)continue
    // The title camera is fixed. Stage the full drive envelope after Play.
-   const level=this.expanded?detailLevel(d,this.desired.get(id)):
+   let level=this.expanded?detailLevel(d,this.desired.get(id)):
     d<322?'near':d<732?'mid':d<1270?'far':''
+   if((!level||level==='far')&&this.tour.some(p=>Math.hypot(p.x-x-125,p.z-z-125)<465))level='mid'
    this.desired.set(id,level)
    if(!level)this.release(id)
    else if(this.drawn.get(id)?.level!==level&&!this.inflight.has(id))this.queue.push(id)

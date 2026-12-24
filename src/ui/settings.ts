@@ -47,7 +47,7 @@ export function settings(air:ReturnType<typeof climate>){
  </div>
  <div class="switches">
  <h2>Settings</h2><label>Weather <select id="weather">${weatherKeys.map(k=>'<option value="'+k+'">'+conditions[k].label+'</option>').join('')}</select></label><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
- ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
+ ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Camera motion & tour'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
  <details><summary>Driving controls</summary>U toggles game audio<br>
  <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Drag the mouse to look around and up · Release to centre<br>Q and C to look sideways · V or R3 to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Deep corner cuts cost speed outside Club.<br>Off track for over 5 seconds returns you to last place.</p></details>
  <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. People by Quaternius. <a href="/credits.txt" style="color:inherit" target="_blank" rel="noopener">Full credits and licences</a>.</p></details>

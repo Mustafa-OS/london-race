@@ -179,7 +179,20 @@ async function start(){
    await Promise.all([world.settled(),monuments.stream(new T.Vector3().fromArray(view))])
   }
  }} )
+ // Static menus only need a refresh on input or a change of screen.
+ // Keep room messages and loading independent of the drawing cadence.
+ let lastScreen='',lastDraw=0,lastInteraction=performance.now()
+ const wake=()=>{lastInteraction=performance.now();lastDraw=0}
+ for(const event of ['pointerdown','keydown','change','resize','focus'])addEventListener(event,wake)
  run(r,(dt,at)=>{
+  const now=performance.now()
+  const still=['pause','friends','map','calendar','raceResults'].includes(state.screen)
+  const titleIdle=state.screen==='title'&&now-lastInteraction>6000
+  if(at===undefined&&lastScreen===state.screen&&(still||titleIdle)){
+   if(now-lastDraw<(still?200:66))return
+   dt=(now-lastDraw)*.001
+  }
+  lastScreen=state.screen;lastDraw=now
   if(interiorShot){interiorShot();return}
   // The orbit camera can face the far bank before the first race. Stream
   // those facades on entering the garage, keeping the title download small.
@@ -209,6 +222,7 @@ async function start(){
    camera.lookAt(view[3],view[4],view[5])
    camera.fov=view[6];camera.updateProjectionMatrix()
   }else if(active)player.update(countdown?0:dt*driver.pace,countdown?race.elapsed:undefined)
+  if(active&&countdown)race.flyover(camera)
   if(bus.bus.visible)bus.update(player.car.position,0)
   if(active)plates(player.car.position)
   if(performance.now()>uiTime){
