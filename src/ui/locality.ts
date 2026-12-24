@@ -39,9 +39,9 @@ export function localSigns(world:TileWorld,roads:()=>Promise<Roads>){
   if(Math.abs(lastX-x)+Math.abs(lastZ-z)>120)reset()
   lastX=x;lastZ=z
   if(t>end)card.hidden=true
-  const area=neighbourhood(x,z)
-  if(area!==pending){pending=area;since=t}
   const streetName=find?.(x,z,angle,street)??''
+  const area=streetName==='Strand'?'Strand':streetName==='The Mall'&&x< -620?'St James’s Park':neighbourhood(x,z)
+  if(area!==pending){pending=area;since=t}
   street=streetName
   const name=street||current||area
   if(road.textContent!==name)road.textContent=name

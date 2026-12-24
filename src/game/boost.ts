@@ -3,6 +3,7 @@ import type {Point} from '../world/tiles'
 import {distance} from './places'
 
 export const capacity=5
+export const cruisingLimit=25.8
 // A pad is tied to an ordered part of the course. Two laps may share the
 // same asphalt, but reversing or recovering cannot refill a spent pad.
 export function pads(s:Survey){
@@ -32,7 +33,7 @@ export class Boost{
  intensity=0
  collected=0
  reset(race=false){this.race=race;this.active=false;this.charge=this.intensity=this.collected=0}
- ceiling(max:number){return this.race&&!this.active?Math.min(max,25.8):max}
+ ceiling(max:number){return this.race&&!this.active?Math.min(max,cruisingLimit):max}
  add(){
   this.collected++
   const gain=Math.min(capacity-this.charge,2.5)

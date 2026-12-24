@@ -1,4 +1,4 @@
-import {pads,capacity} from './boost'
+import {pads,capacity,cruisingLimit} from './boost'
 import {speeds} from './progress'
 import type {Survey} from './rounds'
 import {commission,garage} from './garage'
@@ -57,7 +57,9 @@ export function grid(s:Survey,mode:Mode,wet=0){
   const spread=mode==='Club'?.87:mode==='Expert'?.63:.72
   const pace=Math.min(1,profile.pace*(1+(v.chase-1)*spread+(specialist?.013:-.008)))
   const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),tune.max)
-  const cruise=pace*tune.max,boost=Math.min(tune.max,cruise+(mode==='Club'?3.37:4.2))
+  // Use the player's ceiling. The faster classes gain time through
+  // passes, late braking and the charge they collect on the course.
+  const cruise=Math.min(cruisingLimit,pace*tune.max),boost=Math.min(tune.max,cruise+(mode==='Club'?3.37:4.2))
   const plan={supply:pads(s),cruise,boost,charge:0,count:0,active:false,delay:profile.commit*v.reaction*3,
    looking:mode==='Club'?11:mode==='Expert'?19:25,pass:0}
   const gridSlot=specialist?5:k===5?pole:k

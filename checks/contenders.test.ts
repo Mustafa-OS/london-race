@@ -25,3 +25,10 @@ test('Expert has a competitive midfield with an earned boost advantage remaining
   expect(a.plan.charge).toBe(0)
  }
 })
+
+test('no rival can select a faster cruising gear than the player',()=>{
+ for(const level of ['Club','Expert','Pro'] as const){
+  const pack=grid(s,level)
+  for(const a of pack)expect(a.plan.cruise).toBeLessThanOrEqual(25.8)
+ }
+})
