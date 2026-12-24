@@ -31,6 +31,4 @@ The browser client uses TypeScript, Three.js and WebGPU with a WebGL 2 fallback.
 
 Generated city tiles and raw geodata stay outside Git. Use the standalone demo to play without the asset pipeline. In a prepared checkout with the local toolchain and source data, `npm run map` generates tiles, `npm run dev` starts the development server, `npm test` runs Vitest and `npm run build:friends` builds the game and room server together.
 
-![City of London School on Queen Victoria Street](docs/demo/school.jpg)
-
 Map © OpenStreetMap contributors. Contains Environment Agency data. See the [credits and licences](CREDITS.md).
