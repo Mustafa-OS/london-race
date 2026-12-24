@@ -9,6 +9,7 @@ const numbers=value=>value.split(',').map(n=>Number(n)-1)
 const output=[]
 const wave=variant.match(/wave(\d+)/)?.[1]
 const climates=['sunset','clear','shower','midnight','shifting']
+if(variant.includes('seasons'))climates.push('sunshower','fog')
 const turns=plan?plan.split(',').map(Number):[]
 await inspect(label,async(page,shot)=>{
  if(variant.includes('action'))await page.exposeFunction('cornerView',id=>shot(id,0))

@@ -104,7 +104,7 @@ async function start(){
  let movementReady=false,opening:Promise<void>|undefined
  const race=events(scene,player,map,{
   ready:launchCity,
-  reset(path){life.reset(path);lamps.reset()},
+  reset(path){life.reset(path);bays.update(player.car.position);lamps.reset()},
   open:life.open
  })
  touchControls(pad,race.recover,()=>tip(player.cameraView()))

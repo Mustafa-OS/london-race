@@ -95,8 +95,14 @@ export class Car implements Vehicle{
    this.speed=v0<0?slow(t.brake*throttle):v0>limit?Math.max(limit,slow(4.4)):
     Math.min(limit,this.speed+dt*torque*t.accel*(1-.55*Math.abs(this.speed)/t.max)*throttle)
   }else this.speed=slow(t.coast)
-  this.steer+=(input.steer-this.steer)*t.response
-  const yaw=dt*t.turn*this.steer*Math.tanh(this.speed/5)/(1+Math.abs(this.speed)*.027)
+  // Variable-ratio steering. On a slow hairpin or a linked pair of
+  // junctions, unwind lock promptly before applying the opposite lock.
+  // The high-speed steering ratio and small steering inputs stay intact.
+  const tight=car?Math.min(1,Math.max(0,(13-Math.abs(this.speed))/8)):0
+  const reversal=this.steer*input.steer<0
+  this.steer+=(input.steer-this.steer)*Math.min(1,t.response*(1+tight*(reversal?1.15:.32)))
+  const ratio=1+.42*tight*this.steer*this.steer
+  const yaw=dt*t.turn*this.steer*ratio*Math.tanh(this.speed/5)/(1+Math.abs(this.speed)*.027)
   const spin=yaw*(lock?1+(t.slide-1)*Math.min(1,(v0-4)*.16):1)
   this.angle-=spin
   // The locked rear tyres can slew out while the mass keeps moving along

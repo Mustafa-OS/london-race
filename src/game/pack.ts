@@ -95,9 +95,16 @@ export function stageGrid(s:Survey,pack:Pack,clear:(x:number,z:number,angle:numb
   if(!placed)reserve(Math.max(start,last+6.5),0,false)
  }
 }
+// Reserve braking distance as a narrowing approaches. Cars already
+// alongside sort into single file before centring on the arch or apex.
+export function followSpeed(speed:number,space:number,brake:number){
+ const lead=Math.max(0,speed)
+ const spare=space-5.85
+ return Math.max(0,spare<0?lead+spare*2.7:Math.sqrt(lead*lead+1.57*brake*spare))
+}
 type Player={metres:number,x:number,z:number,speed:number}
 const clamp=(x:number,limit:number)=>Math.max(-limit,Math.min(limit,x))
-export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Player){
+export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Player,neck?:(i:number)=>number){
  // Integrate in small substeps to preserve braking positions at low refresh.
  const n=Math.ceil(dt*60)
  for(let tick=0;tick<n;tick++){
@@ -112,6 +119,9 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
    const sideDist=separation(player.x,player.z)
    // Defend the inside of an approaching corner. Leave room when level
    // and tuck in behind slower cars on the way into a narrow turn.
+   const clearance=neck?.(a.index)??Infinity
+   const merge=clearance<Math.max(14,a.speed*1.22)
+   const queue=clearance<Math.max(24,a.speed*1.64)
    let lane=a.lane
    if(gap> -12&&gap<26&&Math.abs(sideDist)<3.85)lane=sideDist>=0?1:-1
    let desired=lane*(gap<26&&gap> -12?2.21:1.32)
@@ -122,10 +132,20 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
     if(b===a||b.time!==Infinity)continue
     const ahead=b.metres-a.metres
     if(ahead<0||ahead>18)continue
-    if(Math.abs(a.shift-b.shift)<2.23){
+    if(queue&&(ahead>.001||ahead>=0&&b.k<a.k)){
+     target=Math.min(target,followSpeed(b.speed,ahead,tune.brake))
+    }else if(Math.abs(a.shift-b.shift)<2.23){
      if(target>b.speed+.5||ahead<8)desired=b.shift>0?-1.62:1.62
      if(ahead<6.8&&ahead>.05&&Math.abs(a.shift-b.shift)<1.78)target=Math.min(target,Math.max(0,b.speed+(ahead-6.42)*2.8))
     }
+   }
+   const inLine=Math.abs(sideDist)<2.16
+   if(gap>.1&&gap<43&&(queue||inLine&&gap<12&&Math.abs(player.speed)<4)&&Math.abs(sideDist)<4.2){
+    const room=gap-(player.speed<2?1.25:0)
+    target=Math.min(target,followSpeed(player.speed,room,tune.brake))
+   }
+   if(merge&&!(Math.abs(gap)<5&&Math.abs(sideDist)>1.75)&&!pack.some(b=>a!==b&&Math.abs(b.metres-a.metres)<5)){
+    desired=0
    }
    a.shift+=clamp((desired-a.shift)*3.26,2.95)*h
    const up=a.launch*(1-.55*a.speed/tune.max),speed=a.speed

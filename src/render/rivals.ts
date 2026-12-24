@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {remoteCars} from '../online/remote'
 import type {RaceLink} from '../online/link'
+import {direction,wrap} from '../game/race'
 import {overlap} from '../game/contact'
 import {advance,grid,stageGrid,lineup,type Mode,type Pack} from '../game/pack'
 import type {Survey} from '../game/rounds'
@@ -29,10 +30,35 @@ export function rivals(scene:T.Scene,player:Car){
  const remote=remoteCars(root,player)
  let session:RaceLink|undefined
  let time=0
+ let narrow=new Int8Array(0)
+ // Cache route samples only after their collision tiles have arrived.
+ // Early braking through gates also prevents a queue behind the player
+ // from pushing them into pillars while they are steering out.
+ function narrowAhead(s:Survey,i:number){
+  for(let j=Math.max(0,i-5);j<Math.min(s.last,i+47);j+=2){
+   if(narrow[j]===1)return Math.max(0,j-i)
+   if(narrow[j]===-1)continue
+   const p=s.at(j),a=s.at(j-5),b=s.at(j+5)
+   if(Math.abs(wrap(direction(p,b)-direction(a,p)))>.62){
+    narrow[j]=1
+    return Math.max(0,j-i)
+   }
+   const [x,z]=p
+   if(!w.readyAt({x,z}))continue
+   const angle=direction(a,b),dx=Math.cos(angle)*1.34,dz=-Math.sin(angle)*1.34
+   const y=w.heightAt(x,z)+.14
+   if(player.blocked?.(x+dx,y,z+dz,1.1,1.26)||player.blocked?.(x-dx,y,z-dz,1.1,1.26)){
+    narrow[j]=1
+    return Math.max(0,j-i)
+   }
+   narrow[j]=-1
+  }
+  return Infinity
+ }
  function hide(){root.visible=false}
  async function prepare(s:Survey,mode:Mode,wet:number,connection?:RaceLink){
   hide()
-  session=connection;time=0
+  session=connection;time=0;narrow=new Int8Array(s.last+1)
   remote.hide()
   if(session){
    for(const rig of rigs)rig.root.visible=false
@@ -119,7 +145,7 @@ export function rivals(scene:T.Scene,player:Car){
    time=Math.max(0,elapsed)
    return
   }
-  if(dt)advance(s,group,dt,elapsed,{metres,x:p.x,z:p.z,speed:player.speed})
+  if(dt)advance(s,group,dt,elapsed,{metres,x:p.x,z:p.z,speed:player.speed},i=>narrowAhead(s,i))
   time=Math.max(0,elapsed)
   for(const a of group){
    const {k}=a,car=cars[k],rig=rigs[k],o=rig.root
@@ -146,7 +172,7 @@ export function rivals(scene:T.Scene,player:Car){
    }
    const relX=point.x-p.x,relZ=point.z-p.z
    const longitudinal=relX*v+relZ*u,lateral=relX*u-relZ*v
-   if(elapsed>0&&longitudinal>4.8&&longitudinal<12&&Math.abs(lateral)<3.9){
+   if(elapsed>0&&narrowAhead(s,a.index)>14&&longitudinal>4.8&&longitudinal<12&&Math.abs(lateral)<3.9){
     // A pursuing rival can search for a pass. The car being overtaken
     // holds its line, leaving braking and steering to the driver.
     const side=lateral+offsets[k]>=0?1:-1
