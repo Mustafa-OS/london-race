@@ -63,6 +63,18 @@ export function coursePath(roads:Roads,r:Round){
     return [3173.07+.93156*u-.36356*m,-615.04+.93156*m+.36356*u] as Point
    }
   }
+  // Keep the outside car clear of the parapet at the north end of
+  // Waterloo Bridge and the litter bin on the inside of Admiralty Arch.
+  // Follow the driving lane through these offsets in the mapped centre.
+  if(r.id==='arches'){
+   if(distance(p,[170.03,-1062.09])<.1)return [171.45,-1062.94] as Point
+   if(distance(p,[165.96,-1067.18])<.1)return [167.16,-1067.9] as Point
+  }
+  if(r.id==='classic-2'){
+   if(distance(p,[-504.75,-671.44])<.1)return [-504.15,-670.78] as Point
+   if(distance(p,[-500.52,-677.4])<.1)return [-499.19,-676.84] as Point
+   if(distance(p,[-498.33,-686.29])<.1)return [-497.48,-685.97] as Point
+  }
   // Set a later apex clear of the roadworks on Buckingham Gate.
   if(r.id==='royal'&&distance(p,[-1357.57,94.47])<.1)return [-1356.38,94.73] as Point
   if(!i||i===path.length-1||distance(p,square)>55)return p
