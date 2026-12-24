@@ -13,6 +13,7 @@ await inspect(label,async(page,shot)=>{
    await shot(index+'-lift',300)
    await shot(index+'-grid',1050)
   }else await shot(index+'-grid',1560)
+  assert.doesNotMatch(await page.locator('#notes').textContent(),/Off track|Rejoin/)
   const state=await page.evaluate(()=>{
    const g=window.__game
    const root=g.world.group.parent.getObjectByName('Challengers')

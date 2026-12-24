@@ -1,0 +1,87 @@
+import {expect,it} from 'vitest'
+import {readFileSync} from 'node:fs'
+import {rooms} from '../src/online/rooms'
+import {rounds,coursePath,survey} from '../src/game/rounds'
+import {Roads} from '../src/game/places'
+import {marshal} from '../src/game/progress'
+
+function meeting(count:number){
+ let now=100000
+ const {exchange}=rooms(()=>now)
+ const host=exchange({action:'create',name:'Jill',track:0,weather:'sunset',car:1})
+ const code=host.room.code
+ const roster=[host]
+ for(let j=1;j<count;j++)roster.push(exchange({action:'join',code,name:'Driver '+j,car:j}))
+ const run=(k:number,action:string,payload={})=>exchange({action,code,heat:1,token:roster[k].token,...payload})
+ function begin(){
+  for(let i=1;i<count;i++)run(i,'ready',{ready:true})
+  run(0,'start')
+  for(let i=0;i<count;i++)run(i,'loaded')
+ }
+ return {exchange,run,roster,code,begin,tick(dt:number){now+=dt}}
+}
+it('keeps credentials private and restricts launches to the host and eight ready drivers',()=>{
+ const {exchange,run,roster,code}=meeting(8)
+ expect(new Set(roster.map(a=>a.token)).size).toBe(8)
+ for(const a of roster)expect(JSON.stringify(run(1,'poll'))).not.toContain(a.token)
+ expect(()=>exchange({action:'join',code,car:0})).toThrow(/full/)
+ expect(()=>exchange({action:'start',code})).toThrow()
+ expect(()=>run(0,'start')).toThrow()
+ for(let i=1;i<8;i++)run(i,'ready',{ready:true})
+ expect(()=>run(7,'start')).toThrow()
+ expect(run(0,'start').room.phase).toBe('loading')
+ for(let i=1;i<8;i++)expect(run(i,'loaded').room.phase).toBe('loading')
+ const room=run(0,'loaded').room
+ expect(room.phase).toBe('race')
+ expect(room.start).toBe(103400)
+ for(let i=1;i<8;i++)expect(run(i,'poll').room.start).toBe(room.start)
+ expect(()=>exchange({code,action:'join',car:1})).toThrow(/started/)
+})
+it('shares finishes, rejects teleports and rotates the grid for a rematch',()=>{
+ const {begin,tick,run}=meeting(2)
+ const s=survey(coursePath(new Roads(JSON.parse(readFileSync('public/map/roads.json','utf8'))).surface(),rounds[0]))
+ const gates=marshal(s,1).gates
+ function pose(index:number){
+  const [x,z]=s.at(index)
+  return {x,z,y:12,steer:0,angle:1,speed:25,index,passed:gates.filter(i=>i<=index).length,metres:s.metres[index],finished:index===s.last}
+ }
+ begin()
+ tick(3401)
+ expect(run(0,'frame',{pose:pose(s.last)}).room.drivers[0].time).toBeUndefined()
+ for(let i=0;i<s.last;i+=5){
+  tick(200)
+  run(0,'frame',{pose:pose(i)})
+  run(1,'frame',{pose:pose(i)})
+ }
+ tick(200)
+ const finish=pose(s.last)
+ run(1,'frame',{pose:finish})
+ tick(120)
+ const result=run(0,'frame',{pose:finish})
+ expect(result.room.phase).toBe('results')
+ expect(result.room.drivers[1].time).toBeLessThan(result.room.drivers[0].time!)
+ const again=run(0,'rematch')
+ expect(again.room.drivers.map(a=>a.id)).toEqual([2,1])
+ expect(again.room.heat).toBe(2)
+ expect(again.room.phase).toBe('lobby')
+ expect(again.room.drivers.some(d=>d.pose||d.time)).toBe(false)
+})
+it('retires disconnected players, preserves active rooms and transfers hosting',()=>{
+ const {run,tick,exchange,code}=meeting(3)
+ run(0,'leave')
+ expect(run(1,'poll').room.host).toBe(2)
+ tick(20000);run(2,'poll')
+ tick(6000)
+ expect(run(2,'poll').room.drivers).toHaveLength(1)
+ expect(()=>run(1,'poll')).toThrow()
+ run(2,'leave')
+ expect(()=>exchange({action:'join',code,car:0})).toThrow(/unavailable/)
+})
+it('escapes roster text and refuses invalid selections',()=>{
+ const {exchange,code}=meeting(1)
+ const room=exchange({action:'join',code,name:'<a&>!',car:4,paint:'no'}).room
+ expect(room.drivers[1].name).toBe('a')
+ expect(room.drivers[1].paint).toMatch(/^[a-f0-9]{6}$/i)
+ expect(()=>exchange({action:'join',code,car:12})).toThrow()
+ expect(()=>exchange({action:'create',track:12,weather:'sunset',car:0})).toThrow()
+})

@@ -1,0 +1,77 @@
+#title .launchKeys{position:absolute;top:4vh;left:4vw;display:flex;gap:1.4em;align-items:center;color:white;padding:.7em 1em;font:600 clamp(13px,1.02vw,21px)/1.1 "Bahnschrift","Segoe UI",sans-serif;text-shadow:0 1px 3px #020915;background:linear-gradient(90deg,#081120aa,#05152760);backdrop-filter:blur(7px)}
+#title .launchKeys span{display:flex;align-items:center;gap:.42em;white-space:nowrap}
+#title .launchKeys kbd{font:600 .85em/1 "Bahnschrift","Segoe UI",sans-serif;display:inline-grid;place-items:center;min-width:1.8em;min-height:1.7em;padding:.25em .4em;border-radius:3px;letter-spacing:.04em;background:#ffffffeb;color:#10182a;text-shadow:none}
+#title .ignition button{font-family:"Bahnschrift","Arial Narrow",Arial,sans-serif;font-weight:750;font-size:clamp(13px,min(1.23vw,2.4vh),26px)}
+#title .ignition #friends{background:#13375a}
+#title .ignition #friends:is(:hover,:focus-visible){background:#e84827}
+#title #friends::before{content:'';display:inline-block;width:1.2em;height:1.1em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Ccircle cx='9' cy='6' r='5'/%3E%3Ccircle cx='20' cy='7' r='4'/%3E%3Cpath d='M0 21a9 9 0 0118 0M20 21q0-4-3-8 9-2 9 8'/%3E%3C/svg%3E") center/contain no-repeat}
+@media(orientation:portrait){
+ #title .ignition nav{grid-template-columns:1.1fr 1fr 1fr auto;width:min(88vw,48vh)}
+ #title .ignition button{font-size:clamp(11px,3.24vw,17px);padding:.72em .3em}
+ #title .ignition #competition{font-size:18px}
+ #title #featured,#title .ignition #friends::before{display:none}
+ #title .launchKeys{flex-wrap:wrap;justify-content:center;left:4%;right:4%;gap:.55em .85em;padding:.7em;font-size:12px}
+}
+@media(max-width:900px){#title .ignition button{font-size:clamp(11px,1.62vw,14px)}}
+.friends{--paper:#f4f6fb;--face:"Bahnschrift","Segoe UI",sans-serif;
+ display:grid;place-items:center;background:linear-gradient(108deg,#04152d99,#192c3940);backdrop-filter:blur(15px);pointer-events:auto;font:550 clamp(14px,1.1vw,23px)/1.24 var(--face)}
+.privateGrid{width:min(81vw,1300px);position:relative;max-height:94vh;overflow:auto;scrollbar-width:thin;padding:4px}
+.friends :is(header,.yourCar,label,li){display:flex;align-items:center;justify-content:space-between;gap:.6em}
+.friends header{margin-bottom:2.2vh;gap:1.6em}
+.friends .wordmark{width:8em}
+.friends h2,.friends h3{font:800 2.2em/1 var(--face);text-transform:uppercase;letter-spacing:-.04em;transform:skew(-7deg);margin:0;flex:1}
+.friends header button{background:#0a172aa6}
+.friends button{font:700 1.02em/1.14 var(--face);letter-spacing:0;text-transform:uppercase;padding:.83em 1.4em;min-height:2.8em;background:#112941;color:#fff;white-space:nowrap}
+.friends button:hover{filter:brightness(1.22)}
+.friends button:focus-visible{outline:3px solid #39c4ef;outline-offset:-3px}
+.friends article{display:grid;grid-template-columns:1.12fr 1fr;gap:.55em}
+.friends article>div{padding:1.84em;background:var(--paper);color:#111d31}
+.friends .yourCar{grid-column:1/-1;padding:.8em 1.4em}
+.friends .yourCar label{flex:1;justify-content:flex-start;gap:1.4em}
+.friends .yourCar input{width:45%}
+.friends .hostRace,.friends .joinRace{display:flex;flex-direction:column;gap:1.26em;min-height:19em}
+.friends h3{font-size:2em;flex:0 1 auto;margin-bottom:.28em}
+.friends .hostRace{background:linear-gradient(30deg,#07172ef0,#0e244766),var(--route) center/cover;color:white;text-shadow:0 1px 4px #06122577}
+.friends :is(select,input){background:#e1e8f0;font:inherit;height:2.55em;color:#0c1823;padding:.54em .7em;width:63%;border:none;border-radius:0}
+.friends #invite{text-transform:uppercase;letter-spacing:.1em}
+.friends .hostRace select{background:white}
+.friends p{max-width:29em;line-height:1.45;margin:0}
+.friends article button:last-child:not(#friendCar,#copyRoom){margin-top:auto}
+.friends :is(#readyDriver,#makeRoom,#rematch){background:linear-gradient(105deg,#ff760c,#fc214d)}
+.friends #share{display:grid;align-items:start;justify-items:start;gap:.45em}
+.friends #share small{text-transform:uppercase;letter-spacing:.13em}
+.friends #share strong{font:750 2.8em/1 var(--face);letter-spacing:.12em}
+.friends #copyRoom{background:#f8fbffea;color:#101930;font-size:.8em;margin-top:.5em}
+.friends ol{margin:0;padding:0;list-style:none}
+.friends li{font-size:.9em;border-top:1px solid #15294022;padding:.62em .25em;display:grid;grid-template-columns:auto 1fr 1fr auto}
+.friends li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.friends li.self{background:#ffe5d9;color:#9f2907}
+.friends #roomNotice{display:block;min-height:1.5em;margin-top:.68em;color:#fff;text-shadow:0 1px 4px #050c12;user-select:text;overflow-wrap:anywhere}
+body[data-online] #pause .hub #toGrid{display:none}
+body[data-online] #pause .hub{grid-template-rows:auto;grid-template-columns:1fr;align-content:end;background:linear-gradient(0deg,#0715265e,transparent),url('/art/circuit-3.jpg') center/cover}
+body[data-online] #pause .hub #leaveRace{grid-column:1;font-size:1em}
+body[data-online] #pause .hub::before{content:"Race in progress";font-size:1.5em;padding:1.2em;font-weight:800;text-shadow:1px 1px 5px #101421}
+@media(max-height:640px){
+ .friends{font-size:12px}
+ .friends .privateGrid{width:91vw}
+ .friends article>div{padding:1.1em}
+ .friends .hostRace,.friends .joinRace{gap:.66em;min-height:15em}
+ .friends li{padding:.3em .15em}
+}
+@media(max-aspect-ratio:1/1){
+ .friends .privateGrid{width:93vw}
+ .friends header{gap:.74em}
+ .friends .wordmark{width:4.7em}
+ .friends h2,.friends h3{font-size:1.63em}
+ .friends article{grid-template-columns:1fr}
+ .friends article>div{padding:1em}
+ .friends .yourCar{display:grid;grid-template-columns:1fr auto;padding:1em}
+ .friends .yourCar label{display:grid;gap:.25em}
+ .friends .yourCar input{width:100%}
+ .friends .hostRace,.friends .joinRace{min-height:0;gap:.83em}
+ .friends #share strong{font-size:2em}
+ .friends #share{grid-template-columns:1fr auto}
+ .friends #share small{grid-column:1/-1}
+ .friends #copyRoom{margin:0}
+ .friends button{font-size:.91em;padding:.76em}
+}

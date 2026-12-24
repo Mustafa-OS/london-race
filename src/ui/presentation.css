@@ -31,7 +31,7 @@
 #hud #revDial{opacity:.83}
 #hud #speed #mph{font:italic 350 32cqw/1 var(--numbers);font-stretch:condensed;letter-spacing:-.08em;position:absolute;bottom:-3%;transform:scaleX(.86);font-variant-numeric:tabular-nums}
 #hud #speed #gear{margin:0;position:absolute;top:29%;left:39%;font:italic 400 14cqw/1 var(--numbers);border:1px solid #ffffff7d;width:22%;background:#0e14214a}
-#hud #speed small{font:italic 600 6.1cqw/1 var(--numbers);position:absolute;left:64%;top:38.5%;letter-spacing:0}
+#hud #speed small{font:italic 600 6.1cqw/1 var(--numbers);position:absolute;left:63%;top:45.5%;letter-spacing:0}
 #hud #order{background:linear-gradient(97deg,#0c131b69,#0d101ba8);border-radius:0;text-shadow:0 1px 3px #03070da6;font-family:var(--numbers)}
 #hud #order li.local{color:white;background:linear-gradient(90deg,#ff4f29,#f3225c);--livery:white;text-shadow:none}
 #hud #order li b{font-weight:500}

@@ -1,3 +1,4 @@
+import type {RaceLink} from '../online/link'
 import {sectors,deltaLabel} from './splits'
 import {radar} from '../ui/radar'
 import {signedEntrances as entrances} from '../world/stations'
@@ -44,6 +45,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  document.querySelector('main')!.append(panel)
  const quit=button('Leave race',end)
  quit.id='leaveRace';quit.hidden=true;$('resume').after(quit)
+ let online:RaceLink|undefined
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
  let path:Point[]=[],roads:Roads,next=0,best=Infinity
  let pinned=0,padHeld=false,returnUntil=0
@@ -77,12 +79,27 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   menu.hidden=false
   $('count').textContent=''
  }
+ function disconnect(){
+  online=undefined;delete document.body.dataset.online
+  $('toGrid').hidden=false;($('weather') as HTMLSelectElement).disabled=false
+ }
+ function release(){
+  disconnect();traffic.open();contest=undefined;unlock()
+ }
  function end(){
-  traffic.open();contest=undefined;unlock();show('drive')
+  const session=online
+  release()
+  if(session){session.close();show('title')}
+  else show('drive')
  }
 
- async function start(r:Course){
-  if(state.screen==='loading')return
+ async function start(r:Course,link?:RaceLink){
+  if(state.screen==='loading'||online&&!link)return
+  online=link
+  if(link){
+   document.body.dataset.online='true'
+   $('toGrid').hidden=true;($('weather') as HTMLSelectElement).disabled=true
+  }
   $('incoming').textContent=r.name
   $('incoming').closest<HTMLElement>('.transfer')!.style.setProperty('--photo','url(/art/circuit-'+(courses.indexOf(r)+1)+'.jpg)')
   $('startTip').textContent=matchMedia('(pointer:coarse)').matches?'Hold Gas to drive   ·   Collect ϟ for boost':
@@ -101,10 +118,16 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    c.angle=launchHeading(r,path)
    player.restart();player.update(0)
    traffic.reset(path)
-   activeMode=choice
-   await opponents.prepare(s,activeMode,player.wet)
+   activeMode=link?'Expert':choice
+   const startIndex=await opponents.prepare(s,activeMode,player.wet,link)
+   if(link){
+    if(link.closed||online!==link)return
+    player.restart();player.update(0)
+    progress.rewind(startIndex??0)
+    link.gridReady()
+   }
    $('placing').hidden=activeMode==='Time trial'
-   pinned=0;padHeld=false;returnUntil=0;elapsed=-3;track=[];next=0
+   pinned=0;padHeld=false;returnUntil=-Infinity;elapsed=-3;track=[];next=0
    const stored=storedBest(r)
    note.hidden=true
    splits=sectors(progress.gates.length,r.laps,stored.splits)
@@ -115,7 +138,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    $('notes').hidden=$('guidance').hidden=false
    $('nearRace').textContent='';$('timing').hidden=quit.hidden=false
    $('towards').textContent='Progress'
-   $('count').textContent='3'
+   $('count').textContent=link?'Ready':'3'
    show('drive');tip('')
   }catch(err){end();tip(String(err))}
  }
@@ -123,8 +146,9 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  $('advance').onclick=()=>start(courses[(courses.indexOf(contest!)+1)%courses.length])
  function recover(penalty=false){
   if(!contest||elapsed<0||state.screen!=='drive')return
+  if(online&&online.closed)return
   pinned=0;next=0
-  const rear=penalty?Math.min(...opponents.group.map(a=>a.metres)):Infinity
+  const rear=penalty?Math.min(...opponents.group.filter(a=>a.metres>=0).map(a=>a.metres)):Infinity
   if(penalty)returnUntil=elapsed+2.1
   let i=progress.reset(rear)
   for(;i>0;i--){
@@ -151,7 +175,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  addEventListener('keydown',e=>{
   if(e.repeat)return
   if(e.code==='KeyX')recover()
-  if(e.code==='KeyR'&&contest&&['drive','pause','finish'].includes(state.screen))void start(contest)
+  if(e.code==='KeyR'&&!online&&contest&&['drive','pause','finish'].includes(state.screen))void start(contest)
   else if(e.code==='KeyF'&&state.screen==='drive'&&!contest&&near)void start(near)
  })
  function finish(r:Course){
@@ -205,6 +229,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   }
   if(d<187&&d>18)mini.flag(...r.end,c.angle)
   for(const a of opponents.group){
+   if(a.metres<0)continue
    g.beginPath();g.arc(a.x,a.z,6,0,Math.PI*2);g.fillStyle='#ff6746';g.fill()
    g.lineWidth=1.5;g.strokeStyle='#241225';g.stroke()
   }
@@ -227,7 +252,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   g.fillStyle='#fff';g.beginPath();g.moveTo(208,222);g.lineTo(226,269);g.lineTo(208,261);g.lineTo(190,269);g.closePath()
   g.strokeStyle='#132332';g.lineWidth=5;g.stroke();g.fill()
  }
- return {project:tower.project,start,recover:()=>recover(),choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
+ return {project:tower.project,start,end,release,get online(){return online},recover:()=>recover(),choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
   if(!contest){
    if(state.screen==='drive'){
     near=courses.find(r=>distance(r.start,here())<35)
@@ -236,7 +261,8 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    return false
   }
   if(state.screen!=='drive')return false
-  elapsed+=Math.min(dt,5/60)
+  if(online)elapsed=online.elapsed
+  else elapsed+=Math.min(dt,5/60)
   const padReset=!!navigator.getGamepads?.()[0]?.buttons[3]?.pressed
   if(padReset&&!padHeld)recover()
   padHeld=padReset
@@ -247,6 +273,11 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   if(progress.penalty){
    recover(true)
    if(state.screen!=='drive')return true
+  }
+  if(online){
+   const {x,y,z}=c.position
+   online.pose={x,y,z,angle:c.angle,speed:c.speed,steer:c.steer,brake:player.braking,
+    boost:c.boost.active,metres:progress.metres,index:progress.index,passed:progress.passed,finished:over}
   }
   if(progress.passed>passed){
    const part=splits.cross(progress.passed,elapsed)
@@ -268,7 +299,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   pickUps.show(s,charges,progress.index,elapsed,gain)
   gauge(elapsed>=-.8,elapsed,gain)
   place=tower.update(progress.metres,over?elapsed:Infinity)
-  $('count').textContent=elapsed<0?String(Math.ceil(-elapsed)):elapsed<.8?'Go':''
+  $('count').textContent=online?.room.phase==='loading'?'Ready':elapsed<0?String(Math.min(3,Math.ceil(-elapsed))):elapsed<.8?'Go':''
   $('elapsed').textContent=timeString(elapsed)
   if(performance.now()>next){guide(contest);ribbon.show(s,progress);next=performance.now()+66}
   if(elapsed<0)return true
@@ -278,7 +309,9 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    const {x,y,z}=c.position
    track.push([elapsed,+x.toFixed(2),+y.toFixed(2),+z.toFixed(2),+c.angle.toFixed(4),player.mode])
   }
-  if(over)finish(contest)
+  if(over&&online){
+   unlock();player.restart();show('raceResults')
+  }else if(over)finish(contest)
   return false
  }}
 }

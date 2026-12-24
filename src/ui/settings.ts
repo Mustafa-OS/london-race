@@ -9,11 +9,13 @@ export function tip(msg:string){
  state.tip=msg;state.tipUntil=performance.now()+3100
 }
 export function show(screen:string){
+ if(screen==='pause'&&$('resume'))$('resume').dataset.return=state.screen==='title'||state.screen==='calendar'&&!state.started?'title':'drive'
  state.screen=screen
  if(screen==='pause'&&$('resume')){
-  $('resume').textContent=state.started?'Resume':'Back to title'
+  const title=$('resume').dataset.return==='title'
+  $('resume').textContent=title?'Back to title':'Resume'
   $('tune').hidden=!!$('hud').dataset.racing
-  $('retryRace').hidden=!$('tune').hidden
+  $('retryRace').hidden=!$('tune').hidden||!!document.body.dataset.online
  }
  document.body.dataset.screen=screen
  for(const item of document.querySelectorAll<HTMLElement>('[data-view]'))item.hidden=item.dataset.view!==screen
@@ -22,10 +24,12 @@ export function settings(air:ReturnType<typeof climate>){
  const ui=document.createElement('main')
  ui.innerHTML=`
  <section id="title" data-view="title">
+ <div class="launchKeys"><span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Brake</span><span><kbd>A D</kbd> Steer</span><span><kbd>Space</kbd> Drift</span><span><kbd>Shift</kbd> Boost</span><span><kbd>X</kbd> Recover</span></div>
  <div class="ignition">
  <h1 aria-label="London Race"><svg class="wordmark" viewBox="0 0 428 155"><use href="#london-race"/></svg></h1>
  <nav aria-label="Start">
  <button id="competition"><kbd>Enter</kbd> Race events</button>
+ <button id="friends" aria-label="Race friends">Multiplayer</button>
  <button id="play">Free drive</button>
  <button id="collection"><kbd>G</kbd> Garage</button>
  <button id="options" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><path d="M2 6h5m4 0h11M2 12h13m4 0h3M2 18h5m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button>
@@ -67,10 +71,21 @@ export function settings(air:ReturnType<typeof climate>){
  </svg><b id="gear">1</b><b id="mph">0</b><small>MPH</small></div>
  <div id="hint"></div><div id="keys"><kbd>T</kbd> Events &nbsp; <kbd>G</kbd> Garage &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>Esc</kbd> Pause</div></section>`
  document.body.append(ui)
+ const launchKeys=document.querySelector<HTMLElement>('.launchKeys')!
+ const keyboard=launchKeys.innerHTML
+ function hints(){
+  const touch=matchMedia('(pointer:coarse)').matches
+  launchKeys.innerHTML=navigator.getGamepads?.()[0]?
+   '<span><kbd>RT</kbd> Gas</span><span><kbd>LT</kbd> Brake</span><span><kbd>A</kbd> Drift</span><span><kbd>RB</kbd> Boost</span><span><kbd>Y</kbd> Recover</span>':
+   touch?'<span>Steer on the left</span><span>Gas & brake on the right</span>':keyboard
+ }
+ hints()
+ addEventListener('gamepadconnected',hints);addEventListener('gamepaddisconnected',hints)
+ addEventListener('resize',hints)
  const play=()=>{sound();state.started=true;show('drive');tip(matchMedia('(pointer:coarse)').matches?'Hold Gas to drive':'WASD to drive  ·  Space to drift  ·  T for races')}
  $('play').onclick=play
  $('options').onclick=()=>show('pause')
- const back=()=>show(state.started?'drive':'title')
+ const back=()=>show($('resume').dataset.return??(state.started?'drive':'title'))
  $('resume').onclick=back
  const weather=$('weather') as HTMLSelectElement
  weather.value=air.key
@@ -91,7 +106,7 @@ export function settings(air:ReturnType<typeof climate>){
    else if(state.screen==='pause')back()
   }
  })
- addEventListener('blur',()=>{if(state.screen==='drive')show('pause')})
+ addEventListener('blur',()=>{if(state.screen==='drive'&&!document.body.dataset.online)show('pause')})
  show('title')
 }
 const gears=transmission()

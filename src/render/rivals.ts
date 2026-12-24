@@ -1,4 +1,6 @@
 import * as T from 'three/webgpu'
+import {remoteCars} from '../online/remote'
+import type {RaceLink} from '../online/link'
 import {overlap} from '../game/contact'
 import {advance,grid,stageGrid,lineup,type Mode,type Pack} from '../game/pack'
 import type {Survey} from '../game/rounds'
@@ -24,10 +26,19 @@ export function rivals(scene:T.Scene,player:Car){
  const cars=lineup.map(()=>new Car(w))
  const offsets=lineup.map(()=>0)
  const labels=lineup.map(()=>new T.Vector3())
+ const remote=remoteCars(root,player)
+ let session:RaceLink|undefined
  let time=0
  function hide(){root.visible=false}
- async function prepare(s:Survey,mode:Mode,wet:number){
+ async function prepare(s:Survey,mode:Mode,wet:number,connection?:RaceLink){
   hide()
+  session=connection;time=0
+  remote.hide()
+  if(session){
+   for(const rig of rigs)rig.root.visible=false
+   const {result,startIndex}=await remote.prepare(s,session)
+   group=result;root.visible=true;return startIndex
+  }
   group=grid(s,mode,wet)
   if(!group.length)return
   try{rigs=await(ready??=build())}catch(err){ready=undefined;throw err}
@@ -103,6 +114,11 @@ export function rivals(scene:T.Scene,player:Car){
   if(!group.length)return
   const p=player.position
   const dt=Math.max(0,Math.min(.1,elapsed-time))
+  if(session){
+   remote.update(session,group,dt)
+   time=Math.max(0,elapsed)
+   return
+  }
   if(dt)advance(s,group,dt,elapsed,{metres,x:p.x,z:p.z,speed:player.speed})
   time=Math.max(0,elapsed)
   for(const a of group){
@@ -160,5 +176,7 @@ export function rivals(scene:T.Scene,player:Car){
    rig.update(car,dt,a.braking)
   }
  }
- return {prepare,update,hide,anchor(k:number){return root.visible&&rigs[k]?.root.visible?labels[k]:null},get group(){return group}}
+ return {prepare,update,hide,paint(k:number){return session?session.room.drivers.filter(d=>d.id!==session!.id)[k]?.paint:lineup[k].paint},
+  anchor(k:number){if(session)return root.visible?remote.anchor(k):null
+  return root.visible&&rigs[k]?.root.visible?labels[k]:null},get group(){return group}}
 }

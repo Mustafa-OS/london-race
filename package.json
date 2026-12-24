@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:friends": "tsc && node checks/privateBuild.mjs",
     "dev": "vite --host 127.0.0.1",
     "test": "vitest run --pool=threads",
     "fetch": ".venv\\Scripts\\python.exe pipeline/fetch.py",

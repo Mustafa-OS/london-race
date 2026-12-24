@@ -1,3 +1,4 @@
+import {friendRaces} from './online/friends'
 import {resultCamera} from './ui/podium'
 import {climate,shower} from './render/climate'
 import {localLight} from './render/lacquer'
@@ -109,6 +110,7 @@ async function start(){
  touchControls(pad,race.recover,()=>tip(player.cameraView()))
  const podium=resultCamera(camera,player)
  const wide=matchMedia('(min-width:960px) and (min-height:600px) and (min-aspect-ratio:4/3)')
+ friendRaces(player,air,race)
  const studio=showroom(player,camera,race,map.getRoads)
  function launchCity(){
   return opening??=prepareVehicles()

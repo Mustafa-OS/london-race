@@ -35,6 +35,9 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
   if(next>performance.now())return pos
   next=performance.now()+85
   current.textContent=String(pos)
+  current.nextElementSibling!.textContent='/'+order.length
+  list.style.height='calc('+order.length+' * var(--row))'
+  for(const [i,r] of rows.entries())r.row.hidden=i>=order.length
   for(const [index,a] of order.entries()){
    const self=a.k<0
    // The rows are fixed rank slots. Move names and paint chips together
@@ -46,14 +49,14 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
     row.children[2].textContent=a.name
     if(self)row.style.removeProperty('--livery')
     else{
-     row.style.setProperty('--livery','#'+lineup[a.k].paint)
+     row.style.setProperty('--livery','#'+opponents.paint(a.k))
      const label=rows[a.k].label
      label.children[0].textContent=String(index+1).padStart(2,'0')
      label.children[1].textContent=a.name
     }
    }
    const d=a.metres-points
-   const gap=self?'':a.time<Infinity?'Finished':Math.abs(d)<.5?'Level':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
+   const gap=self?'':a.metres<0?'Left':a.time<Infinity?'Finished':Math.abs(d)<.5?'Level':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
    if(row.lastChild!.textContent!==gap)row.lastChild!.textContent=gap
   }
   return pos
@@ -63,7 +66,7 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
   layer.hidden=host.hidden
   if(host.hidden)return
   occupied.length=0
-  for(let k=0;k<lineup.length;k++){
+  for(let k=0;k<opponents.group.length;k++){
    const anchor=opponents.anchor(k),label=rows[k].label
    label.hidden=true
    if(!anchor)continue
@@ -89,7 +92,7 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
    label.hidden=false
   }
  }
- function clear(){next=0;layer.hidden=true;host.hidden=true}
+ function clear(){next=0;layer.hidden=true;host.hidden=true;for(const r of rows){r.driver=-2;r.label.hidden=true}}
  return {update,project,clear}
 }
 

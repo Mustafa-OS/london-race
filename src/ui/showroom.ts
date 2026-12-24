@@ -48,6 +48,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  function label(){
   $('featured').querySelector('b')!.textContent=p.design.name
   $('changeCar').textContent=p.design.name+'   ↗'
+  $('friendCar').textContent=p.design.name+'   ↗'
  }
  function swatch(){
   for(const item of swatches.children)item.setAttribute('aria-pressed',String(item.getAttribute('data-paint')===p.colour))
@@ -112,7 +113,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  }
  $('confirm').onclick=()=>closeCars(true)
  $('leaveGarage').onclick=()=>closeCars(false)
- for(const id of ['collection','featured','changeCar','tune'])$(id).onclick=openCars
+ for(const id of ['collection','featured','changeCar','tune','friendCar'])$(id).onclick=openCars
  const spin=$('spin')
  spin.onpointerdown=e=>{spin.setPointerCapture(e.pointerId);drag=e.clientX}
  spin.onpointermove=e=>{
@@ -191,7 +192,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   $('series').textContent=complete?complete+' / '+courses.length+' finished   ·   '+gold+' gold':courses.length+' tracks'
  }
  function openGrid(){
-  if(!['title','drive','pause','finish'].includes(state.screen))return
+  if(race.online||!['title','drive','pause','finish'].includes(state.screen))return
   if(race.current)round=courses.indexOf(race.current)
   sky.value=($('weather') as HTMLSelectElement).value
   previous=state.screen;show('calendar');medalsWon();label();void circuit(round)
