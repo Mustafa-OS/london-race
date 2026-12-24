@@ -76,7 +76,8 @@ function plate(id:string,front:boolean){
  }
  const tex=new T.CanvasTexture(c)
  tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4
- return new T.MeshStandardMaterial({map:tex,roughness:.347,metalness:.12})
+ return new T.MeshStandardMaterial({map:tex,roughness:.416,metalness:.054,
+  emissiveMap:tex,emissive:front?0x303033:0x958d80,emissiveIntensity:front?.066:.85})
 }
 export async function coachwork(name:Model,design?:Design){
  const key=design?'gt-'+design.id:name
@@ -99,7 +100,7 @@ export async function coachwork(name:Model,design?:Design){
   part.traverse(o=>{
    if(!(o instanceof T.Mesh))return
    const m=o.material as T.MeshStandardMaterial
-   o.castShadow=o.receiveShadow=true
+   o.castShadow=!design;o.receiveShadow=true
    if(m.name==='Paint'||m.name==='Glass'){
     const coat=coated(m,o.geometry,m.name==='Glass')
     o.material=design?lacquer(coat,m.name==='Glass'):coat

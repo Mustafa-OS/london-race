@@ -23,6 +23,7 @@ export function rivals(scene:T.Scene,player:Car){
  const cars=lineup.map(()=>new Car(w))
  const offsets=lineup.map(()=>0)
  const split=lineup.map(()=>0)
+ const labels=lineup.map(()=>new T.Vector3())
  let time=0
  function hide(){root.visible=false}
  async function prepare(s:Survey,mode:Mode,wet:number){
@@ -85,9 +86,10 @@ export function rivals(scene:T.Scene,player:Car){
    const merge=group.some(b=>b.k<k&&rigs[b.k].root.visible&&Math.abs(b.metres-a.metres)<4.92&&Math.abs(shift-offsets[b.k])<2.13)
    if(close||merge)split[k]=.25
    else split[k]=Math.max(0,split[k]-dt)
+   labels[k].copy(car.position);labels[k].y+=lineup[k].height+.51
    o.visible=split[k]===0
    if(o.visible)rig.update(car,dt,a.braking)
   }
  }
- return {prepare,update,hide,get group(){return group}}
+ return {prepare,update,hide,anchor(k:number){return root.visible&&rigs[k]?.root.visible?labels[k]:null},get group(){return group}}
 }

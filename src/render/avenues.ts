@@ -1,3 +1,4 @@
+import {artificial,night} from './climate'
 import * as T from 'three/webgpu'
 import {meadow} from './meadow'
 import {texture,int,mix,vec2,vec3,normalViewGeometry,normalWorldGeometry,positionWorld,cameraViewMatrix} from 'three/tsl'
@@ -78,7 +79,10 @@ function trees(scene:T.Scene,w:TileWorld){
    const m=o.material as T.MeshStandardMaterial
    let material:T.Material=m
    if(m.name==='Lantern'){
-    m.emissiveIntensity=1.93;m.roughness=.32
+    const lamp=new T.MeshStandardNodeMaterial()
+    lamp.copy(m)
+    lamp.emissiveNode=vec3(m.emissive.r,m.emissive.g,m.emissive.b).mul(artificial).mul(1.93)
+    lamp.roughness=.32;material=lamp
    }else if(m.name==='Leaves'){
     // Sprays in one cluster share an outward light direction. Turning
     // one over should not throw a dark line across the neighbouring leaves.
@@ -86,7 +90,7 @@ function trees(scene:T.Scene,w:TileWorld){
      roughness:.89,side:T.DoubleSide,alphaTest:.318,emissiveMap:m.map})
     leaf.normalNode=normalViewGeometry
     leaf.color.setRGB(1.024,.902,.823)
-    leaf.emissive.setRGB(.061,.083,.044)
+    leaf.emissiveNode=texture(m.map!).rgb.mul(vec3(.061,.083,.044)).mul(night.mul(-.91).add(1))
     if(m.map)m.map.anisotropy=4
     material=leaf
    }else if(m.name==='Crown'){
@@ -141,6 +145,8 @@ function trees(scene:T.Scene,w:TileWorld){
  }
  const close:{d:number,t:Plant}[]=[]
  function update(p:T.Vector3){
+  ;(halo.material as T.MeshBasicMaterial).opacity=.31*artificial.value
+  ;(light.material as T.MeshBasicMaterial).color.setHex(0xffdfa5).multiplyScalar(artificial.value)
   if(w.expanded&&!loading)void start()
   if((p.x-origin.x)**2+(p.z-origin.z)**2<81)return
   origin.copy(p)

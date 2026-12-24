@@ -265,6 +265,22 @@ function headhouse(site:Entrance,mat:T.Material,top:T.Material,banner:T.Material
   m.box(iron,0,2.47,front+.28,3.301,.061,.201)
   light.box(0xfff0cb,0,2.42,front+.28,3.207,.044,.155)
  }
+ // Two faces perpendicular to the entrance fascia stay readable from
+ // a passing car even when the main station sign is edge-on.
+ const mast=stair?1.362:1.71,axis=stair?-.14:1.07
+ const topY=stair?4.11:4.47
+ m.rod(iron,.073,[mast,stair?2.28:2.89,axis],[mast,topY+.39,axis],10,true)
+ for(const y of [topY-.323,topY+.323]){
+  m.rod(steel,.048,[mast,y,axis-.21],[mast,y,axis+1.77])
+ }
+ const centre=axis+.818
+ m.box(iron,mast,topY,centre,.16,.615,1.746)
+ for(const side of [-1,1]){
+  const x=mast+side*.083,u=centre+.836*side,v=centre-.836*side
+  sign.sheet(0xffffff,[x,topY-.278,u],[x,topY-.278,v],[x,topY+.278,v],[x,topY+.278,u],prints.side)
+  light.box(0xff3c25,x,topY+.291,centre,.027,.035,1.708)
+ }
+ m.box(brass,mast,topY+.383,axis,.185,.09,.185)
  const opening=new T.Mesh(new T.PlaneGeometry(stair?2.55:2.89,stair?2.263:2.57),vestibule??=passage())
  opening.position.set(0,stair?-1.415:1.179,stair?-4.777:arcade?-2.6:.537)
  root.add(opening)

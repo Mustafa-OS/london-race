@@ -2,6 +2,8 @@ import * as T from 'three/webgpu'
 import {suspension} from '../move/suspension'
 import {motorist} from './motorist'
 import {tyreSpray} from './tyreSpray'
+import {sunPatch} from './sunPatch'
+import {day,night,waterFilm} from './climate'
 import {radial} from './post'
 import {prefs} from './quality'
 import type {Car} from '../move/car'
@@ -40,6 +42,7 @@ export async function vehicle(name:Model,design?:Design){
  const contact=new T.Mesh(new T.PlaneGeometry(4.31,7.2),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,color:0x090811,opacity:1}))
  contact.rotation.x=-Math.PI/2;contact.position.y=.045
  ground.add(contact)
+ const project=design?sunPatch(ground,w,l,design.height):undefined
  const spray=tyreSpray(platform,name,d)
  let spin=0,rear=0
  return {root,low,body,wheels,d,ready:pilot.ready,update(c:Car,dt:number,braking:boolean){
@@ -53,8 +56,11 @@ export async function vehicle(name:Model,design?:Design){
    const angle=Math.atan2(Math.sin(steer),Math.cos(steer)+wheel.position.x*Math.sin(steer)/(2*d.axle))
    wheel.rotation.set(front?spin:rear,front?angle:0,0,'YXZ')
   }
-  red.opacity=braking?.571:.159
-  streak.opacity=braking?.439:.187
+  project?.(c.angle)
+  red.opacity=(braking?.65:.166)*(1+night.value*.91-day.value*.67)
+  streak.opacity=(braking?.523:.214)*(.24+.76*waterFilm.value)*(1+night.value*.51)
+  streak.color.setHex(c.boost?.intensity>.12?0x00e6ff:0xff3210)
+  if(c.boost?.intensity)streak.opacity+=c.boost.intensity*.61
   for(const m of lamp)m.emissiveIntensity=braking?3.4:1.21
   spray(c,dt,prefs.spray)
  }}

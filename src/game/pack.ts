@@ -7,9 +7,13 @@ import type {Point} from '../world/tiles'
 export const modes=['Club','Expert','Pro','Time trial'] as const
 export type Mode=typeof modes[number]
 const field=[
- {name:'Luca',model:3,slot:7.3,lane:-1,chase:.958,corner:1.067,reaction:.214},
- {name:'Ash',model:8,slot:14.9,lane:1,chase:1.006,corner:.944,reaction:.335},
- {name:'Iris',model:1,slot:22.5,lane:-1,chase:1.032,corner:1.042,reaction:.267},
+ {name:'Luca',model:3,slot:6.8,lane:-1,chase:.958,corner:1.067,reaction:.214},
+ {name:'Ash',model:8,slot:8.1,lane:1,chase:1.006,corner:.944,reaction:.335},
+ {name:'Iris',model:1,slot:14.6,lane:-1,chase:1.032,corner:1.042,reaction:.267},
+ {name:'Freya',model:11,slot:16.2,lane:1,chase:.971,corner:1.02,reaction:.376},
+ {name:'Max',model:2,slot:22.4,lane:-1,chase:.949,corner:.969,reaction:.312},
+ {name:'Rio',model:9,slot:24,lane:1,chase:.978,corner:.998,reaction:.245},
+ {name:'Jude',model:4,slot:30.2,lane:-1,chase:.911,corner:.982,reaction:.374},
 ]
 const profiles={
  Club:{pace:.839,corner:23.2,launch:.671},
@@ -45,13 +49,14 @@ export function grid(s:Survey,mode:Mode,wet=0){
   // Rotation of favoured drivers is based on the course geometry.
   // A long straight rewards gearing, tight streets favour late braking.
   const technical=s.bends.reduce((sum,b)=>sum+Math.abs(b),0)/s.total
-  const specialist=technical>.026?k===0:technical<.017?k===1:k===2
+  const pole=technical>.026?0:technical<.017?1:s.total>4200?3:2
+  const specialist=k===pole
   const pace=Math.min(1,profile.pace*(v.chase+(specialist?.103:-.038)))
   const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),pace*tune.max)
-  const order=technical>.026?[2,0,1]:technical<.017?[1,2,0]:[0,1,2]
-  const {lane,slot}=field[order[k]]
-  return {...v,lane,slot,k,tune,limit,launch:profile.launch*tune.accel,shift:lane*1.22,
-   ...racingPoint(s,slot,0,lane*1.22),speed:0,braking:false,metres:slot,time:Infinity}
+  const gridSlot=specialist?5:k===5?pole:k
+  const {lane,slot}=field[gridSlot]
+  return {...v,lane,slot,k,tune,limit,launch:profile.launch*tune.accel,shift:lane*1.47,
+   ...racingPoint(s,slot,0,lane*1.47),speed:0,braking:false,metres:slot,time:Infinity}
  })
 }
 export type Pack=ReturnType<typeof grid>
@@ -82,9 +87,9 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
     if(b===a||b.time!==Infinity)continue
     const ahead=b.metres-a.metres
     if(ahead<0||ahead>18)continue
-    if(Math.abs(a.shift-b.shift)<2.29){
-     desired=b.shift>0?-1.47:1.47
-     if(ahead<6.8)target=Math.min(target,Math.max(0,b.speed+(ahead-6.42)*2.8))
+    if(Math.abs(a.shift-b.shift)<2.23){
+     if(target>b.speed+.5||ahead<8)desired=b.shift>0?-1.62:1.62
+     if(ahead<6.8&&ahead>.05&&Math.abs(a.shift-b.shift)<1.78)target=Math.min(target,Math.max(0,b.speed+(ahead-6.42)*2.8))
     }
    }
    a.shift+=clamp((desired-a.shift)*3.26,2.95)*h

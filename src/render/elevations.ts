@@ -1,3 +1,4 @@
+import {artificial,night,day} from './climate'
 import * as T from 'three/webgpu'
 import {attribute,positionGeometry,positionWorld,cameraPosition,normalWorldGeometry as normal,
  cameraViewMatrix,vec2,vec3,vec4,output,float,texture,uv,mix,max,min,smoothstep,sin,cos,varying} from 'three/tsl'
@@ -59,7 +60,7 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  boxes.colorNode=tint.rgb.mul(grain).mul(id.lessThan(3).select(.39,id.lessThan(18).select(.64,.81)))
  boxes.roughnessNode=metal.select(.391,mix(.55,detail.b.max(.427),textured))
  boxes.metalnessNode=metal.select(.66,.04)
- boxes.emissiveNode=id.equal(25).select(tint.rgb.mul(2),vec3(0))
+ boxes.emissiveNode=id.equal(25).select(tint.rgb.mul(2).mul(artificial),vec3(0))
  // Preserve the hue of the low sun as it grazes a sill. Compress
  // only highlights, keeping the lamp panels at their real luminance.
  const peak=max(max(output.r,output.g),output.b)
@@ -227,8 +228,11 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const stone=family.equal(0).select(vec3(.41,.37,.34),vec3(.259,.225,.197))
  const masonry=mix(shade,red.select(vec3(.146,.071,.045),modern.select(vec3(.099,.107,.14),stone)),shadow)
  const opening=smoothstep(-.42,.44,run.y).max(smoothstep(3,11,face.a.mod(32)))
- const sky=mix(vec3(.673,.466,.382),vec3(.323,.441,.629),smoothstep(.008,.381,out.y))
- const reflection=mix(masonry.add(join.mul(.058)),sky,opening)
+ const skyHeight=smoothstep(.008,.381,out.y)
+ const evening=mix(vec3(.673,.466,.382),vec3(.323,.441,.629),skyHeight)
+ const daylight=mix(vec3(.855,1.036,1.17),vec3(.178,.439,.721),skyHeight)
+ const sky=mix(mix(evening,daylight,day),vec3(.01,.028,.077),night)
+ const reflection=mix(masonry.add(join.mul(.058)).mul(day.mul(.32).add(1).sub(night.mul(.698))),sky,opening)
  const fresnel=incidence.oneMinus().pow(3).mul(.417).add(.149)
  const gleam=reflection.mul(fresnel).mul(frame.oneMinus())
  // Roller blinds stop at a mix of fully open, partial and closed heights.
@@ -271,10 +275,10 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const screen=groundOffice.and(lobby.not()).and(tint.b.lessThan(.535))
  const filter=screen.select(smoothstep(.122,.137,shadeUV.y).oneMinus(),0)
  const displayLight=mix(inner,vec3(.124,.105,.091).mul(blinds),filter)
- const retail=displayLight.mul(recess).mul(publicRoom.select(lightLoss.mul(.63).add(.375),lightLoss))
+ const retail=displayLight.mul(day.mul(-.584).add(1).add(night.mul(.385))).mul(recess).mul(publicRoom.select(lightLoss.mul(.63).add(.375),lightLoss))
   .add(reflection.mul(fresnel).mul(door.select(1.26,publicRoom.select(.809,1.03))))
   .add(groundOffice.and(curtain).select(frost.mul(.173),0))
- const through=decal.select(letters.mul(.382),shop.select(retail,light.add(reflectionColour)))
+ const through=decal.select(letters.mul(.382),shop.select(retail,light.mul(day.mul(-.814).add(1).add(night.mul(.24))).add(reflectionColour)))
  glazing.emissiveNode=through
  // Compress the direct specular highlight separately, so even in the low
  // sun the projection retains contrast against the reflected street.

@@ -1,3 +1,4 @@
+import {courseMap} from './courseMap'
 import {MathUtils,PerspectiveCamera,Vector3} from 'three/webgpu'
 import {garage,finishOptions} from '../game/garage'
 import {conditions,weatherKeys} from '../render/climate'
@@ -31,9 +32,9 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  </section>
  <section data-view="calendar" id="calendar" hidden>
   <header><strong><i class="bars"></i> Race events</strong><button id="leaveGrid">Back &nbsp; <kbd>Esc</kbd></button></header>
-  <nav id="rounds"></nav>
+  <nav id="rounds" aria-label="Choose a track"></nav>
   <article><select id="forecast" aria-label="Race weather"></select><small id="chapter"></small><h2 id="trackName"></h2><p id="trackRoute"></p>
-   <svg id="outline" viewBox="0 0 560 225" aria-label="Track layout"></svg>
+   <canvas id="outline" aria-label="Route through London"></canvas>
    <div id="awards"></div>
    <div class="raceChoice"><div id="raceType"></div><small id="format"></small></div>
    <div id="startOptions"><button id="changeCar"></button><button class="primary" id="launch">Start race <span>→</span></button></div>
@@ -130,7 +131,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  const type=$('raceType')
  function describe(){
   for(const [i,b] of [...type.children].entries())b.setAttribute('aria-pressed',String(modes[i]===race.mode))
-  $('format').textContent=race.mode==='Time trial'?'Solo  /  Personal ghost':'4 cars  /  Non-contact'
+  $('format').textContent=race.mode==='Time trial'?'Solo  /  Personal ghost':'8 cars  /  Non-contact'
  }
  for(const mode of modes){
   const b=document.createElement('button')
@@ -150,7 +151,8 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   $('trackName').classList.toggle('long',names[round].length>13)
   $('trackRoute').textContent=title(course)
   $('chapter').textContent='Plotting route…'
-  $('outline').replaceChildren()
+  const chart=$('outline') as HTMLCanvasElement
+  chart.getContext('2d')!.clearRect(0,0,chart.width,chart.height)
   $('awards').innerHTML=medals(course).map((value,i)=>'<div><small>'+['Gold','Silver','Bronze'][i]+'</small>'+timeString(value)+'</div>').join('')
   const saved=race.best(course)
   $('awards').insertAdjacentHTML('beforeend','<div><small>Personal best</small>'+(saved?timeString(saved):'—')+'</div>')
@@ -160,13 +162,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
    if(id!==renderId)return
    const route=coursePath(roads,course)
    const length=route.slice(1).reduce((sum,q,i)=>sum+distance(q,route[i]),0)
-   const x=route.map(v=>v[0]),z=route.map(v=>v[1])
-   const x0=Math.min(...x),z0=Math.min(...z),w=Math.max(...x)-x0,h=Math.max(...z)-z0
-   const scale=Math.min(504/w,174/h)
-   const coords=route.map(([a,b])=>[280+(a-x0-w/2)*scale,113+(b-z0-h/2)*scale])
-   const path=coords.map(q=>q.map(t=>t.toFixed(2)).join(',')).join(' ')
-   const pin=(i:number,fill:string)=>'<circle cx="'+coords[i][0]+'" cy="'+coords[i][1]+'" r="7.4" fill="'+fill+'" stroke="#0c1725" stroke-width="3"/>'
-   $('outline').innerHTML='<polyline points="'+path+'" stroke="#101820" stroke-width="10"/><polyline points="'+path+'" stroke="#eaff44" stroke-width="3.5"/>'+pin(0,'#fff')+pin(coords.length-1,'#fe6948')
+   courseMap($('outline') as HTMLCanvasElement,route,course,roads,p.car.world.places)
    $('chapter').textContent=(course.laps>1?course.laps+' laps':'Sprint')+'   /   '+(course.laps*length/1000).toFixed(2)+' km    /    '+number(round)
    launch.disabled=false
   }catch{$('chapter').textContent='Roads unavailable · select again to retry'}
@@ -184,6 +180,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   previous=state.screen;show('calendar');label();void circuit(round)
   $('changeCar').hidden=!!race.current&&previous!=='finish'
  }
+ addEventListener('resize',()=>{if(state.screen==='calendar')void circuit(round)})
  $('competition').onclick=$('toGrid').onclick=$('resultsGrid').onclick=openGrid
  $('leaveGrid').onclick=()=>show(previous)
  launch.onclick=()=>{

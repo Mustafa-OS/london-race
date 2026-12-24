@@ -1,3 +1,4 @@
+import {Boost} from '../game/boost'
 import {Vector3} from 'three/webgpu'
 import {guardSpeed,inside,bridge,type TileWorld} from '../world/tiles'
 import type {Blocked} from './onFoot'
@@ -19,6 +20,7 @@ export class Car implements Vehicle{
  longitudinal=0
  lateral=0
  throttle=0
+ boost=new Boost()
  private reverseHold=0
  clearMotion(){
   this.reverseHold=this.slip=this.longitudinal=this.lateral=this.throttle=this.speed=this.steer=0
@@ -56,6 +58,7 @@ export class Car implements Vehicle{
   const slow=(amount:number)=>Math.sign(this.speed)*Math.max(0,Math.abs(this.speed)-dt*amount)
   const v0=this.speed,oldAngle=this.angle
   const car=this.kind==='car'
+  const torque=this.boost.step(car&&!!input.boost&&input.throttle>0&&!input.brake&&!input.handbrake,v0)
   const lock=car&&input.handbrake&&v0>4
   this.throttle=input.throttle
   if(!input.brake)this.reverseHold=0
@@ -70,7 +73,7 @@ export class Car implements Vehicle{
    }else if(this.reverseHold)this.reverseHold--
    else this.speed=Math.max(-t.reverse,this.speed-input.brake*t.accel*dt*.6)
   }else if(input.throttle){
-   this.speed=v0<0?slow(t.brake*input.throttle):Math.min(t.max,this.speed+dt*t.accel*(1-.55*Math.abs(this.speed)/t.max)*input.throttle)
+   this.speed=v0<0?slow(t.brake*input.throttle):Math.min(t.max,this.speed+dt*torque*t.accel*(1-.55*Math.abs(this.speed)/t.max)*input.throttle)
   }else this.speed=slow(t.coast)
   this.steer+=(input.steer-this.steer)*t.response
   const yaw=dt*t.turn*this.steer*Math.tanh(this.speed/5)/(1+Math.abs(this.speed)*.027)

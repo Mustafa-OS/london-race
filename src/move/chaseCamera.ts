@@ -32,7 +32,7 @@ export function chase(camera:PerspectiveCamera,c:Car,dt:number,motion=1,pan=0,re
   aim.copy(camera.position).addScaledVector(dir,28)
   aim.y+=state.grade*24*(rear?-1:1)-(low?.84:2.15)
   camera.lookAt(aim)
-  const fov=(low?64:60)+motion*MathUtils.smoothstep(v,2,30)*7
+  const fov=(low?64:60)+motion*c.boost.intensity*5+motion*MathUtils.smoothstep(v,2,30)*7
   if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
   return
  }
@@ -64,6 +64,6 @@ export function chase(camera:PerspectiveCamera,c:Car,dt:number,motion=1,pan=0,re
  aim.y+=(bike?1.02:boat?1.53:close?view===1?.41:.18:1.356)+state.grade*look*.65-tight*.59+c.vista*5*(1-tight)
  camera.lookAt(aim)
  const speedFov=motion*MathUtils.smoothstep(v,1,bike?13:30)*(bike?5.3:close?6.1:8.9)
- const fov=(close?view===1?51:44.8:54)+14*c.vista+speedFov
+ const fov=(close?view===1?51:44.8:54)+14*c.vista+speedFov+motion*c.boost.intensity*5.3
  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
 }

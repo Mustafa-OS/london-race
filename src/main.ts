@@ -29,9 +29,18 @@ import {loadError} from './ui/loadError'
 import {game,run} from './debug'
 import cameras from '../checks/cameras.json'
 import {racer} from './move/racer'
+import './ui/timing.css'
 performance.setResourceTimingBufferSize(20000)
+function stage(label:string,percent:number){
+ const bar=document.querySelector<HTMLProgressElement>('#loading')
+ if(!bar)return
+ bar.value=percent
+ document.querySelector('#load label')!.textContent=label
+ document.querySelector('#load span')!.textContent=percent+'%'
+}
 async function start(){
  try{
+ stage('Preparing renderer',7)
  const config=await (await fetch('/start.json')).json()
  if(!config.place)throw Error('Missing start point')
  const r=await createRenderer(document.querySelector('#game')!,{forceWebGL:new URLSearchParams(location.search).get('webgl')==='1'})
@@ -45,14 +54,18 @@ async function start(){
  resize()
  addEventListener('resize',resize)
  const air=climate()
- const light=await sunset(scene,r)
+ stage('Setting the sky',14)
+ const [light,world]=await Promise.all([sunset(scene,r),TileWorld.create()])
  const showerPass=shower(scene)
- const world=await TileWorld.create()
+ stage('Loading Westminster Bridge',26)
  camera.position.set(62,13.8,-9)
  camera.lookAt(-228,35,5)
  world.update(camera.position,{x:0,z:0})
- const [city,monuments]=await Promise.all([westminster(scene),icons(scene,world),base(scene,world),bridgeArt(scene),world.settled()])
+ const streets=world.settled().then(()=>stage('Loading the skyline',48))
+ const [city,monuments]=await Promise.all([westminster(scene),icons(scene,world),base(scene,world),bridgeArt(scene),streets])
+ stage('Laying the road surface',57)
  const [wet,bus,lamps]=await Promise.all([surfaces(scene,world),traffic(scene),surroundings(scene,world)])
+ stage('Lighting the landmarks',70)
  await monuments.stream(camera.position,true)
  const testInputs:import('./move/input').DriveInput[]=[]
  const scripted=import.meta.env.DEV&&new URLSearchParams(location.search).has('driver')
@@ -61,6 +74,7 @@ async function start(){
  if(import.meta.env.DEV&&new URLSearchParams(location.search).has('profile'))Object.assign(game,{r})
  const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready(),life.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
+ stage('Preparing the garage',81)
  const player=await racer(scene,camera,world,scripted?()=>driver.control?.()??testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
  settings(air)
  addEventListener('keydown',e=>{
@@ -89,6 +103,7 @@ async function start(){
  }
  const photos=location.search.includes('shots=1')
  if(photos)show('photo')
+ stage('Warming up shaders',94)
  if(!localStorage.getItem('lr.settings')){
   const t=performance.now()
   for(let i=0;i<6;i++){
@@ -184,12 +199,13 @@ async function start(){
   light(camera.position)
   showerPass(camera.position,player.car.velocity,active?step:state.screen==='title'?Math.min(dt,.067):0)
   scene.updateMatrixWorld()
+  if(active&&race.current){camera.updateMatrixWorld();race.project(camera)}
   if(!view)probe(player.car.position)
   present()
  })
  game.ready=true
  document.querySelector('#load')!.remove()
- }catch(e){loadError(e,start)}
+ }catch(e){loadError(e,()=>location.reload())}
 }
 start()
 

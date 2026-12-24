@@ -1,4 +1,4 @@
-export type DriveInput={throttle:number,brake:number,steer:number,handbrake:boolean,run?:boolean,side?:number,pan?:number,look?:number,rear?:boolean}
+export type DriveInput={throttle:number,brake:number,steer:number,handbrake:boolean,boost?:boolean,run?:boolean,side?:number,pan?:number,look?:number,rear?:boolean}
 export function controls(target:EventTarget=window){
  const keys=new Set<string>()
  let jump=false
@@ -17,6 +17,7 @@ export function controls(target:EventTarget=window){
    brake:down('KeyS','ArrowDown')||pad?.buttons[6]?.value||0,
    steer:down('KeyD','ArrowRight')-down('KeyA','ArrowLeft')||(Math.abs(axis)>.12?axis:0),
    look:down('KeyC')-down('KeyQ')||(Math.abs(pad?.axes[2]??0)>.13?pad?.axes[2]:0),
+   boost:!!down('ShiftLeft','ShiftRight')||!!pad?.buttons[5]?.pressed,
    rear:!!down('KeyV')||!!pad?.buttons[3]?.pressed,
    run:!!down('ShiftLeft','ShiftRight')||!!pad?.buttons[5]?.pressed,
    side:down('KeyD')-down('KeyA')||(Math.abs(axis)>.12?axis:0),

@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {day} from './climate'
 import {attribute,texture,uv,vec3} from 'three/tsl'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {parkedBike} from '../move/bike'
@@ -219,6 +220,8 @@ export function roadContact(layers:RoadLayers){
  const shadow=layers.add('Traffic contact',patch,new T.MeshBasicMaterial({
   color:0x0b0915,transparent:true,opacity:.83,map:spot(true),depthWrite:false
  }),5)
+ const penumbra=new T.MeshBasicMaterial({color:0x0b1427,transparent:true,depthWrite:false,map:spot(true)})
+ const cast=layers.add('Traffic silhouette',patch,penumbra,2,true)
  const light=layers.add('Traffic spill',patch,new T.MeshBasicMaterial({
   transparent:true,blending:T.AdditiveBlending,map:spot(false),depthWrite:false
  }),4)
@@ -231,6 +234,12 @@ export function roadContact(layers:RoadLayers){
  return (v:TrafficBody,world:T.Matrix4,d2:number)=>{
   const {w,l,axle}=size[v.mode],bus=v.mode==='bus',bike=v.mode==='bike'
   shadow(at(world,0,0,w*3.53,l*3.24))
+  if(day.value>.12&&d2<99**2){
+   const e=world.elements,depth=bus?4:bike?1.44:v.mode==='taxi'?1.83:1.45
+   const x=depth*2*(e[0]-.402*e[2]),z=depth*2*(e[8]-.402*e[10])
+   penumbra.opacity=.486*day.value
+   for(const f of [.36,.81])cast(at(world,x*f,z*f,w*3.08+Math.abs(x)*.61,l*2.96+Math.abs(z)*.56))
+  }
   if(d2>99**2||bike)return
   for(const s of [-1,1]){
    if(d2<26**2)for(let i=0;i<2;i++)shadow(at(world,s*(w-.133),i?axle:-axle,.751,1.1))

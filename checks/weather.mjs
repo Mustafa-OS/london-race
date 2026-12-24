@@ -46,7 +46,8 @@ await inspect(label,async(page,shot)=>{
  await page.keyboard.press('x')
  await shot('recovery')
  const count=await page.evaluate(()=>window.__game.race.pack.length)
- assert.equal(count,3)
+ assert.equal(count,7)
+ assert.equal(await page.locator('#order li:visible').count(),8)
  if(full){
   await page.keyboard.press('Escape')
   await page.click('#toGrid')

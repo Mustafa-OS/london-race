@@ -25,10 +25,14 @@ export function unpack(data:ArrayBuffer,level:string){
 }
 
 export type Packet=ReturnType<typeof unpack>
+declare const __PACKED_TILES__:boolean
+export const packed=typeof __PACKED_TILES__!=='undefined'&&__PACKED_TILES__
 export async function tileBytes(path:string){
- const res=await fetch(path)
+ const res=await fetch(packed?path+'.pack':path)
  if(!res.ok)throw Error(path+' '+res.status)
- return res.arrayBuffer()
+ if(!packed)return res.arrayBuffer()
+ if(!res.body)throw Error('Empty tile '+path)
+ return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }
 export function decode(data:ArrayBuffer,level:string){
  return level==='hits'?JSON.parse(new TextDecoder().decode(data)):unpack(data,level)

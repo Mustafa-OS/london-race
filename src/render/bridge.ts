@@ -7,6 +7,7 @@ import {loader} from './westminster'
 export async function bridgeArt(scene:T.Scene){
  const {scene:iron}=await loader.loadAsync('/art/iron.glb')
  scene.add(patina(splitBanks(iron,8,1),'pier'))
+ iron.traverse(o=>{if(o instanceof T.Mesh)o.castShadow=o.receiveShadow=true})
  const root=new T.Group()
  root.position.set(-35,0,-11.8);root.rotation.y=-.019
  scene.add(root)

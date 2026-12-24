@@ -1,0 +1,104 @@
+import {Vector3,type Camera} from 'three/webgpu'
+import {lineup,type Pack} from '../game/pack'
+import type {rivals} from '../render/rivals'
+import {capacity,type Boost} from '../game/boost'
+
+type Score={k:number,name:string,time:number,metres:number}
+export function classification(pack:Pack,playerMetres:number,playerTime=Infinity){
+ const rows:Score[]=[...pack,{k:-1,name:'You',metres:playerMetres,time:playerTime}]
+ return rows.sort((a,b)=>a.time-b.time||b.metres-a.metres||a.k-b.k)
+}
+
+export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>){
+ const layer=document.createElement('div')
+ layer.id='driverTags'
+ host.innerHTML='<div class="leader"><b id="position">8</b><span>/ 8</span> Position</div><ol id="order"></ol>'
+ host.after(layer)
+ const list=host.querySelector('ol')!,current=host.querySelector('b')!
+ const rows=[...lineup,null].map((d,i)=>{
+  const row=document.createElement('li')
+  if(!d)row.className='local'
+  row.innerHTML='<strong></strong><i></i><b></b><span></span>'
+  if(d)row.style.setProperty('--livery','#'+d.paint)
+  list.append(row)
+  const label=document.createElement('div')
+  label.hidden=true;label.innerHTML='<b></b><span></span>'
+  if(d)layer.append(label)
+  return {row,label,slot:i}
+ })
+ const v=new Vector3()
+ let next=0
+ function update(points:number,time:number){
+  const pack=opponents.group
+  if(!pack.length)return 1
+  const order=classification(pack,points,time)
+  const pos=1+order.findIndex(a=>a.k===-1)
+  if(next>performance.now())return pos
+  next=performance.now()+85
+  current.textContent=String(pos)
+  for(const [index,a] of order.entries()){
+   const self=a.k<0
+   const slot=rows[self?rows.length-1:a.k]
+   const {row,label}=slot
+   const rank=String(index+1).padStart(2,'0')
+   if(slot.slot!==index||!row.style.transform){
+    row.style.transform='translateY('+index*100+'%)'
+    slot.slot=index
+    row.children[0].textContent=label.children[0].textContent=rank
+    row.children[2].textContent=label.children[1].textContent=a.name
+   }
+   const d=a.metres-points
+   const gap=self?'':a.time<Infinity?'FLAG':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
+   if(row.lastChild!.textContent!==gap)row.lastChild!.textContent=gap
+  }
+  return pos
+ }
+ const occupied:{x:number,y:number}[]=[]
+ function project(camera:Camera){
+  layer.hidden=host.hidden
+  if(host.hidden)return
+  occupied.length=0
+  for(let k=0;k<lineup.length;k++){
+   const anchor=opponents.anchor(k),label=rows[k].label
+   label.hidden=true
+   if(!anchor)continue
+   const d=camera.position.distanceTo(anchor)
+   if(d>83||d<4)continue
+   v.copy(anchor).project(camera)
+   if(v.z<0||v.z>1||Math.abs(v.x)>.943||v.y>.67||v.y<-.65)continue
+   const x=(v.x+1)*innerWidth*.5
+   let y=(1-v.y)*innerHeight*.5
+   if(x>innerWidth*.785&&y<innerHeight*.38)continue
+   const w=Math.min(124,innerWidth*.126)
+   const h=Math.max(23,Math.min(37,innerWidth*.021))
+   const initial=y
+   for(let n=0;n<3&&occupied.some(p=>Math.abs(p.x-x)<w&&Math.abs(p.y-y)<h);n++)y-=h
+   if(y<innerHeight*.225&&Math.abs(x-innerWidth*.5)<innerWidth*.114)continue
+   if(y<innerHeight*.14||initial-y>2.1*h)continue
+   occupied.push({x,y})
+   label.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%) scale('+Math.min(1,1.14-d*.0052)+')'
+   label.style.opacity=String(Math.min(1,(83-d)/21,(d-4)/3))
+   label.hidden=false
+  }
+ }
+ function clear(){next=0;layer.hidden=true;host.hidden=true}
+ return {update,project,clear}
+}
+
+export function chargeGauge(hud:HTMLElement,b:Boost){
+ const meter=document.createElement('div')
+ meter.id='boost';meter.hidden=true
+ meter.innerHTML='<i aria-hidden="true">ϟ</i><strong>Boost</strong><span></span><div><u></u></div>'
+ hud.append(meter)
+ const label=meter.querySelector('span')!,bar=meter.querySelector('u')!
+ return (visible:boolean)=>{
+  meter.hidden=!visible
+  if(!visible)return
+  const state=b.intensity>.15?'active':b.charge>0?'ready':'empty'
+  if(state!==meter.dataset.mode){
+   meter.dataset.mode=state
+   label.textContent=state==='active'?'Engaged':state==='ready'?'Hold Shift':'Collect ϟ'
+  }
+  bar.style.transform='scaleX('+b.charge/capacity+')'
+ }
+}

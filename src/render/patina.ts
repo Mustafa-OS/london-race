@@ -74,15 +74,23 @@ function treatment(source:T.MeshStandardMaterial,theme:string,flat:boolean){
  return mat
 }
 
+const opals=new WeakMap<T.MeshStandardMaterial,T.MeshStandardNodeMaterial>()
 // Keep authored glass, signage, light sources and custom shaders intact.
 export function patina(root:T.Object3D,theme='stone'){
  root.traverse(obj=>{
   if(!(obj instanceof T.Mesh))return
   const light=obj.material
-  if(light.isMeshStandardMaterial&&light.emissive.getHex()&&!light.userData.switchable){
-   light.userData.switchable=true
-   const intensity=light.emissiveIntensity
-   light.onBeforeRender=()=>{light.emissiveIntensity=intensity*(1-.977*day.value)}
+  if(light.isMeshStandardMaterial&&light.emissive.getHex()&&!light.isNodeMaterial){
+   let bulb=opals.get(light)
+   if(!bulb){
+    bulb=new T.MeshStandardNodeMaterial()
+    bulb.copy(light)
+    bulb.emissiveNode=vec3(light.emissive.r,light.emissive.g,light.emissive.b).mul(light.emissiveIntensity).mul(day.mul(-.987).add(1))
+    bulb.colorNode=mix(vec3(light.color.r,light.color.g,light.color.b),vec3(.161,.198,.24),day.mul(.84))
+    opals.set(light,bulb)
+   }
+   obj.material=bulb
+   return
   }
   if(!obj.geometry.hasAttribute('color'))return
   const m=obj.material

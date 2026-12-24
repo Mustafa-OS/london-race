@@ -27,5 +27,6 @@ export async function base(scene:T.Scene,world:TileWorld){
  road.rotation.y=-.019
  road.position.set(-35,0,-11.8)
  road.name='Deck'
+ road.receiveShadow=true
  scene.add(road)
 }

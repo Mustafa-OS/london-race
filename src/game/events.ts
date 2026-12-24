@@ -1,3 +1,7 @@
+import {entrances} from '../world/stations'
+import {timingTower,chargeGauge} from '../ui/tower'
+import {pads} from './boost'
+import {boostPads} from '../render/boostPads'
 import * as T from 'three/webgpu'
 import {rounds as courses,coursePath,survey,racePath,type Round as Course,type Survey} from './rounds'
 import {modes,type Mode} from './pack'
@@ -33,7 +37,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  panel.className='sheet';panel.hidden=true;panel.dataset.view='finish'
  panel.innerHTML='<div class="panel"><div class="kicker" id="eventName"></div><h2 id="medal"></h2><strong id="result"></strong><div id="standings"></div><p id="best"></p><div id="cuts"></div><button class="primary" id="advance">Next event →</button><button class="text" id="again">Retry · R</button><nav><button id="resultsGrid">Race events</button><button id="roam">Free drive</button></nav></div>'
  const strip=document.createElement('aside')
- strip.innerHTML='<div id="nearRace"></div><div id="timing" hidden><small id="towards"></small><b id="elapsed"></b><div id="remain"></div><div id="completed"><i></i></div></div><div id="placing" hidden><small>Position</small><strong id="position"></strong><b id="split"></b></div><div id="notes" hidden></div><canvas width="416" height="416" id="guidance" hidden></canvas><div id="count"></div>'
+ strip.innerHTML='<div id="nearRace"></div><div id="timing" hidden><div class="done"><strong id="percent"></strong><small id="towards"></small></div><b id="elapsed"></b><div id="remain"></div><div id="completed"><i></i></div></div><div id="placing" hidden></div><div id="notes" hidden></div><canvas width="416" height="416" id="guidance" hidden></canvas><div id="count"></div>'
  $('hud').append(strip)
  document.querySelector('main')!.append(panel)
  const quit=button('Leave race',end)
@@ -43,6 +47,10 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  let s:Survey,progress:ReturnType<typeof marshal>,turns:ReturnType<typeof paceNotes>
  const ribbon=raceLine(scene,c)
  const opponents=rivals(scene,c)
+ const tower=timingTower($('placing'),opponents)
+ const gauge=chargeGauge($('hud'),c.boost)
+ let charges:ReturnType<typeof pads>
+ const pickUps=boostPads(scene,c)
  let choice:Mode=modes.find(m=>m===localStorage.getItem('lr.opposition'))??'Club',place=1
  let activeMode=choice
  function choose(mode:Mode){
@@ -56,7 +64,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  }
  const {clear,show:ghost}=recording(scene,player)
  function unlock(){
-  clear();ribbon.hide();opponents.hide();$('placing').hidden=true
+  clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset()
   delete $('hud').dataset.racing
   $('notes').hidden=$('guidance').hidden=true
   map.features.locked=false;map.pin()
@@ -70,7 +78,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
 
  async function start(r:Course){
   if(state.screen==='loading')return
-  show('loading');clear();ribbon.hide();opponents.hide()
+  show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset()
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
   try{
@@ -78,7 +86,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    ;[roads]=await Promise.all([map.getRoads(),w.settled(),traffic.ready()])
    roads=roads.surface()
    path=coursePath(roads,r)
-   s=survey(racePath(path,r.laps));progress=marshal(s,r.laps);turns=paceNotes(s)
+   s=survey(racePath(path,r.laps));progress=marshal(s,r.laps);turns=paceNotes(s);charges=pads(s)
    c.position.set(x,w.heightAt(x,z),z);c.velocity.setScalar(0);c.vista=0
    c.angle=launchHeading(r,path)
    player.restart();player.update(0)
@@ -138,7 +146,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   ranks.push({name:'You',time:elapsed,m:s.total})
   ranks.sort((a,b)=>(a.time-b.time)||b.m-a.m)
   $('standings').innerHTML=opponents.group.length?ranks.map((a,i)=>'<div class="'+(a.name==='You'?'you':'')+'"><span>'+String(i+1).padStart(2,'0')+'</span><b>'+a.name+'</b><strong>'+(a.time<Infinity?timeString(a.time):Math.max(1,Math.round(s.total-a.m))+' m left')+'</strong></div>').join(''):''
-  $('eventName').textContent=r.name+'    /    '+player.design.name;$('medal').textContent=opponents.group.length?['Victory','2nd place','3rd place','4th place'][place-1]:award
+  $('eventName').textContent=r.name+'    /    '+player.design.name;$('medal').textContent=opponents.group.length?place===1?'Victory':place+(['','','nd','rd'][place]||'th')+' place':award
   $('result').textContent=timeString(elapsed)+(opponents.group.length?'  ·  '+award:'')
   $('best').textContent=(pb?'New personal best   ':'Best   ')+timeString(best)+(saved?'':' · Storage full')
   $('cuts').textContent=thresholds.map((t,i)=>['Gold','Silver','Bronze'][i]+'  '+timeString(t)).join('     ')
@@ -148,6 +156,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  function guide(r:Course){
   const [x,z]=here(),d=progress.remaining,at=progress.index
   const lap=r.laps>1?'Lap '+progress.lap+' / '+r.laps:'Sprint'
+  $('percent').textContent=Math.floor(100*progress.metres/s.total)+'%'
   $('remain').textContent=lap+'   ·   '+(d>999?(d/1000).toFixed(2)+' km':Math.round(d)+' m')+' left'
   bar.style.width=(100*(1-d/s.total))+'%'
   const turn=turns.find(t=>t.at>at+1)
@@ -171,27 +180,26 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   for(let i=at;i<=Math.min(s.last,at+310);i++)g.lineTo(...s.at(i))
   g.lineWidth=12;g.strokeStyle='#182635';g.stroke()
   g.lineWidth=7;g.strokeStyle='#50eeff';g.stroke()
+  for(const a of charges.cells){
+   if(a.taken||a.index<at||a.index>at+220)continue
+   g.beginPath();g.arc(...a.at,7,0,Math.PI*2);g.fillStyle='#66ffff';g.fill()
+   g.lineWidth=2;g.strokeStyle='#084671';g.stroke()
+  }
   for(const a of opponents.group){
    g.beginPath();g.arc(a.x,a.z,5.5,0,Math.PI*2);g.fillStyle='#fc674d';g.fill()
+  }
+  for(const {pt:[a,b]} of entrances){
+   if(Math.abs(a-x)>160||Math.abs(b-z)>160)continue
+   g.save();g.translate(a,b);g.rotate(-c.angle)
+   g.fillStyle='#be3042';g.fillRect(-11,-11,22,22)
+   g.fillStyle='#fff';g.font='bold 18px Arial';g.textAlign='center';g.fillText('T',0,6)
+   g.restore()
   }
   g.restore()
   g.fillStyle='#fff';g.beginPath();g.moveTo(208,222);g.lineTo(226,269);g.lineTo(208,261);g.lineTo(190,269);g.closePath()
   g.strokeStyle='#132332';g.lineWidth=5;g.stroke();g.fill()
  }
- function position(){
-  const rows=opponents.group
-  place=1
-  let nearest=Infinity,name=''
-  for(const a of rows){
-   const d=a.metres-progress.metres
-   if(d>0||a.time<elapsed)place++
-   if(Math.abs(d)<Math.abs(nearest)){name=a.name;nearest=d}
-  }
-  if(!rows.length)return
-  $('position').textContent=place+' / '+(rows.length+1)
-  $('split').textContent=name+'   '+(nearest>0?'+':'−')+Math.round(Math.abs(nearest))+' m'
- }
- return {start,recover,choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
+ return {project:tower.project,start,recover,choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
   if(!contest){
    if(state.screen==='drive'){
     near=courses.find(r=>distance(r.start,here())<35)
@@ -203,7 +211,10 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   elapsed+=Math.min(dt,5/60)
   const over=elapsed>=0&&progress.update(here(),c.angle,c.speed)
   opponents.update(s,elapsed,progress.metres)
-  position()
+  if(elapsed>=0&&charges.collect(progress.index,here(),progress.wrong))c.boost.add()
+  pickUps.show(s,charges,progress.index,elapsed)
+  gauge(true)
+  place=tower.update(progress.metres,over?elapsed:Infinity)
   $('count').textContent=elapsed<0?String(Math.ceil(-elapsed)):elapsed<.8?'Go':''
   $('elapsed').textContent=timeString(elapsed)
   if(performance.now()>next){guide(contest);ribbon.show(s,progress);next=performance.now()+66}

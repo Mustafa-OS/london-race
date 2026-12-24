@@ -126,7 +126,7 @@ export function enamel(name:string,world:TileWorld){
  line(g,opal,17,[953,61],[953,158])
  line(g,opal,17,[910,123],[953,166],[996,123])
  g.save();g.translate(384,256);connections(g,name);g.restore()
- label(g,'TUBE',896,307,67,209,opal,'center')
+ label(g,'TUBE',896,307,72,220,opal,'center')
  g.fillStyle=red;g.fillRect(768,344,256,10)
  const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=8
  const material=new T.MeshBasicMaterial({map,toneMapped:false})

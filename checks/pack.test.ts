@@ -13,7 +13,9 @@ test('ordered competition, clean starts and time trial on every event',()=>{
   for(const mode of modes.slice(0,3)){
    const pack=grid(s,mode)
    let top=0
-   expect(pack).toHaveLength(3)
+   expect(pack).toHaveLength(7)
+   expect(new Set(pack.map(a=>a.name)).size).toBe(7)
+   for(const a of pack)for(const b of pack)if(a.k<b.k)expect(Math.abs(a.slot-b.slot)>5||Math.abs(a.shift-b.shift)>2.1).toBe(true)
    for(let t=1;t<r.par*120;t++){
     advance(s,pack,1/60,t/60,player)
     let done=true
