@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {attribute,ivec2,mix,positionGeometry,smoothstep,texture,textureLoad,transformNormalToView,varying,vec2,vec3,vertexIndex} from 'three/tsl'
+import {day,night,rain,mist} from './climate'
 import type {Baked} from './crowd.worker'
 
 export type CrowdMember={
@@ -371,17 +372,36 @@ function footfalls(mesh:T.InstancedMesh,p:CrowdMember,width:number,c:number,s:nu
   stamp(x,z,.456*weight,.664*weight)
  }
 }
-function shadows(capacity:number){
+// One instanced penumbra per standing spectator, aligned to the same
+// solar vector as the car. Use the local pavement grade on bridge ramps.
+function projectSun(mesh:T.InstancedMesh,p:CrowdMember,range:number){
+ const distanceFade=1-T.MathUtils.smoothstep(range,36*36,55*55)
+ const gradeX=p.slopeX??0,gradeZ=p.slopeZ??0
+ const scale=p.scale*distanceFade
+ const d=day.value,k=(24+15*d)/97
+ const length=scale*(2.81-.54*d)
+ const width=scale*(p.cheering?1.06:.78)
+ const offset=.444*length
+ shadowMatrix.set(
+  -k*width,0,length,p.x+offset,
+  -(k*gradeX+gradeZ)*width,1,(gradeX-k*gradeZ)*length,p.y+.014+offset*(gradeX-k*gradeZ),
+  -width,0,-k*length,p.z-k*offset,
+  0,0,0,1)
+ mesh.setMatrixAt(mesh.count++,shadowMatrix)
+}
+function shadows(capacity:number,cast=false){
  const g=new T.PlaneGeometry(1.08,1.27,8,8).rotateX(-Math.PI/2)
  const p=g.attributes.position,c=new T.BufferAttribute(new Float32Array(4*p.count),4)
  for(let i=0;i<p.count;i++){
-  const r=17*p.getX(i)**2+11*p.getZ(i)**2
-  const penumbra=.29*Math.exp(-r*.57)+.35*Math.exp(-r*1.43)
+  const z=p.getZ(i)
+  const breadth=.84+.19*Math.cos(8*(z-.17))
+  const r=cast?18*(p.getX(i)/breadth)**2+12*z**4/.39:17*p.getX(i)**2+11*z**2
+  const penumbra=cast?.85*Math.exp(-r*.55):.33*Math.exp(-r*.57)+.4*Math.exp(-r*1.43)
   c.setXYZW(i,1,1,1,penumbra*(1-T.MathUtils.smoothstep(r,2.85,4.32)))
  }
  g.setAttribute('color',c)
  const m=new T.MeshBasicMaterial({vertexColors:true,color:0x100f1b,transparent:true,depthWrite:false})
- const mesh=new T.InstancedMesh(g,m,capacity*3)
+ const mesh=new T.InstancedMesh(g,m,cast?capacity:capacity*3)
  mesh.frustumCulled=false
  mesh.count=0
  mesh.name='Footfalls'
@@ -396,7 +416,7 @@ export function crowd(scene:T.Object3D,capacity=96){
  root.name='Pedestrians'
  scene.add(root)
  const batches:ReturnType<typeof batch>[]=[]
- const shadow=shadows(capacity)
+ const shadow=shadows(capacity),sun=shadows(capacity,true)
  let loading:Promise<void>|undefined
  async function setup(){
   const costumes=await (people??=loadPeople())
@@ -406,17 +426,25 @@ export function crowd(scene:T.Object3D,capacity=96){
     batches.push(set);root.add(set.mesh)
    }
   }
-  root.add(shadow)
+  root.add(shadow,sun)
  }
  function update(agents:readonly CrowdMember[],eye:T.Vector3){
   if(!batches.length)return
-  shadow.count=0
+  shadow.count=sun.count=0
+  sun.material.opacity=(.235+.325*day.value)*(1-night.value)*(1-rain.value)*(1-.94*mist.value)
   for(const b of batches)b.mesh.geometry.instanceCount=0
   for(let i=0;i<Math.min(capacity,agents.length);i++){
    const p=agents[i]
    const look=wardrobe(p.style)
    const range=(p.x-eye.x)**2+(p.z-eye.z)**2
+   if(!p.pose&&range<55*55&&sun.material.opacity>.036)projectSun(sun,p,range)
    batches[2*look.rig+(range<26*26?0:1)].write(p,look,shadow,range)
+  }
+  sun.visible=sun.count>0
+  if(sun.visible){
+   sun.instanceMatrix.clearUpdateRanges()
+   sun.instanceMatrix.addUpdateRange(0,sun.count*16)
+   sun.instanceMatrix.needsUpdate=true
   }
   shadow.visible=shadow.count>0
   if(shadow.visible){

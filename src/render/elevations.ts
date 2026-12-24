@@ -287,7 +287,11 @@ function materials(display:T.Texture,upper:T.Texture,streets:string[],field:T.Te
  const surfaceLight=specular.div(specular.mul(glare).add(1))
  const compression=decal.select(0,shop.select(.228,.585))
  const exposed=surfaceLight.add(through.div(through.mul(compression).add(1)))
- glazing.outputNode=vec4(mix(exposed,output.rgb,smoothstep(132,337,dist.length())),1)
+ // Even at a distance each panel has a slightly different alignment.
+ // Preserve a broad solar streak without blowing out a full office block.
+ const warp=roomSeed.mul(.17).add(.95)
+ const farGlass=through.add(specular.div(specular.mul(warp.mul(1.86)).add(1)))
+ glazing.outputNode=vec4(mix(exposed,curtain.select(farGlass,output.rgb),smoothstep(132,337,dist.length())),1)
  return {boxes,glazing}
 }
 
