@@ -227,7 +227,7 @@ async function start(){
     hud(car.speed,player.design.name,place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''),player.mode,car.throttle,car.slip)
    }
    mixSound(car.speed,player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
-   mixRace(car,player.design.engine,player.wet,active&&prefs.sound,player.braking,race.current?race.pack:undefined)
+   mixRace(car,player.design.engine,player.wet,active&&prefs.sound,player.braking,race.current?race.pack:undefined,Math.atan2(camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]))
    if(active&&prefs.sound)mixStreet(car,life.cars,true,camera)
   }
   if(world.expanded&&!active)bays.update(camera.position)

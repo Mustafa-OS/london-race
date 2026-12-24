@@ -80,7 +80,7 @@ export function remoteCars(parent:T.Group,player:Car){
     c.position.y+=(f.y-c.position.y)*k
     c.angle+=wrap(f.angle-c.angle)*k
     c.steer=f.steer;c.speed=f.speed;c.boost.intensity=f.boost?1:0
-    a.metres=f.metres;a.time=d.time??Infinity;a.speed=c.speed
+    a.metres=f.metres;a.time=d.time??Infinity;a.speed=c.speed;a.braking=f.brake;a.plan.active=f.boost
    }
    const {x,y,z}=c.position
    a.x=x;a.z=z;a.angle=c.angle

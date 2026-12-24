@@ -50,8 +50,8 @@ export function mixSound(speed:number,kind:Source,on:boolean,throttle=0,brake=0,
 }
 
 let x=Infinity,z=Infinity,bank=0,park=false
-export function mixRace(car:Car,engine:string,wet:number,on:boolean,brake:boolean,pack?:Pack){
- if(ctx)effects(car,engine,wet,on,brake,pack)
+export function mixRace(car:Car,engine:string,wet:number,on:boolean,brake:boolean,pack?:Pack,listener?:number){
+ if(ctx)effects(car,engine,wet,on,brake,pack,listener)
 }
 export function mixStreet(c:Car,traffic:readonly TrafficBody[],insulated:boolean,camera:{matrixWorld:{elements:ArrayLike<number>}}){
  if(!ctx)return
