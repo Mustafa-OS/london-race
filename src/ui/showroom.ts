@@ -94,7 +94,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  $('previous').onclick=()=>choose(index-1)
  $('next').onclick=()=>choose(index+1)
  function openCars(){
-  if(race.current&&state.screen!=='finish'){tip('Finish or leave the race to change cars');return}
+  if(race.current&&!(state.screen==='calendar'&&previous==='finish')){tip('Finish or leave the race to change cars');return}
   back=state.screen
   chosen=p.design;paint=p.colour;index=garage.indexOf(chosen)
   yaw=.84;zoom=1.29

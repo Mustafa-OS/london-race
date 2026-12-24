@@ -1,3 +1,4 @@
+import {resultCamera} from './ui/podium'
 import {climate,shower} from './render/climate'
 import {localLight} from './render/lacquer'
 import {warm} from './render/warm'
@@ -34,6 +35,7 @@ import {steering} from './move/pedals'
 import {touchControls} from './ui/touch'
 import './ui/timing.css'
 import './ui/compact.css'
+import './ui/podium.css'
 performance.setResourceTimingBufferSize(20000)
 function stage(label:string,percent:number){
  const bar=document.querySelector<HTMLProgressElement>('#loading')
@@ -49,7 +51,9 @@ async function start(){
  if(!config.place)throw Error('Missing start point')
  const r=await createRenderer(document.querySelector('#game')!,{forceWebGL:new URLSearchParams(location.search).get('webgl')==='1'})
  Object.assign(game,info(r))
- const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.1,6000)
+ // Preserve depth precision across the river, where curtain wall glazing
+ // and its structural frame are separated by only a few centimetres.
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.42,6000)
  function resize(){
   // On mobile a canvas with its previous inline width can enlarge the
   // layout viewport during rotation. Size from the root box instead.
@@ -101,6 +105,8 @@ async function start(){
   open:life.open
  })
  touchControls(pad,race.recover,()=>tip(player.cameraView()))
+ const podium=resultCamera(camera,player.car)
+ const wide=matchMedia('(min-width:960px) and (min-height:600px) and (min-aspect-ratio:4/3)')
  const studio=showroom(player,camera,race,map.getRoads)
  async function prepareVehicles(){
   if(game.backend!=='webgpu')return
@@ -174,7 +180,10 @@ async function start(){
    player.car.position.set(x,world.heightAt(x,-8),-8+(x+35)*.019)
    player.car.angle=(Math.sin(at*.286)>0?1:-1)*Math.PI/2-.019
   }
-  if(!active&&(state.screen==='title'||state.screen==='garage'||!state.started&&!view)){
+  const result=state.screen==='finish'&&wide.matches
+  if(camera.filmOffset&&!result){camera.filmOffset=0;camera.updateProjectionMatrix()}
+  if(result)podium(dt,prefs.camera)
+  else if(!active&&(state.screen==='title'||state.screen==='garage'||!state.started&&!view)){
    player.update(0)
    studio(dt)
   }else if(view){

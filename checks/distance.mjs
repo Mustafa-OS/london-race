@@ -63,7 +63,7 @@ await inspect(label,async(page,shot)=>{
     await page.keyboard.press('t')
    }
   }
-  const details=await page.evaluate(async({index,model,args,climate,boost})=>{
+  const details=await page.evaluate(async({index,model,args,climate,boost,grading})=>{
    const g=window.__game
    const {rounds,garage,survey,pilot,racePath,coursePath}=g.test
    if(climate!=='default')g.climate.set(climate,true)
@@ -75,6 +75,14 @@ await inspect(label,async(page,shot)=>{
     const {signsFor}=await import('/src/render/bends.ts')
     g.test.views=[76,...signsFor(line).filter(n=>n.i>153).slice(0,3).map(n=>line.metres[n.i]-29),line.total-32]
    }
+   const seams={3:[486.66,-544.28],6:[3245.3,-835.9],8:[-1979.7,-249.9]}
+   if(grading&&index in seams){
+    const [x,z]=seams[index]
+    const gap=i=>Math.hypot(line.at(i)[0]-x,line.at(i)[1]-z)
+    const closest=line.points.reduce((best,_,i)=>gap(i)<gap(best)?i:best,0)
+    const mark=line.metres[closest]
+    g.test.views=[mark-26,mark-4,mark+13]
+   }
    g.test.ai=ai
    g.driver.control=()=>{
     const input=ai.control()
@@ -82,7 +90,7 @@ await inspect(label,async(page,shot)=>{
     return input
    }
    return {track:r.name,car:g.player.design.id,metres:Math.round(line.total),par:r.par,climate,args}
-  },{index,model,args,climate:sky,boost:variant.includes('boost')})
+  },{index,model,args,climate:sky,boost:variant.includes('boost'),grading:variant.includes('grade')})
   await page.locator('#rounds button').nth(index).click()
   if(level!==undefined)await page.locator('#raceType button').nth(+level).click()
   await page.click('#launch')
@@ -152,7 +160,20 @@ await inspect(label,async(page,shot)=>{
   output.push(record)
   await writeFile('checks/out/'+label+'/'+name+'.json',JSON.stringify({...result,...details}))
   await writeFile('checks/out/'+label+'/runs.json',JSON.stringify(output,null,1))
-  if(!result.finished||variant.includes('pictures'))await shot(name+'-end',120)
+  if(!result.finished||variant.includes('pictures'))await shot(name+'-end',490)
+  if(result.finished){
+   assert.equal(await page.locator('#sectors span').count(),await page.evaluate(()=>3*window.__game.race.current.laps))
+   assert.equal(await page.locator('#standings>div').count(),level==='3'?0:8)
+   if(variant.includes('swap')&&output.length===1){
+    await page.click('#resultsGrid')
+    await page.click('#changeCar')
+    await page.waitForSelector('#garage:visible',{timeout:4000})
+    await page.click('#next')
+    await page.click('#confirm')
+    await page.click('#leaveGrid')
+    await page.waitForSelector('[data-view=finish]:visible')
+   }
+  }
  }
 },false,'?driver=1')
 if(variant.includes('boost'))assert(output.every(r=>r.collected>0&&r.bursts>0&&r.opposition===(r.level==='3'?0:7)))

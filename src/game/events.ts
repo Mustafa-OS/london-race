@@ -1,3 +1,4 @@
+import {sectors,deltaLabel} from './splits'
 import {radar} from '../ui/radar'
 import {entrances} from '../world/stations'
 import {timingTower,chargeGauge} from '../ui/tower'
@@ -36,9 +37,9 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  }
  const panel=document.createElement('section')
  panel.className='sheet';panel.hidden=true;panel.dataset.view='finish'
- panel.innerHTML='<div class="panel"><div class="kicker" id="eventName"></div><h2 id="medal"></h2><strong id="result"></strong><div id="standings"></div><p id="best"></p><div id="cuts"></div><button class="primary" id="advance">Next event →</button><button class="text" id="again">Retry · R</button><nav><button id="resultsGrid">Race events</button><button id="roam">Free drive</button></nav></div>'
+ panel.innerHTML='<div class="panel"><div class="kicker" id="eventName"></div><h2 id="medal"></h2><strong id="result"></strong><div id="sectors"></div><div id="standings"></div><p id="best"></p><div id="cuts"></div><button class="primary" id="advance">Next event →</button><button class="text" id="again">Retry · R</button><nav><button id="resultsGrid">Race events</button><button id="roam">Free drive</button></nav></div>'
  const strip=document.createElement('aside')
- strip.innerHTML='<div id="nearRace"></div><div id="timing" hidden><div class="done"><strong id="percent"></strong><small id="towards"></small></div><b id="elapsed"></b><div id="remain"></div><div id="completed"><i></i></div></div><div id="placing" hidden></div><div id="notes" hidden></div><canvas width="416" height="416" id="guidance" hidden></canvas><div id="count"></div>'
+ strip.innerHTML='<div id="nearRace"></div><div id="timing" hidden><div class="done"><strong id="percent"></strong><small id="towards"></small></div><b id="elapsed"></b><div id="remain"></div><div id="completed"><i></i></div><div id="splitNote" hidden></div></div><div id="placing" hidden></div><div id="notes" hidden></div><canvas width="416" height="416" id="guidance" hidden></canvas><div id="count"></div>'
  $('hud').append(strip)
  document.querySelector('main')!.append(panel)
  const quit=button('Leave race',end)
@@ -58,6 +59,8 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   choice=mode
   localStorage.setItem('lr.opposition',mode)
  }
+ let splits:ReturnType<typeof sectors>,hideSplit=0
+ const note=$('splitNote')
  const bar=$('completed').firstElementChild as HTMLElement
  const key=(r:Course)=>'lr.sprint.2.'+r.id
  function storedBest(r:Course){
@@ -101,6 +104,9 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    $('placing').hidden=activeMode==='Time trial'
    elapsed=-3;track=[];next=0
    const stored=storedBest(r)
+   note.hidden=true
+   splits=sectors(progress.gates.length,r.laps,stored.splits)
+   $('sectors').replaceChildren()
    best=stored.time??Infinity;record=stored.track??[]
    map.pin(r.end,path,r.to)
    $('hud').dataset.racing='true'
@@ -144,7 +150,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   let saved=true
   if(pb){
    best=elapsed
-   try{localStorage.setItem(key(r),JSON.stringify({time:elapsed,car:player.design.id,track}))}
+   try{localStorage.setItem(key(r),JSON.stringify({time:elapsed,car:player.design.id,track,splits:splits.stamps}))}
    catch{saved=false}
   }
   const ranks=opponents.group.map(a=>({name:a.name,time:a.time,m:a.metres}))
@@ -155,7 +161,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   $('result').textContent=timeString(elapsed)+(opponents.group.length?'  ·  '+award:'')
   $('best').textContent=(pb?'New personal best   ':'Best   ')+timeString(best)+(saved?'':' · Storage full')
   $('cuts').textContent=thresholds.map((t,i)=>['Gold','Silver','Bronze'][i]+'  '+timeString(t)).join('     ')
-  c.clearMotion();unlock();show('finish')
+  unlock();player.restart();show('finish')
  }
  const g=($('guidance') as HTMLCanvasElement).getContext('2d')!
  const mini=radar(g,w.places)
@@ -219,7 +225,23 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   }
   if(state.screen!=='drive')return false
   elapsed+=Math.min(dt,5/60)
+  const passed=progress.passed
   const over=elapsed>=0&&progress.update(here(),c.angle,c.speed)
+  if(progress.passed!==passed){
+   const part=splits.cross(progress.passed,elapsed)
+   if(part){
+    const {index,duration,delta}=part
+    const title='S'+(index%3+1)
+    note.hidden=false;hideSplit=elapsed+2.4
+    note.dataset.pace=!delta?'':delta<0?'fast':'slow'
+    note.textContent=title+'   '+timeString(duration)+(delta===undefined?'':'   '+deltaLabel(delta))
+    const block=document.createElement('span')
+    block.className=note.dataset.pace
+    block.innerHTML='<small>'+title+'</small>'+timeString(duration)+(delta===undefined?'':'<em>'+deltaLabel(delta)+'</em>')
+    $('sectors').append(block)
+   }
+  }
+  if(elapsed>hideSplit)note.hidden=true
   opponents.update(s,elapsed,progress.metres)
   if(elapsed>=0&&charges.collect(progress.index,here(),progress.wrong))c.boost.add()
   pickUps.show(s,charges,progress.index,elapsed)

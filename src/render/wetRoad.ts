@@ -1,5 +1,5 @@
 import * as T from 'three/webgpu'
-import {positionWorld as p,texture,screenUV,vec2,vec3,vec4,output,mix,cameraPosition,cameraViewMatrix,smoothstep,sin,fwidth,
+import {time,positionWorld as p,texture,screenUV,vec2,vec3,vec4,output,mix,cameraPosition,cameraViewMatrix,smoothstep,sin,fwidth,
  attribute,normalWorldGeometry as normal,uv as meshUV,max,min,float,uniform} from 'three/tsl'
 import {waterFilm,artificial,night,day,rain} from './climate'
 import type {Car} from '../move/car'
@@ -77,7 +77,17 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const smooth=mix(waterFilm.mul(-.23).add(.69),.11,pool)
  const normalMap=mix(coarse.mul(1.5),pn,ready).add(coarse.mul(slabs.select(.56,1.17)))
  const broken=normalMap.mul(vec2(.061,.47)).mul(pool.mul(-.88).add(1))
- m.uvNode=screenUV.flipX().add(broken).clamp(.002,.998)
+ // Short-lived concentric waves from raindrops. Fade them before their
+ // projected footprint becomes smaller than a pixel.
+ const drop=p.xz.mul(3.26)
+ const seed=sin(drop.floor().dot(vec2(57.41,129.32))).mul(1648.3).fract()
+ const phase=time.mul(1.94).add(seed.mul(7)).fract()
+ const centre=drop.fract().sub(.5).add(vec2(seed.sub(.5),seed.mul(11.7).fract().sub(.5)).mul(.37))
+ const wave=centre.length().sub(phase.mul(.33))
+ const amplitude=wave.mul(84).sin().mul(wave.mul(wave).mul(-356).exp()).mul(phase.oneMinus())
+ const mist=smoothstep(4,14,cameraPosition.sub(p).length()).oneMinus()
+ const rings=centre.mul(amplitude).mul(rain).mul(mist).mul(pool).mul(vec2(.105,.269))
+ m.uvNode=screenUV.flipX().add(broken).add(rings).clamp(.002,.998)
  const grazing=view.y.abs().oneMinus().pow(3)
  const noise=texture(rough,p.xz.mul(.61)).r
  const wet=smoothstep(.65,.86,noise).mul(-.46).add(1.12)
@@ -149,7 +159,14 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  const scatter=bay.dot(vec2(27.13,55.67)).sin()
  const suite=vec2(bay.x.mul(.25).floor(),bay.y).dot(vec2(6.97,2.147)).sin()
  const reflection=mix(vec3(.056,.071,.097),vec3(.243,.229,.22),smoothstep(13,105,p.y))
- const sheet=reflection.mul(scatter.mul(.114).add(suite.mul(.09)).add(.87))
+ // De-correlate adjoining runs of glass, tinting the upper floor bands
+ // toward the sky. Desaturate and filter out subpixel venetian blinds.
+ const bevel=cell.y.fract()
+ const awning=smoothstep(.14,.29,bevel).mul(smoothstep(.83,.95,bevel).oneMinus())
+ const resolution=smoothstep(.12,.39,width.y).oneMinus()
+ const glassTone=mix(vec3(.64,.79,1),vec3(1,.919,.83),suite.mul(.5).add(.5))
+ const skyline=reflection.mul(glassTone).mul(scatter.mul(.109).add(suite.mul(.14)).add(.84))
+ const sheet=skyline.mul(mix(1,awning.mul(.33).add(.76),resolution))
  const desk=smoothstep(.68,.99,suite.mul(.65).add(scatter.mul(.38)))
  const distantLamp=vec3(.535,.355,.201).mul(coverage.mul(desk))
  const lit=is(21).or(is(26))
@@ -194,7 +211,8 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  tile.colorNode=block.select(mix(stone,sheet,coverage),glass.select(windowColor,stone))
  tile.normalNode=normal.add(mapped.mul(painted.select(0,.83))).transformDirection(cameraViewMatrix)
  tile.metalnessNode=metal.select(.55,film.select(.31,0))
- tile.roughnessNode=film.select(frame.mul(.42).add(room.mul(.043).add(.287)),painted.select(.58,roughness))
+ const distantFinish=mix(.56,scatter.mul(.036).add(suite.mul(.033)).add(.374),coverage)
+ tile.roughnessNode=block.select(distantFinish,film.select(frame.mul(.42).add(room.mul(.027).add(.301)),painted.select(.58,roughness)))
  const falloff=ground.select(.27,.048)
  tile.emissiveNode=block.select(distantLamp.mul(artificial),lit.select(litRoom.mul(artificial),is(25).select(rgb.rgb.mul(2.2).mul(artificial),lamp.mul(falloff).mul(finish.add(.18)))))
  // Avoid a clipped fringe where sunlight hits a run of distant panes.

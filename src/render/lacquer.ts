@@ -54,7 +54,7 @@ export function localLight(r:T.WebGPURenderer,world:TileWorld,scene:T.Scene){
   room.add(m)
  }
  const last=new T.Vector3(Infinity,0,Infinity)
- let lastShape=-1,next=0
+ let lastShape=-1,next=0,skyAt=0
  function rebuild(p:T.Vector3){
   room.clear()
   stone.color.setHex(0xaba69f).multiplyScalar(1-.79*night.value)
@@ -96,10 +96,10 @@ export function localLight(r:T.WebGPURenderer,world:TileWorld,scene:T.Scene){
  }
  return (p:T.Vector3)=>{
   const moved=last.distanceToSquared(p)
-  if(next===0&&moved<.023&&lastShape===world.terrainVersion&&room.backgroundIntensity===scene.backgroundIntensity)return
+  if(next===0&&performance.now()<skyAt&&moved<.023&&lastShape===world.terrainVersion&&room.backgroundIntensity===scene.backgroundIntensity)return
   const cut=moved>12**2
   if(!next||cut){
-   rebuild(p);last.copy(p)
+   rebuild(p);last.copy(p);skyAt=performance.now()+580
    cube.position.copy(p);cube.position.y+=1
    room.backgroundIntensity=scene.backgroundIntensity
    if(cut||cube.coordinateSystem!==r.coordinateSystem){

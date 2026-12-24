@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
-import {bridge,deck} from '../world/tiles'
+import {approach} from '../world/ramps'
+import {bridge,deck,towerCoords} from '../world/tiles'
 import {dimensions,type Model} from '../render/coachwork'
 import type {Car} from './car'
 
@@ -12,6 +13,11 @@ export function roadLevel(c:Car,lateral:number,longitudinal:number){
  const a=cos(c.angle),b=sin(c.angle),p=c.position
  const x=p.x+a*lateral+b*longitudinal,z=p.z-b*lateral+a*longitudinal
  if(bridge(x,z)&&abs(deck(x)-p.y)<.66)return deck(x)
+ // Approach slabs sit over the original embankment triangles.
+ // A wheel on the ramp must never snap to the service road below.
+ const {u,s}=towerCoords(x,z)
+ const slab=approach(x,z,u,s,p.y)
+ if(slab!==undefined&&abs(slab-p.y)<.48)return slab
  const contact=c.world.contact?.(x,z,p.y)
  if(contact&&abs(contact.y-p.y)<.59)return contact.y
  const y=c.world.surface(x,z,p.y).y

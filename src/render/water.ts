@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {positionWorld,texture,vec2,vec3,vec4,uniform,time,cameraPosition,mix} from 'three/tsl'
 import type {TileWorld} from '../world/tiles'
+import {rain} from './climate'
 import {mirror} from './materials'
 export function water(scene:T.Scene,normal:T.Texture,w:TileWorld){
  const m=mirror(scene,1.2)
@@ -34,7 +35,7 @@ export function water(scene:T.Scene,normal:T.Texture,w:TileWorld){
  // underneath. A full strength asphalt normal gave distant reflections
  // the appearance of static, most noticeably around dark moored hulls.
  const swell=texture(normal,p.mul(vec2(.009,.027)).add(time.mul(vec2(-.004,.007)))).gr.sub(.5)
- const ripple=a.mul(.48).add(b.mul(.26)).add(swell.mul(.52))
+ const ripple=a.mul(.421).add(b.mul(.216)).add(swell.mul(.64)).mul(rain.mul(.51).add(.92))
  const view=cameraPosition.sub(positionWorld).normalize()
  const fresnel=view.y.abs().oneMinus().pow(3).mul(.48).add(.28)
  m.uvNode=reflectedUV.add(ripple.mul(vec2(.069,.411))).clamp(.001,.999)

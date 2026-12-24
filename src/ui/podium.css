@@ -1,0 +1,28 @@
+#splitNote{font:600 clamp(12px,1vw,18px)/1.2 "Segoe UI",Arial,sans-serif;background:#061427bf;border-radius:3px;padding:.47em .73em;position:absolute;top:calc(100% + 12px);white-space:pre;color:#fff}
+#splitNote[data-pace=fast]{color:#73ffc8}
+#splitNote[data-pace=slow]{color:#ffbf99}
+#sectors{display:grid;grid-template-columns:repeat(3,1fr);gap:.6em;margin:1.25vh 0;font-variant-numeric:tabular-nums}
+#sectors span{border-top:2px solid #ffffff42;padding:.54em .24em .15em;font:italic 800 clamp(14px,1.17vw,22px)/1 Arial}
+#sectors small{font:650 .68em/1.4 "Segoe UI",Arial,sans-serif;color:#dbe3ec;margin-right:.75em}
+#sectors .fast{border-color:#73ffc8}
+#sectors .slow{border-color:#ff9454}
+#sectors em{display:block;font:600 .74em/1.1 "Segoe UI",Arial,sans-serif;margin-top:.28em;color:#dbe3ec}
+#sectors .fast em{color:#73ffc8}
+#sectors .slow em{color:#ffb88e}
+@media(min-width:960px) and (min-height:600px) and (min-aspect-ratio: 4/3){
+ section.sheet[data-view=finish]{background:linear-gradient(90deg,#060e1ceb,#0b112286 33%,transparent 60%);backdrop-filter:none;place-items:center start;padding-left:3.8vw}
+ section[data-view=finish] .panel{background:linear-gradient(150deg,#0b1422ed,#0b111de8);box-shadow:0 18px 55px #030c192b;border-radius:6px;min-width:0;width:34vw;max-width:690px;padding:clamp(18px,2vw,36px);scrollbar-width:thin}
+ section[data-view=finish] #standings{font:600 clamp(13px,.93vw,19px) "Segoe UI",Arial,sans-serif}
+ section[data-view=finish] #standings .you{background:var(--accent);color:#081422}
+ section[data-view=finish] #standings div{padding:.63vh .75em}
+ section[data-view=finish] #best,section[data-view=finish] #cuts{font-size:clamp(11px,.84vw,17px)}
+ section[data-view=finish] #result{font-size:clamp(23px,2vw,44px)}
+ section[data-view=finish] .primary,section[data-view=finish] #again{font-size:clamp(13px,1.05vw,23px);padding:.9em 1.15em}
+ section[data-view=finish] nav button{font-size:clamp(12px,1vw,20px)}
+}
+@media (max-height:740px){section[data-view=finish] #sectors{display:none}}
+@media(min-width:960px) and (min-height:600px) and (max-height:850px){
+ section[data-view=finish] #standings div{padding:.41vh .67em}
+ section[data-view=finish] .primary,section[data-view=finish] #again{margin-top:1.3vh}
+ section[data-view=finish] .panel{padding:1.48vw}
+}

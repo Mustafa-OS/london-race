@@ -2,7 +2,7 @@ import * as T from 'three/webgpu'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {depthField} from './puddles'
 import {day,night,rain} from './climate'
-import {vec3,vec4,texture,normalWorldGeometry,equirectUV,positionWorld,cameraPosition,smoothstep,mix,fog} from 'three/tsl'
+import {vec2,vec3,vec4,time,texture,normalWorldGeometry,equirectUV,positionWorld,cameraPosition,smoothstep,mix,fog} from 'three/tsl'
 import {request} from '../world/tiles'
 // West-southwest sun, bearing 256°, elevation 4.3°, mirrored by blender/bake.py.
 export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
@@ -19,19 +19,36 @@ export async function sunset(scene:T.Scene,r:T.WebGPURenderer){
  const noon=dir.dot(vec3(-.841,.42,.34)).max(0)
  const bands=depthField()
  const uv=dir.xz.div(dir.y.max(.029).add(.038))
- const fieldA=texture(bands,uv.mul(.096)).r
- const fieldB=texture(bands,uv.mul(.275).add(.37)).r
- const densityCloud=fieldA.mul(.75).add(fieldB.mul(.235)).add(raw.b.sub(raw.g).clamp(0,.23).mul(.24))
- const vapour=smoothstep(.482,.732,densityCloud)
+ // Wind shear separates the scud from the higher layer. Sample the same
+ // fields in the skybox, street probes and planar reflections.
+ const drift=time.mul(vec2(.00108,-.00054))
+ const layer=uv.mul(.096).add(drift)
+ const fieldA=texture(bands,layer).r
+ const fieldB=texture(bands,uv.mul(.275).add(.37).add(drift.mul(3.67))).r
+ const filament=texture(bands,uv.mul(vec2(.454,.716)).add(drift.mul(5.33))).r
+ const densityCloud=fieldA.mul(.715).add(fieldB.mul(.241)).add(filament.mul(.077))
+ const vapour=smoothstep(.474,.739,densityCloud)
+ const shade=texture(bands,layer.add(vec2(.036,-.014))).r
+ const rim=fieldA.sub(shade).mul(1.29).add(.5).clamp(0,1)
+ const litEdge=smoothstep(.394,.578,densityCloud).mul(vapour.oneMinus()).mul(rim)
+ const hazeSun=noon.pow(17).mul(.84).add(.17)
  const white=raw.dot(vec3(.32,.58,.1)).clamp(.115,2)
  const altitude=smoothstep(-.115,.34,dir.y).pow(.48)
  const air=mix(vec3(.83,1.24,1.63),vec3(.053,.34,.965),altitude)
- const cumulus=vec3(1.14,1.29,1.49).mul(fieldB.mul(.73).add(.418))
- const daylight=mix(air,cumulus,vapour.mul(.93)).add(noon.pow(65).mul(.64)).add(noon.pow(1290).mul(54))
- const blue=mix(vec3(.079,.139,.243),vec3(.002,.009,.032),high)
- const cloud=blue.mul(white.mul(.41).add(.68)).add(vec3(.024,.05,.117).mul(vapour))
- const storm=vec3(.36,.455,.616).mul(white.mul(.42).add(.44)).mul(fieldA.mul(.741).add(.6)).mul(high.mul(-.49).add(1))
- const skyLight=mix(mix(mix(raw,daylight,day),cloud,night),storm,rain)
+ const cumulus=mix(vec3(.53,.679,.912),vec3(1.39,1.52,1.66),rim.mul(.53).add(fieldB.mul(.47)))
+ const silver=vec3(1.4,1.27,1.16).mul(litEdge).mul(hazeSun)
+ const daylight=mix(air,cumulus,vapour).add(silver).add(noon.pow(75).mul(.66)).add(noon.pow(1760).mul(51).mul(vapour.mul(-.87).add(1)))
+ const blue=mix(vec3(.069,.149,.253),vec3(.001,.006,.026),high)
+ const lunar=dir.dot(vec3(.874,.251,.416).normalize()).clamp(0,1)
+ const lunarDisc=smoothstep(.999914,.999947,lunar).mul(3.46).add(lunar.pow(165).mul(.279)).add(lunar.pow(24).mul(.108))
+ const cloud=blue.mul(white.mul(.41).add(.68)).add(vec3(.024,.047,.095).mul(vapour))
+   .add(vec3(.68,.826,1).mul(lunarDisc).mul(vapour.mul(-.91).add(1)))
+ const storm=vec3(.32,.438,.592).mul(white.mul(.35).add(.482)).mul(fieldA.mul(.68).add(.56)).mul(high.mul(-.49).add(1))
+   .add(vec3(.153,.153,.183).mul(litEdge).mul(noon.pow(5)))
+ const afterglow=dir.dot(vec3(-.968,.075,.24).normalize()).max(0)
+ const amberEdge=vec3(1,.472,.225).mul(afterglow.pow(12)).mul(litEdge).mul(.81)
+ const dusk=raw.mul(vapour.mul(-.158).add(1.023)).add(amberEdge)
+ const skyLight=mix(mix(mix(dusk,daylight,day),cloud,night),storm,rain)
  scene.backgroundNode=vec4(skyLight,1)
  // Cool haze across the river with a warmer scattering lobe toward the sun.
  const ray=positionWorld.sub(cameraPosition)

@@ -1,5 +1,6 @@
 import * as T from 'three/webgpu'
 import {onCrossing} from './crossings'
+import {grade,regrade} from './grade'
 import {approach} from './ramps'
 import {underfoot,type Pavement} from './pavement'
 import {atRoads,wallBounds} from './proximity'
@@ -269,6 +270,7 @@ export class TileWorld{
     const mesh=new T.Mesh(geo,this.road&&geo.groups.length?[this.material,this.road]:this.material)
     const [i,j]=id.split('_').map(Number)
     if(level==='far')mesh.layers.set(1)
+    else regrade(i,j,packet.positions,packet.colors)
     mesh.castShadow=mesh.receiveShadow=level==='near'
     mesh.position.set(250*i,0,250*j)
     mesh.updateMatrix()
@@ -330,7 +332,8 @@ export class TileWorld{
   // two metres. Converge on the triangulated grade at wide street edges.
   const surface=grid+(kind===0?.12:.075)
   const weight=Math.min(1,Math.max(0,(Math.abs(y-surface)-.103)*4,best*1.72-.71))
-  return {y:y+(surface-y)*weight,kind}
+  const level=y+(surface-y)*weight
+  return {y:kind===0?grade(x,z,level):level,kind}
  }
  heightAt(x:number,z:number){return this.surface(x,z).y}
  private isWater?:ReturnType<typeof shoreline>
