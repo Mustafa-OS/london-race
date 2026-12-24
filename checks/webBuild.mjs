@@ -21,7 +21,7 @@ for(const entry of await readdir('public',{recursive:true,withFileTypes:true})){
  if(key==='map/rail.json')continue
  assert(/^(start\.json|credits\.txt|art\/fx-(?:idle|v8|v12|motor|impact|skid|spray|boost)\.wav|(map|art|materials|tiles)\/[\w./-]+\.(glb|jpg|png|hdr|bin|gz|json))$/.test(key),key)
  const bytes=await readFile(path)
- const pack=/^tiles\/.+\.(glb|bin)$/.test(key)
+ const pack=/^tiles\/.+\.(glb|bin)$/.test(key)||/^art\/.+\.glb$/.test(key)
  const dest=pack?key+'.pack':key==='tiles/facades.bin.gz'?'tiles/facades.pack':key
  const output=pack?gzipSync(bytes,{level:6}):bytes
  if(pack)assert(bytes.equals(gunzipSync(output)))

@@ -4,6 +4,10 @@ London Race is a browser racing game set on the streets of central London. Pick 
 
 ## Play the demo
 
+[Open London Race](https://london-race-apex.captivatingcrumb128.chatgpt.site/) in desktop Chrome. Press **Enter** for a race from Tower Bridge to Embankment. Watch the flyover or press **Enter** again to skip it. Drive with **WASD** or the arrow keys. Collect a lightning pad and hold **Shift** for boost.
+
+## Optional local copy
+
 1. Extract **London-Race-YC.zip**. Keep `server.mjs` and the `game` folder together.
 2. With Node.js available, open a terminal in that folder and run `node server.mjs`. The demo was tested with Node.js 26.15.1.
 3. Open [London Race](http://127.0.0.1:5265/) in desktop Chrome with hardware acceleration. Keep the terminal open while playing. The ZIP contains the city, cars and audio. No package installation or account is required.

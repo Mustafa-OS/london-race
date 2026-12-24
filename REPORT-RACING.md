@@ -1,12 +1,12 @@
 # London Race
 
-[Play the current local game](http://127.0.0.1:5266/) · [Race friends](docs/FRIENDS.md) · [Progress](PROGRESS.md)
+[Play London Race](https://london-race-apex.captivatingcrumb128.chatgpt.site/) · [Race friends](docs/FRIENDS.md) · [Progress](PROGRESS.md)
 
 [Demo guide](docs/YC-DEMO.md) · [Tower Bridge](docs/demo/tower-bridge.jpg) · [Flyover](docs/demo/flyover.jpg) · [City of London School](docs/demo/school.jpg)
 
 [Previous title and controls](checks/out/knock-final/cover.jpg) · [Street names and arrival cards](checks/out/street-1/6-location-2.jpg) · [Wet Westminster Bridge](checks/out/reflection-1/blocked.jpg) · [Room garage](checks/out/long-duo-2/swapped.jpg) · [Eight drivers](checks/out/eight-4/results-0.jpg)
 
-This build runs locally. The earlier public version 6 lacks the new racing physics, audio and multiplayer. The public site is unchanged.
+Public version 7 includes the Queen Victoria Street course, racing physics, audio and private rooms. A fresh Chrome session reached the menu in 9.5 seconds and drove on Tower Bridge within 28 seconds on the test machine. Two anonymous clients verified the shared start on the public service.
 
 ## First drive
 
@@ -36,7 +36,7 @@ Driving also supports gamepad sticks and triggers, A for drift, RB for boost and
 - Twelve original sports cars. Change paint, drag to orbit, and compare launch, braking, turn-in and drift.
 - Seven computer drivers compete in Club, Expert and Pro. Expert is the default on a fresh save. They collect boost, brake and contest passing lanes. Cars stay visible during contact. Impacts can knock you off line.
 - The off-course clock warns for five seconds. Going over the limit moves you back to a safe point behind the field, bounded by the start. A separate recovery helps cars pinned on the course under throttle.
-- Private multiplayer for two to eight drivers on one Node server. Pick a course, set weather, create a room and share its code. No bots fill vacant seats. The [room guide](docs/FRIENDS.md) covers rematches and hosting.
+- Private multiplayer for two to eight drivers on the public site or on one Node server. Pick a course, set weather, create a room and share its code. No bots fill vacant seats. The [room guide](docs/FRIENDS.md) covers rematches and hosting.
 - 972 street plates for 630 mapped names, 113 Underground entrance signs and 277 direction signs. Area boundaries and post locations are approximations. The 17 illustrated location cards use the game's map artwork.
 - Eight Sound recordings cover idle, two combustion engines, electric drive, spray, skidding, boost and crashes. Seven engine profiles change with the selected car. Rival engines pan with the camera. Buildings add short stereo echoes. Door taps are shorter and quieter than head-on impacts. No music.
 - Free drive stays in the car. Street-level Tube entrances are scenery. A red T marks stations on the race maps.

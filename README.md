@@ -6,6 +6,8 @@ Race across central London in a browser. Twelve courses link streets and landmar
 
 ## Play
 
+**[Play London Race in your browser](https://london-race-apex.captivatingcrumb128.chatgpt.site/)**. Open in desktop Chrome with hardware acceleration and press **Enter** for Quick Play. No install or account is required.
+
 The [demo guide](docs/YC-DEMO.md) covers the self-contained local build. Extract the supplied ZIP, run `node server.mjs` and open [the local game](http://127.0.0.1:5265/). The server includes the multiplayer room service. For a shared race, all players need to reach the same server.
 
 Press **Enter** for The Embankment, a 4.10 km sprint from Tower Bridge. The flyover previews three places on the route. Follow Queen Victoria Street past City of London School, then keep west through Blackfriars. Look left at the school to see the pedestrian approach to Millennium Bridge.

@@ -10,7 +10,7 @@ const dir='checks/out/'+label
 await mkdir(dir,{recursive:true})
 const local=process.argv.includes('--local')
 const base=local?'http://127.0.0.1:5251':root
-const host=local?await (await import('vite')).preview({build:{outDir:'checks/out/racing-release-web/dist'},preview:{port:5251,host:'127.0.0.1',strictPort:true}}):null
+const host=local?await (await import('vite')).preview({build:{outDir:(await import('node:fs')).existsSync('checks/out/racing-release-web/dist/client/index.html')?'checks/out/racing-release-web/dist/client':'checks/out/racing-release-web/dist'},preview:{port:5251,host:'127.0.0.1',strictPort:true}}):null
 // Use a local read-only route and the same steering calculations as the distance
 // test. On the public build the only inputs to the car are actual key presses.
 async function prepareDriver(){

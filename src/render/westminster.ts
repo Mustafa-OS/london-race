@@ -2,7 +2,15 @@ import * as T from 'three/webgpu'
 import {patina} from './patina'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
-export const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+import {packed,tileBytes} from '../world/readTile'
+const gltf=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+export const loader={
+ async loadAsync(url:string){
+  if(packed&&url.startsWith('/art/')&&url.endsWith('.glb'))
+   return gltf.parseAsync(await tileBytes(url),'/art/')
+  return gltf.loadAsync(url)
+ }
+}
 function clock(){
  const c=document.createElement('canvas');c.width=c.height=768
  const g=c.getContext('2d')!
