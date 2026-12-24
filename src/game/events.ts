@@ -48,7 +48,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  let online:RaceLink|undefined
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
  let path:Point[]=[],roads:Roads,next=0,best=Infinity
- let pinned=0,padHeld=false,returnUntil=0
+ let pinned=0,padHeld=false,returnUntil=0,freedUntil=-Infinity
  let s:Survey,progress:ReturnType<typeof marshal>,turns:ReturnType<typeof paceNotes>
  const ribbon=raceLine(scene,c)
  const opponents=rivals(scene,c)
@@ -127,7 +127,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
     link.gridReady()
    }
    $('placing').hidden=activeMode==='Time trial'
-   pinned=0;padHeld=false;returnUntil=-Infinity;elapsed=-3;track=[];next=0
+   pinned=0;padHeld=false;returnUntil=freedUntil=-Infinity;elapsed=-3;track=[];next=0
    const stored=storedBest(r)
    note.hidden=true
    splits=sectors(progress.gates.length,r.laps,stored.splits)
@@ -215,8 +215,8 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   const hint=matchMedia('(pointer:coarse)').matches?'Recover':navigator.getGamepads?.()[0]?'Y to reset':'X to reset'
   const next=turn&&turn.metres-progress.metres<240?turn:undefined
   $('notes').classList.toggle('missed',warn)
-  if(pinned>=1.5&&progress.off)$('remain').textContent=note
-  $('notes').textContent=pinned>=1.5?'Blocked  ·  '+hint:progress.off?note:elapsed<returnUntil?(opponents.group.length?'Off track   ·   Back of grid':'Off track   ·   Reset'):warn?note+'  ·  '+hint:next?
+  if(pinned>=1.5)$('remain').textContent=progress.off?note:'Auto recovery in '+Math.ceil(3.5-pinned)+' s'
+  $('notes').textContent=pinned>=1.5?'Blocked  ·  '+hint:progress.off?note:elapsed<freedUntil?'Back on course':elapsed<returnUntil?(opponents.group.length?'Off track   ·   Back of grid':'Off track   ·   Reset'):warn?note+'  ·  '+hint:next?
    (next.bend>0?(next.bend>1?'→':'↗'):(next.bend< -1?'←':'↖'))+'   '+Math.round(next.metres-progress.metres)+' m':
    d<250?'Finish    '+Math.round(d)+' m':'↑    Straight'
   g.clearRect(0,0,416,416);g.save();g.translate(208,248);g.rotate(c.angle);g.scale(1.51,1.51);g.translate(-x,-z)
@@ -279,6 +279,13 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   pinned=elapsed<0?0:recoveryDelay(pinned,dt,c.speed,c.throttle,player.braking)
   const passed=progress.passed
   const over=elapsed>=0&&progress.update(here(),c.angle,c.speed,Math.min(dt,5/60))
+  // A held accelerator against a barrier should not strand the field.
+  // Off-course drivers still receive the full five-second sanction.
+  if(!over&&!progress.off&&pinned>=3.5){
+   freedUntil=elapsed+1.45
+   recover()
+   if(state.screen!=='drive')return true
+  }
   if(progress.penalty){
    recover(true)
    if(state.screen!=='drive')return true

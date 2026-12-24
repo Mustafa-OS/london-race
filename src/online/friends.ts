@@ -36,7 +36,13 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  <article id="clubLobby" hidden>
  <div class="hostRace"><span id="meetingTime"></span><h3 id="clubRoute"></h3>
  <div id="share"><small>Room code</small><strong id="roomCode"></strong><button id="copyRoom">Copy invite link</button></div>
- <p id="roomStatus"></p></div>
+ <p id="roomStatus"></p><button id="editEvent">Change event</button>
+ <div id="roomEditor" hidden>
+  <label>Track<select id="roomTrack"></select></label>
+  <label>Weather<select id="roomSky"></select></label>
+  <p>All guests will need to ready up again.</p>
+  <div><button id="saveEvent">Apply</button><button id="cancelEvent">Cancel</button></div>
+ </div></div>
  <div class="joinRace"><h3 id="driverCount"></h3><ol id="roster"></ol>
  <button id="readyDriver">Ready up</button></div>
  </article>
@@ -57,6 +63,10 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  for(const [i,r] of rounds.entries())track.add(new Option(r.name,String(i)))
  for(const key of weatherKeys)sky.add(new Option(conditions[key].label,key))
  sky.value=air.key
+ const route=$('roomTrack') as HTMLSelectElement,forecast=$('roomSky') as HTMLSelectElement
+ for(const option of track.options)route.add(option.cloneNode(true) as HTMLOptionElement)
+ for(const option of sky.options)forecast.add(option.cloneNode(true) as HTMLOptionElement)
+ const editor=$('roomEditor')
  const code=field('invite')
  const name=field('driverName')
  name.value=localStorage.getItem('lr.nickname')??''
@@ -68,6 +78,7 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  }
  track.onchange=()=>photo(track.selectedIndex)
  function setup(){
+  editor.hidden=true
   $('clubSetup').hidden=false;$('clubLobby').hidden=true
   $('exitFriends').textContent='Back'
   $('friendCar').textContent=player.design.name+'   ↗'
@@ -87,7 +98,10 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  addEventListener('pagehide',()=>link?.close())
  addEventListener('keydown',e=>{
   if(state.screen!=='friends')return
-  if(e.code==='Escape')home()
+  if(e.code==='Escape'){
+   if(editor.hidden)home()
+   else{editor.hidden=true;draw()}
+  }
   if(e.code==='Enter'&&e.target===code)btn('joinRoom').click()
  })
  // Build player rows as text, even on a private server.
@@ -108,22 +122,26 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
    if(started){
     race.release();started=0;show('friends')
    }
-   photo(room.track)
+   if(!hosting)editor.hidden=true
+   $('share').hidden=$('roomStatus').hidden=!editor.hidden
+   $('editEvent').hidden=!hosting||!editor.hidden
+   photo(editor.hidden?room.track:route.selectedIndex)
    $('clubSetup').hidden=true;$('clubLobby').hidden=false
    $('exitFriends').textContent='Leave room'
    $('roomCode').textContent=room.code
-   $('meetingTime').textContent=conditions[weather].label+'   /   Race '+heat
-   $('clubRoute').textContent=course.name
+   $('meetingTime').textContent=editor.hidden?conditions[weather].label+'   /   Race '+heat:'Race '+heat
+   $('clubRoute').textContent=editor.hidden?course.name:'Change event'
    $('driverCount').textContent=drivers.length+' / 8 drivers'
    $('roster').replaceChildren()
    for(const [i,a] of drivers.entries())
     row($('roster'),i,a.name,garage[a.car].name,a.id===room.host?'Host':a.ready?'Ready':'Waiting',id===a.id)
-   ready.disabled=hosting&&(drivers.length<2||drivers.some(a=>!a.ready&&a.id!==room.host))
+   ready.disabled=!editor.hidden||hosting&&(drivers.length<2||drivers.some(a=>!a.ready&&a.id!==room.host))
    ready.textContent=hosting?'Start race':mine.ready?'Cancel ready':'Ready up'
    $('roomStatus').textContent=hosting?drivers.length<2?'Waiting for a friend to join':ready.disabled?'Waiting for drivers to ready up':'Everyone is ready':mine.ready?'Waiting for the host to start':'Ready up when you’re set'
    return
   }
   if(phase==='loading'&&heat!==started){
+   editor.hidden=true
    started=heat;state.started=true;air.set(weather,true)
    void race.start(course,link).then(()=>{
     if(link?.closed){link=undefined;started=0;notify('Could not load this race. Try again.');setup()}
@@ -166,7 +184,23 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  }
  $('makeRoom').onclick=()=>join(true)
  $('joinRoom').onclick=()=>join(false)
- ready.onclick=()=>link?.send(link.hosting?'start':'ready',{ready:!link.mine.ready}).catch(e=>notify(e.message))
+ $('editEvent').onclick=()=>{
+  if(!link?.hosting)return
+  route.selectedIndex=link.room.track;forecast.value=link.room.weather
+  editor.hidden=false;draw();route.focus()
+ }
+ route.onchange=()=>photo(route.selectedIndex)
+ $('cancelEvent').onclick=()=>{editor.hidden=true;draw()}
+ $('saveEvent').onclick=async()=>{
+  if(!link?.hosting)return
+  btn('saveEvent').disabled=true
+  try{
+   await link.send('configure',{track:route.selectedIndex,weather:forecast.value})
+   editor.hidden=true;draw()
+  }catch(e){notify(e instanceof Error?e.message:'Could not update the race')}
+  finally{btn('saveEvent').disabled=false}
+ }
+ ready.onclick=()=>link?.send(link.hosting?'start':'ready',{ready:!link.mine.ready,track:link.room.track,weather:link.room.weather}).catch(e=>notify(e.message))
  $('rematch').onclick=()=>link?.send('rematch').catch(e=>{$('waitingOn').textContent=e.message})
  $('copyRoom').onclick=async()=>{
   if(!link)return

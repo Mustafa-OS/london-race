@@ -124,3 +124,19 @@ it('resumes reporting progress after an honest lateral detour and clears the all
  expect(update(65)).toBe(65)
  expect(update(98)).toBe(65)
 })
+
+it('keeps a room together when the host changes the event and clears stale readiness',()=>{
+ const {run}=meeting(3)
+ run(1,'ready',{ready:true});run(2,'ready',{ready:true})
+ expect(()=>run(1,'configure',{track:2,weather:'shower'})).toThrow(/host/)
+ expect(()=>run(0,'configure',{track:12,weather:'shower'})).toThrow()
+ const change=run(0,'configure',{track:1,weather:'clear'}).room
+ expect(change.drivers.map(a=>a.ready)).toEqual([true,false,false])
+ expect(change.track).toBe(1)
+ expect(change.weather).toBe('clear')
+ expect(()=>run(2,'ready',{ready:true,track:0,weather:'sunset'})).toThrow(/changed/)
+ expect(()=>run(0,'start')).toThrow()
+ run(1,'ready',{ready:true});run(2,'ready',{ready:true})
+ expect(run(0,'start').room.phase).toBe('loading')
+ expect(()=>run(0,'configure',{track:2,weather:'shower'})).toThrow()
+})

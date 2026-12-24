@@ -75,3 +75,24 @@ body[data-online] #pause .hub::before{content:"Race in progress";font-size:1.5em
  .friends #copyRoom{margin:0}
  .friends button{font-size:.91em;padding:.76em}
 }
+
+.friends #roomEditor{display:grid;gap:1em;margin-top:auto}
+.friends #roomEditor>div{display:flex;gap:.6em}
+.friends #roomEditor button{flex:1}
+.friends #saveEvent{background:linear-gradient(105deg,#ff760c,#fc214d)}
+.friends #editEvent{background:#fafbffed;color:#101930}
+.friends button:disabled{cursor:default;filter:saturate(.35);opacity:.66}
+.friends #roomCode{user-select:all}
+@media(max-height:540px) and (orientation:landscape){
+ .friends .privateGrid{width:94vw}
+ .friends article>div{padding:1em}
+ .friends .hostRace,.friends .joinRace{gap:.6em;min-height:0}
+ .friends h2,.friends h3{font-size:1.6em}
+ .friends li{padding:.38em .15em}
+ .friends button{min-height:2.4em;padding:.55em .9em}
+ .friends header{margin-bottom:.55em}
+ .friends #share{grid-template-columns:auto auto;align-items:center}
+ .friends #share small{grid-column:1/-1}
+ .friends #share strong{font-size:2.1em}
+ .friends #copyRoom{margin-top:0}
+}

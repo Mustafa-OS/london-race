@@ -121,7 +121,20 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
   const d=s.drivers.find(d=>d.id===m.id)!
   r.updated=m.seen=now
   if(action==='leave')remove(r,m,now)
-  if(action==='ready'&&s.phase==='lobby')d.ready=q.ready===true
+  if(action==='configure'){
+   if(m.id!==s.host||s.phase!=='lobby'||q.heat!==s.heat)throw Error('Only the host can change this race in the lobby')
+   if(!integer(q.track,rounds.length)||typeof q.weather!=='string'||!skies.includes(q.weather))throw Error('Choose a track and weather')
+   if(s.track!==q.track||s.weather!==q.weather){
+    layout(q.track,roadsPath)
+    s.track=q.track;s.weather=q.weather
+    for(const driver of s.drivers)driver.ready=driver.id===s.host
+   }
+  }
+  if(action==='ready'&&s.phase==='lobby'){
+   if(q.ready&&(q.heat!==undefined&&q.heat!==s.heat||q.track!==undefined&&q.track!==s.track||q.weather!==undefined&&q.weather!==s.weather))
+    throw Error('Race changed. Check the new track before readying up.')
+   d.ready=q.ready===true
+  }
   if(action==='start'){
    if(m.id!==s.host||s.phase!=='lobby'||s.drivers.length<2||!s.drivers.every(a=>a.ready||a.id===s.host))throw Error('Wait for all drivers to ready up')
    s.phase='loading';s.start=now
