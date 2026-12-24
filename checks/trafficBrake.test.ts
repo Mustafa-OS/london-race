@@ -50,3 +50,24 @@ test('low-speed lock unwinds sooner without increasing steering at speed',async(
  expect(fast.steer).toBeCloseTo(-1+2*fast.tune.response)
  expect(fast.angle).toBeCloseTo(-fast.steer*fast.tune.turn*Math.tanh(fast.speed/5)/(1+fast.speed*.027)/60,8)
 })
+
+test('rivals have to collect their own boost and budget it across a sprint',()=>{
+ const course=survey([[0,0],[0,-850]])
+ const pack=grid(course,'Expert')
+ const spent=new Map(pack.map(a=>[a.k,0]))
+ const first=pack[0].plan.supply.cells
+ for(let t=1;t<=60*15;t++){
+  advance(course,pack,1/60,t/60,{metres:0,x:30,z:0,speed:0})
+  for(const a of pack){
+   const {plan}=a
+   const used=spent.get(a.k)!+(plan.active?1/60:0)
+   spent.set(a.k,used)
+   if(!plan.count)expect(plan.active).toBe(false)
+   if(a.metres<first[0].at[1]*-1-3)expect(plan.charge).toBe(0)
+   expect(used+plan.charge).toBeLessThanOrEqual(plan.count*2.5+.000001)
+   expect(a.speed).toBeLessThanOrEqual(30)
+  }
+ }
+ expect(pack.every(a=>a.plan.count>=1)).toBe(true)
+ expect([...spent.values()].every(s=>s>1)).toBe(true)
+})

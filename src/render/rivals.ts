@@ -193,6 +193,8 @@ export function rivals(scene:T.Scene,player:Car){
    const old=car.speed
    car.angle=a.angle-T.MathUtils.clamp(Math.atan2(shift-prev,Math.max(.18,a.speed*dt)),-.184,.184)
    car.position.set(a.x,y,a.z);car.speed=a.speed*Math.exp(-runout*.53)
+   car.boost.active=a.plan.active
+   car.boost.intensity+=(Number(a.plan.active)-car.boost.intensity)*(1-Math.exp(-dt*13))
    car.lateral=a.speed*a.speed*a.curve/3
    car.longitudinal=dt?(car.speed-old)/dt:0
    car.steer=T.MathUtils.clamp(a.curve*1.42,-1,1)

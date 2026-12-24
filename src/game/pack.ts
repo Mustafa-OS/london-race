@@ -1,3 +1,4 @@
+import {pads,capacity} from './boost'
 import {speeds} from './progress'
 import type {Survey} from './rounds'
 import {commission,garage} from './garage'
@@ -16,9 +17,9 @@ const field=[
  {name:'Jude',model:4,slot:30.2,lane:-1,chase:.911,corner:.982,reaction:.374},
 ]
 const profiles={
- Club:{pace:.758,corner:24.7,launch:.74},
- Expert:{pace:.836,corner:33,launch:.89},
- Pro:{pace:.91,corner:43.7,launch:1.04}
+ Club:{pace:.768,corner:24.7,launch:.74,commit:1.38},
+ Expert:{pace:.864,corner:35,launch:.91,commit:.91},
+ Pro:{pace:.935,corner:46.8,launch:1.05,commit:.52}
 }
 export const lineup=field.map(o=>garage[o.model])
 
@@ -44,18 +45,20 @@ export function racingPoint(s:Survey,m:number,index:number,shift=0){
 export function grid(s:Survey,mode:Mode,wet=0){
  if(mode==='Time trial')return []
  const profile=profiles[mode]
+ const technical=s.bends.reduce((sum,b)=>sum+Math.abs(b),0)/s.total
  return field.map((v,k)=>{
   const tune=commission(lineup[k],wet)
   // Rotation of favoured drivers is based on the course geometry.
   // A long straight rewards gearing, tight streets favour late braking.
-  const technical=s.bends.reduce((sum,b)=>sum+Math.abs(b),0)/s.total
   const pole=technical>.026?0:technical<.017?1:s.total>4200?3:2
   const specialist=k===pole
   const pace=Math.min(1,profile.pace*(v.chase+(specialist?.028:-.009)))
-  const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),pace*tune.max)
+  const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),tune.max)
+  const cruise=pace*tune.max,boost=Math.min(tune.max,cruise+4.2)
+  const plan={supply:pads(s),cruise,boost,charge:0,count:0,active:false,delay:profile.commit*v.reaction*3}
   const gridSlot=specialist?5:k===5?pole:k
   const {lane,slot}=field[gridSlot]
-  return {...v,lane,slot,k,tune,limit,launch:profile.launch*tune.accel,shift:lane*1.47,
+  return {...v,lane,slot,k,tune,limit,plan,launch:profile.launch*tune.accel,shift:lane*1.47,
    ...racingPoint(s,slot,0,lane*1.47),speed:0,braking:false,metres:slot,time:Infinity}
  })
 }
@@ -111,8 +114,18 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
   const h=dt/n,t=elapsed-dt+(tick+1)*h
   for(const a of pack){
    if(t<a.reaction||a.metres>=s.total)continue
-   const {tune,limit}=a
-   let target=limit[Math.min(a.index+1,s.last)]
+   const {tune,limit,plan}=a
+   if(plan.supply.collect(a.index,[a.x,a.z],false)){
+    plan.count++
+    plan.charge=Math.min(capacity,plan.charge+2.5)
+   }
+   // Spend only energy earned on the road. Each driver waits for their
+   // own clear acceleration window, saving charge through a braking zone.
+   const safe=limit[Math.min(a.index+1,s.last)]
+   const forwardLimit=limit[Math.min(s.last,a.index+Math.ceil(12*plan.delay))]
+   const burst=plan.charge>1e-7&&safe>a.speed+.3&&forwardLimit>Math.min(a.speed+1,plan.cruise)||
+    plan.charge>1e-7&&safe>=plan.boost-.1&&a.speed>=plan.cruise-.5
+   let target=Math.min(safe,burst?plan.boost:plan.cruise)
    const side=Math.cos(a.angle),forward=Math.sin(a.angle)
    const separation=(x:number,z:number)=>(a.x-x)*side-(a.z-z)*forward
    const gap=player.metres-a.metres
@@ -148,7 +161,10 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
     desired=0
    }
    a.shift+=clamp((desired-a.shift)*3.26,2.95)*h
-   const up=a.launch*(1-.55*a.speed/tune.max),speed=a.speed
+   plan.active=burst&&target>=a.speed-.06&&Math.abs(a.curve)<.19
+   if(plan.active)plan.charge=Math.max(0,plan.charge-h)
+   else target=Math.min(target,plan.cruise)
+   const up=a.launch*(plan.active?1.96:1)*(1-.55*a.speed/tune.max),speed=a.speed
    a.speed=Math.max(0,Math.min(tune.max,speed+Math.max(-tune.brake*h,Math.min(target-speed,up*h))))
    a.braking=target<speed-.29
    a.metres+=h*(a.speed+speed)*.5
