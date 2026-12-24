@@ -14,7 +14,7 @@ export function rivals(scene:T.Scene,player:Car){
  const root=new T.Group()
  root.name='Challengers';root.visible=false;scene.add(root)
  const build=async()=>{
-  const kits=await Promise.all(lineup.map(d=>vehicle('sport',d)))
+  const kits=await Promise.all(lineup.map(d=>vehicle('sport',d,true)))
   for(const kit of kits){
    root.add(kit.root)
    await kit.ready()
@@ -199,7 +199,7 @@ export function rivals(scene:T.Scene,player:Car){
    o.position.copy(car.position);o.rotation.y=car.angle
    labels[k].copy(car.position);labels[k].y+=lineup[k].height+.51
    o.visible=true
-   rig.update(car,dt,a.braking)
+   rig.update(car,dt,a.braking,d)
   }
  }
  return {prepare,update,hide,paint(k:number){return session?session.room.drivers.filter(d=>d.id!==session!.id)[k]?.paint:lineup[k].paint},

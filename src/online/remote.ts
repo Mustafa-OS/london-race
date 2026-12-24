@@ -45,7 +45,7 @@ export function remoteCars(parent:T.Group,player:Car){
    const d=peers[k],slot=slots[k],spec=garage[d.car]
    slot.id=d.id;a.k=k;a.name=d.name;a.model=d.car
    if(slot.model!==d.car||!slot.rig){
-    const rig=await vehicle('sport',spec)
+    const rig=await vehicle('sport',spec,true)
     await rig.ready()
     if(slot.rig)slot.rig.root.removeFromParent()
     slot.rig=rig;slot.model=d.car
@@ -102,7 +102,7 @@ export function remoteCars(parent:T.Group,player:Car){
    c.longitudinal=dt?(c.speed-old)/dt:0
    c.lateral=c.steer*c.speed
    rig.root.position.copy(c.position);rig.root.rotation.y=c.angle
-   rig.update(c,dt,!!f?.brake)
+   rig.update(c,dt,!!f?.brake,distance)
    slot.label.set(x,y+spec.height+.49,z)
   }
  }

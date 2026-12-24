@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {fieldCar} from './fieldCar'
 import {suspension} from '../move/suspension'
 import {motorist} from './motorist'
 import {tyreSpray} from './tyreSpray'
@@ -11,7 +12,7 @@ import type {Design} from '../game/garage'
 import {coachwork,type Model} from './coachwork'
 export type {Model} from './coachwork'
 export const fleet={hatch:[.917,2.036],sport:[.978,2.218],electric:[.992,2.293],taxi:[.957,2.354]}
-export async function vehicle(name:Model,design?:Design){
+export async function vehicle(name:Model,design?:Design,opponent=false){
  const {body,wheels,low,lamp,d}=await coachwork(name,design)
  const pilot=motorist(body,name)
  const root=new T.Group(),platform=new T.Group()
@@ -44,9 +45,20 @@ export async function vehicle(name:Model,design?:Design){
  ground.add(contact)
  const project=design?sunPatch(ground,w,l,design.height):undefined
  const spray=tyreSpray(platform,name,d)
+ let detail:Awaited<ReturnType<typeof fieldCar>>|undefined
+ let ready:Promise<void>|undefined
+ async function prepare(){
+  await pilot.ready()
+  if(opponent&&design){
+   // A missing detail mesh must leave the original car visible.
+   try{detail=await fieldCar(design,body,wheels)}
+   catch(err){console.warn('Using full car for mirrors',err)}
+  }
+ }
  let spin=0,rear=0
- return {root,low,body,wheels,d,ready:pilot.ready,update(c:Car,dt:number,braking:boolean){
-  pilot.turn(c.steer,c.speed)
+ return {root,low,body,wheels,d,ready:()=>ready??=prepare(),update(c:Car,dt:number,braking:boolean,distance=0){
+  const distant=detail?.(distance)
+  if(!distant)pilot.turn(c.steer,c.speed)
   spin=(spin-c.speed*dt/r)%(2*Math.PI)
   rear=(rear-c.speed*dt/r*(1-Math.min(1,Math.abs(c.slip)*1.55)))%(2*Math.PI)
   springs(c,dt)
