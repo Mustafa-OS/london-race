@@ -1,8 +1,8 @@
 # Start here
 
-[Play London Race](https://london-race-apex.captivatingcrumb128.chatgpt.site/) · [Current controls and verification](REPORT-RACING.md)
+[Demo and launch guide](docs/YC-DEMO.md) · [Race friends](docs/FRIENDS.md) · [Source and screenshots](README.md)
 
-The current build is car-only. Select Race events for the twelve tracks. The setup notes below describe the original development run.
+Press **Enter** for Quick Play from Tower Bridge or **T** to select a race. See [the racing report](REPORT-RACING.md) for local checks. The earlier hosted preview predates the current build.
 
 ## Original setup notes
 

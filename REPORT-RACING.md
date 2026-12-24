@@ -2,13 +2,17 @@
 
 [Play the current local game](http://127.0.0.1:5266/) · [Race friends](docs/FRIENDS.md) · [Progress](PROGRESS.md)
 
-[Title and controls](checks/out/knock-final/cover.jpg) · [Street names and arrival cards](checks/out/street-1/6-location-2.jpg) · [Wet Westminster Bridge](checks/out/reflection-1/blocked.jpg) · [Room garage](checks/out/long-duo-2/swapped.jpg) · [Eight drivers](checks/out/eight-4/results-0.jpg)
+[Demo guide](docs/YC-DEMO.md) · [Tower Bridge](docs/demo/tower-bridge.jpg) · [Flyover](docs/demo/flyover.jpg) · [City of London School](docs/demo/school.jpg)
+
+[Previous title and controls](checks/out/knock-final/cover.jpg) · [Street names and arrival cards](checks/out/street-1/6-location-2.jpg) · [Wet Westminster Bridge](checks/out/reflection-1/blocked.jpg) · [Room garage](checks/out/long-duo-2/swapped.jpg) · [Eight drivers](checks/out/eight-4/results-0.jpg)
 
 This build runs locally. The earlier public version 6 lacks the new racing physics, audio and multiplayer. The public site is unchanged.
 
 ## First drive
 
-Select **Race events** and start **Clockwork**. Race from Big Ben across Westminster Bridge past the London Eye, then take Waterloo Bridge to finish on Strand. Aim for a blue lightning pad, brake for the bend and hold Shift as you accelerate out. The gauge stores two charges. Boost increases acceleration up to the existing 30 m/s speed cap. A full bar lasts five seconds under load.
+Press **Enter** for Quick Play from Tower Bridge. The Embankment passes City of London School, crosses Millennium Bridge south toward Tate Modern and returns north via Blackfriars. Watch the three aerial shots or press Enter to skip. Ultra is the default. Expert and Pro drivers brake later, and cutting the inside of a bend now costs speed.
+
+For a second drive, choose **Select race** and start **Clockwork**. Race from Big Ben across Westminster Bridge past the London Eye, then take Waterloo Bridge to finish on Strand. Aim for a blue lightning pad, brake for the bend and hold Shift as you accelerate out. The gauge stores two charges. Boost increases acceleration up to the existing 30 m/s speed cap. A full bar lasts five seconds under load.
 
 For a longer demo, choose **Cathedral Run** in Afterglow to race from St Paul’s to Tower Bridge. Try **Royal Circuit** for two laps around the Palace and St James’s Park, or **London Grand Tour** to cross the city. Pick a car from the event screen, change the weather, or switch from Expert to Club, Pro or a solo time trial.
 
@@ -21,6 +25,7 @@ For a longer demo, choose **Cathedral Run** in Afterglow to race from St Paul’
 | Look left, right, behind | Q, C, V |
 | Orbit and raise the chase camera | Drag either mouse button. Release to centre. |
 | Tracks, garage, map | T, G, M |
+| Toggle audio | U |
 | Pause | Esc |
 
 Driving also supports gamepad sticks and triggers, A for drift, RB for boost and Y for recovery. Gamepad recovery and touch controls were tested with emulation in Chrome. Physical controllers and phones still need testing. Use desktop Chrome with hardware acceleration for the best experience.
@@ -56,9 +61,18 @@ The [five timed drives](checks/out/longer-streets/runs.json) used boost in Chrom
 
 Cars can knock down [lampposts](checks/out/knock-final/fall-1.jpg), bollards, [signs](checks/out/knock-gl/fall-3.jpg), bins, benches and planters. Knocked-down lamps lose their glow. Debris clears after about five seconds and the objects stay down until the next race or restart. Buildings, tree trunks and protective railings stay solid. In multiplayer each browser resolves prop damage locally from visible cars, so distant impacts can differ between players.
 
-### Checks on the updated build
+### Tower Bridge build
 
-TypeScript, 382 Vitest tests, 40 Python tests, the static build and the standalone server build passed. [Two Chrome clients](checks/out/compiled-longer/boost.jpg) joined a private race on port 5266, accelerated, boosted, paused and left. Vite warns about the main bundle size (548 kB compressed).
+The static and standalone builds passed with Vite's chunk-size warning. The [local delivery archive](checks/out/London-Race-YC.zip) includes the generated city tiles, eight audio files and the room server. See the [demo guide](docs/YC-DEMO.md).
+
+- TypeScript, 400 Vitest tests and 40 pipeline tests passed. The route suite checks all twelve flyovers. The Embankment also passed four accelerated driving simulations.
+- The [paired test](checks/out/qc-pair-3/grid.jpg) joined two Chrome clients to the built server. Only the host skipped the tour. Both clients received the same countdown, moved, reported their opponents' progress and handled a pause and departure.
+- [WebGPU and WebGL 2](checks/out/1798152518930/report.json) passed on the RTX 5060 Ti. The startup transfer was 57.34 MB. The first throughput run with multiple games open missed budget at 103 fps with a 47 fps low. After throttling inactive menu rendering and restarting Chrome, the rerun reached 211.9 fps with a 99.5 fps low. These figures measure offscreen throughput at Normal. Visible Ultra gameplay was not benchmarked. An additional check held the WebGPU request open until WebGL 2 took over, then verified that the tour could be skipped and the car accelerated.
+- Tested browser output for engine, boost and impact sounds, resume after suspension and the U shortcut. Physical speaker output remains unverified.
+
+### Previous measurements
+
+The following measurements describe the earlier build. TypeScript, 382 Vitest tests, 40 Python tests, the static build and the standalone server build passed. [Two Chrome clients](checks/out/compiled-longer/boost.jpg) joined a private race on port 5266, accelerated, boosted, paused and left. Vite warns about the main bundle size (548 kB compressed).
 
 The [initial benchmark](checks/out/1798148201545/report.json) fell below budget during concurrent work. The [isolated Chrome check](checks/out/1798148291389/report.json) passed both renderers with a 57.25 MB opening transfer. WebGPU throughput was 130.91 fps with a 69.91 fps 1% low. These figures measure rendering capacity. The timed drives above measure the visible game.
 
@@ -103,12 +117,12 @@ TypeScript, 353 Vitest tests, 40 Python tests, [WebGL 2 and WebGPU](checks/out/1
 
 ## Restart the updated game
 
-The [local build](checks/out/club-1798148233103/) contains the server and game together. From the project directory, use the following PowerShell commands to restart it after shutdown.
+The [local build](checks/out/club-1798152425029/) contains the server and game together. From the project directory, use the following PowerShell commands to restart it after shutdown.
 
 ```powershell
 $env:PORT = '5266'
 $env:GAME_HOST = '127.0.0.1'
-node checks/out/club-1798148233103/server.mjs
+node checks/out/club-1798152425029/server.mjs
 ```
 
 ## Next checks

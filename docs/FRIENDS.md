@@ -4,7 +4,7 @@ Choose **Multiplayer** from the title. Pick a car, enter a driver name and choos
 
 The other drivers choose **Multiplayer**, enter their names and code, then select **Join room** and **Ready up**. The host selects **Start race** when everyone is ready. Two drivers make a head-to-head race. Drivers can join until the start, up to eight total. No computer cars fill the empty seats.
 
-Wait for everyone to load, then follow the countdown. The race clock and weather keep running in the pause menu. Other drivers see a stationary car and a Paused label. **Leave race** retires your car, and the host can choose **Rematch** after the other drivers finish or leave. Starting positions rotate. In the lobby, the host can use **Change event** to switch tracks and weather without creating another room. Each guest must ready up again after a change.
+Watch the course tour or press Enter to skip it. The countdown starts together when every driver has loaded and finished or skipped the tour. The race clock and weather keep running in the pause menu. Other drivers see a stationary car and a Paused label. **Leave race** retires your car, and the host can choose **Rematch** after the other drivers finish or leave. Starting positions rotate. In the lobby, the host can use **Change event** to switch tracks and weather without creating another room. Each guest must ready up again after a change.
 
 Open **Garage** in the lobby to change car or paint before the next start. If you are ready, select **Cancel ready** first. The colour by each car matches its paint. Gold counters next to names show races won in this room. A new room starts a fresh score.
 
