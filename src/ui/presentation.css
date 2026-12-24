@@ -4,8 +4,12 @@
 #title h1{margin:0;transform:none;line-height:1;font-size:inherit}
 .ignition nav{display:flex;align-items:stretch;gap:3px;text-shadow:0 2px 4px #0006;transform:skew(-9deg)}
 .ignition button{background:#09111fc9;color:white;display:flex;align-items:center;justify-content:center;gap:.55em;font:900 clamp(14px,min(1.35vw,2.4vh),27px)/1 var(--caps);text-transform:uppercase;letter-spacing:-.01em;padding:.6em .77em;white-space:nowrap;transition:background .15s,transform .15s}
-#title #competition{color:#121927;background:#fff}
-#title .ignition button:is(:hover,:focus-visible),#title .ignition nav:not(:has(button:is(:hover,:focus-visible))) #competition{color:#fff;background:linear-gradient(110deg,#ff7913,#ff3442);transform:scale(1.045);z-index:1}
+#title .ignition nav{display:grid;grid-template-columns:auto auto auto auto auto;gap:4px}
+#title .ignition #quickPlay{grid-column:1/-1;display:flex;justify-content:space-between;padding:.65em 1em;background:linear-gradient(110deg,#fc6309,#ef233c);font-size:clamp(18px,min(1.65vw,3.2vh),32px);text-align:left}
+#quickPlay span:first-child{display:flex;align-items:center;gap:.55em}
+#quickPlay #quickRoute{margin-left:auto;font-size:.62em;letter-spacing:.03em}
+#quickPlay svg{width:1em;height:1em}
+#title .ignition button:is(:hover,:focus-visible),#title .ignition #quickPlay:is(:hover,:focus-visible){color:#fff;background:linear-gradient(110deg,#ff7913,#ff3442);transform:scale(1.045);z-index:1}
 .ignition kbd{border:1px solid currentColor;background:transparent;font:700 .68em/1 var(--caps);padding:.19em .32em;border-radius:3px;color:inherit}
 #title #options{padding-inline:.6em}
 #title #featured{right:auto;bottom:4.2vh;left:4vw;padding:.55em .9em;gap:0 .9em;align-items:center;background:linear-gradient(85deg,#09132299,#0a192740);border:0;display:flex;transform:skew(-9deg);text-transform:uppercase}
@@ -18,7 +22,10 @@
  #title #featured{bottom:auto;top:4vh;left:6vw}
  #title .ignition{right:0;width:100%;justify-items:center;gap:3vh}
  .ignition nav{display:grid;grid-template-columns:1fr 1fr auto;width:min(81vw,39vh);gap:4px}
- #title #competition{grid-column:1/-1;font-size:20px}
+ #title .ignition nav{grid-template-columns:1fr 1fr auto}
+ #title .ignition #quickPlay{font-size:clamp(13px,4vw,19px);padding:.75em .6em}
+ #title .ignition #competition,#title .ignition #friends{font-size:14px}
+ #title .ignition #options{grid-column:3;grid-row:2/4}
  .ignition button{padding:.65em .4em;font-size:clamp(12px,3.7vw,18px)}
  .ignition kbd{display:none}
 }

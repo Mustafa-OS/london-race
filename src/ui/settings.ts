@@ -28,7 +28,8 @@ export function settings(air:ReturnType<typeof climate>){
  <div class="ignition">
  <h1 aria-label="London Race"><svg class="wordmark" viewBox="0 0 428 155"><use href="#london-race"/></svg></h1>
  <nav aria-label="Start">
- <button id="competition"><kbd>Enter</kbd> Race events</button>
+ <button id="quickPlay"><span><kbd>Enter</kbd> Quick play</span><span id="quickRoute"></span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="m7 4 8 8-8 8"/></svg></button>
+ <button id="competition"><kbd>T</kbd> Select race</button>
  <button id="friends" aria-label="Race friends">Multiplayer</button>
  <button id="play">Free drive</button>
  <button id="collection"><kbd>G</kbd> Garage</button>
@@ -47,8 +48,8 @@ export function settings(air:ReturnType<typeof climate>){
  <div class="switches">
  <h2>Settings</h2><label>Weather <select id="weather">${weatherKeys.map(k=>'<option value="'+k+'">'+conditions[k].label+'</option>').join('')}</select></label><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
  ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
- <details><summary>Driving controls</summary>
- <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Drag the mouse to look around and up · Release to centre<br>Q and C to look sideways · V or R3 to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Off track for over 5 seconds returns you to last place.</p></details>
+ <details><summary>Driving controls</summary>U toggles game audio<br>
+ <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Drag the mouse to look around and up · Release to centre<br>Q and C to look sideways · V or R3 to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Deep corner cuts cost speed outside Club.<br>Off track for over 5 seconds returns you to last place.</p></details>
  <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. People by Quaternius. <a href="/credits.txt" style="color:inherit" target="_blank" rel="noopener">Full credits and licences</a>.</p></details>
  </div>
  </div></section>
@@ -85,22 +86,34 @@ export function settings(air:ReturnType<typeof climate>){
  const play=()=>{sound();state.started=true;show('drive');tip(matchMedia('(pointer:coarse)').matches?'Hold Gas to drive':'WASD to drive  ·  Drag to look around  ·  T for races')}
  $('play').onclick=play
  $('options').onclick=()=>show('pause')
- const back=()=>show($('resume').dataset.return??(state.started?'drive':'title'))
+ const back=()=>{
+  const target=$('resume').dataset.return??(state.started?'drive':'title')
+  if(target==='drive'&&prefs.sound)sound()
+  show(target)
+ }
  $('resume').onclick=back
  const weather=$('weather') as HTMLSelectElement
  weather.value=air.key
  weather.onchange=()=>{air.set(weather.value as Climate);air.save()}
  const quality=$('quality') as HTMLSelectElement
  quality.value=prefs.quality
- quality.onchange=()=>applyQuality(quality.value as Quality)
+ quality.onchange=()=>{prefs.qualityChosen=true;applyQuality(quality.value as Quality)}
  for(const name of ['camera','spray','sound'] as const){
   const el=$(name) as HTMLInputElement
   el.checked=prefs[name]
-  el.onchange=()=>{prefs[name]=el.checked;applyQuality(prefs.quality)}
+  el.onchange=()=>{
+   prefs[name]=el.checked
+   if(name==='sound'&&el.checked)sound()
+   applyQuality(prefs.quality)
+  }
  }
  addEventListener('keydown',e=>{
   if(e.repeat)return
-  if(state.screen==='title'&&e.code==='Enter'&&!(e.target instanceof HTMLButtonElement))$('competition').click()
+  if(state.screen==='drive'&&e.code==='KeyU'&&!e.ctrlKey&&!e.altKey&&!e.metaKey){
+   ;($('sound') as HTMLInputElement).click()
+   tip(prefs.sound?'Sound on':'Sound off')
+  }
+  if(state.screen==='title'&&e.code==='Enter'&&!(e.target instanceof HTMLButtonElement&&$('title').contains(e.target))){e.preventDefault();$('quickPlay').click()}
   else if(e.code==='Escape'){
    if(state.screen==='drive')show('pause')
    else if(state.screen==='pause')back()

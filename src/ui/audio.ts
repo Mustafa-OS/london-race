@@ -22,10 +22,17 @@ function step(t:number,v:number){
  source.connect(low).connect(level).connect(master)
  source.start(t,Math.random()*1.95,.154)
 }
+function resumeAudio(){
+ if(ctx&&ctx.state!=='running'&&ctx.state!=='closed')void ctx.resume().catch(()=>{})
+}
 export function sound(){
- if(ctx){void ctx.resume();return}
- ctx=new AudioContext()
- master=ctx.createGain();master.gain.value=.3;master.connect(ctx.destination)
+ if(ctx&&ctx.state!=='closed'){resumeAudio();return}
+ ctx=new AudioContext({latencyHint:'interactive'})
+ resumeAudio()
+ // A device change or background tab can suspend an already-created context.
+ // Resume in the gesture itself, before any asset or network awaits.
+ for(const event of ['pointerdown','keydown','focus','pageshow'])window.addEventListener(event,resumeAudio,{capture:true})
+ master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination)
  const data=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate)
  tap=data
  const buffer=data.getChannelData(0)
@@ -45,7 +52,7 @@ export function mixSound(speed:number,kind:Source,on:boolean,throttle=0,brake=0,
   if(footPhase>=1){footPhase%=1;step(t,v)}
  }else footPhase=.76
  last=t
- master.gain.setTargetAtTime(on?.33:0,t,.1)
+ master.gain.setTargetAtTime(on?.6:0,t,.1)
  drive(t,speed,kind,throttle,brake,slip)
 }
 

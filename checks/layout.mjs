@@ -23,7 +23,7 @@ await inspect(process.argv[2]||'layouts',async(page,shot,server,session)=>{
  for(const [w,h,touch] of [[1366,768,false],[1280,720,false],[844,390,true],[390,844,true]]){
   await layout(w,h,touch)
   await shot(w+'-home',200)
-  await visible('#competition','#collection','#play')
+  await visible('#quickPlay','#competition','#friends','#collection','#play','#options')
   await page.click('#competition')
   await page.waitForSelector('#launch:enabled')
   await page.locator('#rounds button').last().click()

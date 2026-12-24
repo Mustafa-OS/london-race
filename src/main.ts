@@ -1,3 +1,4 @@
+import {riverRace} from './render/riverRace'
 import {localSigns} from './ui/locality'
 import {roadPlates} from './render/roadPlates'
 import {contactSparks} from './render/impact'
@@ -135,12 +136,10 @@ async function start(){
  if(photos)show('photo')
  stage('Warming up shaders',94)
  if(!localStorage.getItem('lr.settings')){
-  const t=performance.now()
   for(let i=0;i<6;i++){
    r.render(scene,camera)
    await new Promise(requestAnimationFrame)
   }
-  prefs.quality=performance.now()-t>1800?'low':'normal'
  }
  applyQuality(prefs.quality)
  let uiTime=0,startedAssets=false
@@ -156,6 +155,7 @@ async function start(){
  scene.matrixAutoUpdate=false
  scene.matrixWorldAutoUpdate=false
  const present=finish(r,scene,camera)
+ const river=riverRace(scene,world)
  const sparks=contactSparks(scene,player.car)
  const probe=localLight(r,world,scene)
  let view:number[]|undefined
@@ -234,6 +234,7 @@ async function start(){
   const step=active&&!countdown?Math.min(.12,dt):0
   const time=lamps.update(camera.position,step)
   bridgePosts(world.damage)
+  river(camera.position)
   if(state.started&&movementReady)life.update(step,time,view?camera.position:undefined)
   wet.update(camera.position,player.car,player.braking)
   monuments.update(dt,camera.position,state.started||photos)

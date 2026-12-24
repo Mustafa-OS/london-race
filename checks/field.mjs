@@ -23,7 +23,7 @@ await inspect(label,async(page,shot)=>{
   for(let j=0;j<Number(trials);j++){
    const result=await page.evaluate(async({course,j})=>{
     const g=window.__game,{r,line,garage,pilot}=g.corner
-    const limit=course===2?1130:course===11?1810:course===9?390:course===8?1100:Math.min(600,line.total-10)
+    const limit=course===5?line.total-1:course===2?1130:course===11?1810:course===9?390:course===8?1100:Math.min(600,line.total-10)
     const model=garage[(j*5+(course===2?8:course===11?5:course===9?11:6))%12]
     const level=(j+(course===9?0:2)+Math.floor(j/12))%3
     const climate=j===0&&course===11?'fog':j===0&&course===2?'sunset':course===6&&j>=24?'clear':['shifting','clear','shower','midnight','sunshower','fog'][(j+Math.floor(j/12)*3+(course===9?0:1))%6]
@@ -60,7 +60,7 @@ await inspect(label,async(page,shot)=>{
     }
     const hits=[],trace=[]
     let moving=-3,i=0,lastSpeed=0,top=0
-    while(g.race.elapsed<130&&g.race.progress.metres<limit&&g.state.screen==='drive'){
+    while(g.race.elapsed<(course===5?320:130)&&g.race.progress.metres<limit&&g.state.screen==='drive'){
      g.player.grip(g.climate.update(1/60,true))
      if(g.race.tick(1/60))continue
      const input=ai.control()
@@ -77,7 +77,7 @@ await inspect(label,async(page,shot)=>{
      if(ai.index>i){i=ai.index;moving=g.race.elapsed}
      if(g.race.elapsed-moving>3.5)break
     }
-    return {trace:hits.length?trace:undefined,scan:j===0?g.scan:undefined,course,car:model.id,level,climate,i,top,hits,passed:g.race.progress.metres>=limit}
+    return {rank:g.race.place,elapsed:g.race.elapsed,m:g.race.progress.metres,trace:hits.length?trace:undefined,scan:j===0?g.scan:undefined,course,car:model.id,level,climate,i,top,hits,passed:g.race.progress.metres>=limit}
    },{course,j})
    if(!result.passed||result.hits.length)console.log(result.course,result.car,result.i,result.hits.slice(0,3))
    output.push(result)

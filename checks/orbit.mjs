@@ -7,7 +7,6 @@ await inspect(label,async(page,shot)=>{
  await page.evaluate(()=>window.__game.applyQuality('normal'))
  await shot('start')
  await page.keyboard.press('Enter')
- await page.click('#launch')
  await page.waitForFunction(()=>window.__game.state.screen==='drive'&&window.__game.race.elapsed>-.5)
  await page.keyboard.down('w')
  await page.waitForFunction(()=>window.__game.player.car.speed>17)

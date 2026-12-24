@@ -12,7 +12,7 @@ await inspect(label,async(page,shot,vite)=>{
  const {survey,rounds,coursePath,racePath}=await load('src/game/rounds')
  const {pilot}=await load('checks/drivers/pilot')
  const road=new Roads(JSON.parse(readFileSync('public/map/roads.json','utf8'))).surface()
- await page.keyboard.press('Enter')
+ await page.keyboard.press('t')
  for(const number of courses.split(',').map(Number)){
   const r=rounds[number-1]
   const level=mode==='rotate'?results.length%3:Number(mode)

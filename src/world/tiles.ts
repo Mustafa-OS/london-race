@@ -1,3 +1,4 @@
+import {trackDeck,halfDeck} from './millenniumRace'
 import {Breakaways} from './breakaways'
 import * as T from 'three/webgpu'
 import {onCrossing} from './crossings'
@@ -113,6 +114,8 @@ export function detailLevel(d:number,previous?:string){
 
 export class TileWorld{
  readonly damage=new Breakaways()
+ raceBridge=false
+ raceDeck(x:number,z:number){return this.raceBridge?trackDeck(x,z):undefined}
  loaded=new Map<string,Data>()
  private pending=new Map<string,Promise<void>>()
  private entries:{id:string,x:number,z:number}[]
@@ -310,6 +313,8 @@ export class TileWorld{
  surface(x:number,z:number,previousY=Infinity,motor=false){
   const data=this.loaded.get(key(x,z))
   if(!data)return {y:0,kind:9}
+  const race=this.raceDeck(x,z)
+  if(race&&race.d<=halfDeck+.4)return {kind:1,y:race.y}
   if(bridge(x,z))return {y:bridgeLevel(x,z),kind:1}
   const {u:across,s:along}=towerCoords(x,z)
   if(Math.abs(across)<8.7&&along>-163&&along<158)return {kind:1,y:13.64-.0137*Math.abs(along)-.0115*Math.max(0,along-46)}

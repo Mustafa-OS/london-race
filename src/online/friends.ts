@@ -2,7 +2,7 @@ import type {Racer} from '../move/racer'
 import type {climate,Climate} from '../render/climate'
 import {weatherKeys,conditions} from '../render/climate'
 import {garage} from '../game/garage'
-import {rounds} from '../game/rounds'
+import {rounds,openingRound} from '../game/rounds'
 import {timeString} from '../game/race'
 import type {events} from '../game/events'
 import {state,show,$} from '../ui/settings'
@@ -62,6 +62,7 @@ export function friendRaces(player:Racer,air:ReturnType<typeof climate>,race:Ret
  const field=(id:string)=>$(id) as HTMLInputElement
  const track=$('friendTrack') as HTMLSelectElement,sky=$('friendSky') as HTMLSelectElement
  for(const [i,r] of rounds.entries())track.add(new Option(r.name,String(i)))
+ track.selectedIndex=openingRound
  for(const key of weatherKeys)sky.add(new Option(conditions[key].label,key))
  sky.value=air.key
  const route=$('roomTrack') as HTMLSelectElement,forecast=$('roomSky') as HTMLSelectElement

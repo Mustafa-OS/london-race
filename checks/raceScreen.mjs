@@ -2,7 +2,7 @@ import {inspect} from './paddock.mjs'
 import assert from 'node:assert/strict'
 await inspect(process.argv[2]??'presentation',async(page,shot)=>{
  await shot('title')
- await page.keyboard.press('Enter')
+ await page.keyboard.press('t')
  await page.waitForSelector('#launch:enabled')
  await shot('calendar')
  await page.click('#changeCar')

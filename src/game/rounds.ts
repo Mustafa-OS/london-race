@@ -1,3 +1,4 @@
+import {stages} from '../world/millenniumRace'
 import {courses,type Course,wrap,direction} from './race'
 import {type Roads,distance} from './places'
 import type {Point} from '../world/tiles'
@@ -7,14 +8,15 @@ const make=(id:string,name:string,from:string,to:string,par:number,points:Point[
  id,name,from,to,par,start:points[0],end:points.at(-1)!,via:points.slice(1,-1),laps
 })
 const eye:Point=[251.84,-269.2],trafalgar:Point=[-486.94,-725.53]
-const original=['Cross City','South Bank','The Embankment']
+const original=['Cross City','South Bank']
 const palace:Point=[-1325.2,-39.94],square:Point=[-473.53,-746.46],west:Point=[-204.7,-19.03],
  circus:Point=[-943.26,-1015.29],corner:Point=[-2185.38,-173.65],stPauls:Point=[1555.44,-1436.71],
  tower:Point=[3075.74,-1056.72],tate:Point=[1540.99,-700.96],shard:Point=[2377.73,-510.61]
 export const rounds:Round[]=[
  make('clock-strand','Clockwork','Big Ben','Strand',96,[west,eye,[482.8,-542.5],[175,-1065],[-245.3,-921.38]]),
  make('mall-west','The Mall','Buckingham Palace','Big Ben',88,[palace,square,west]),
- ...courses.slice(2).map((r,i)=>({...r,par:[304.44,147.4,180][i],name:original[i],id:'classic-'+(i+3),via:[],laps:1})),
+ ...courses.slice(2,4).map((r,i)=>({...r,par:[304.44,147.4][i],name:original[i],id:'classic-'+(i+3),via:[],laps:1})),
+ make('bridge-embankment','The Embankment','Tower Bridge','Embankment',209,[[3173.07,-615.04],[1577.11,-1286.45],[1401.46,-850.49],[-62.4,-712.83]]),
  make('regent-eye','Regent Rush','Piccadilly Circus','London Eye',96,[circus,trafalgar,west,eye]),
  make('city','Cathedral Run',"St Paul's",'Tower Bridge',114,[stPauls,tower,[3116.04,-468.27]]),
  make('gallery-shard','Gallery Row','London Eye','The Shard',126,[eye,tate,shard]),
@@ -24,6 +26,9 @@ export const rounds:Round[]=[
  make('grand','London Grand Tour','Hyde Park Corner','The Shard',272,[corner,palace,square,west,[251.84,-269.2],tate,shard])
 ]
 
+// Preserve the track numbers used by room messages, images and existing records.
+export const openingRound=rounds.findIndex(r=>r.id==='bridge-embankment')
+
 export function coursePath(roads:Roads,r:Round){
  const nodes=[r.start,...r.via,r.end]
  const path:Point[]=[r.start]
@@ -32,7 +37,9 @@ export function coursePath(roads:Roads,r:Round){
   else if(distance(path.at(-1)!,p)>.05)path.push(p)
  }
  for(let i=1;i<nodes.length;i++){
-  const route=roads.surface().route(nodes[i-1],nodes[i])
+  const route=r.id==='bridge-embankment'&&i===2
+   ?stages.map(([x,z]):Point=>[x,z])
+   :roads.surface().route(nodes[i-1],nodes[i])
   if(route.length<2&&distance(nodes[i-1],nodes[i])>30)throw Error('No surface road to '+r.to)
   for(const p of route)append(p)
  }
@@ -57,6 +64,12 @@ export function coursePath(roads:Roads,r:Round){
   }
  }
  return path.map((p,i)=>{
+  // Keep the line over the Blackfriars carriageway until the end of
+  // the raised slab. The surveyed lane drifts into the western footway.
+  if(r.id==='bridge-embankment'&&p[0]>1128&&p[0]<1146&&p[1]<-1145&&p[1]>-1205){
+   const d=Math.abs(p[1]+1183)
+   return [p[0]+5.2*Math.max(0,1-d/(p[1]<-1183?22:38)),p[1]] as Point
+  }
   // Fit both directions to the centre of the skew northern bridge
   // approach, rather than following one of its split OSM carriageways.
   if(i>0&&i<path.length-1&&p[0]>3215&&p[1]<-764){

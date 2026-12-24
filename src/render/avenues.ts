@@ -181,7 +181,7 @@ function trees(scene:T.Scene,w:TileWorld){
     if(!b)continue
     for(const t of b.trees){
      const d=(p.x-t[0])**2+(p.z-t[1])**2
-     if(d>1180**2)continue
+     if(d>1180**2||w.raceBridge&&w.raceDeck(t[0],t[1]))continue
      if(d<311**2&&loading)close.push({d,t})
      else far(t)
     }

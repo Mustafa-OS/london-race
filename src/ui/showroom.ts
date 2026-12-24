@@ -3,7 +3,7 @@ import {MathUtils,PerspectiveCamera,Vector3} from 'three/webgpu'
 import {garage,finishOptions} from '../game/garage'
 import {conditions,weatherKeys} from '../render/climate'
 import {modes} from '../game/pack'
-import {rounds as courses,coursePath} from '../game/rounds'
+import {rounds as courses,coursePath,openingRound} from '../game/rounds'
 import {medals,title,timeString} from '../game/race'
 import {distance,type Roads} from '../game/places'
 import type {Racer} from '../move/racer'
@@ -42,7 +42,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  </section>`
  document.querySelector('main')!.append(stage)
  let back='title',previous='title',chosen=p.design,paint=p.colour,index=garage.indexOf(p.design)
- let loading=false,yaw=.84,zoom=1.29,drag:number|undefined,round=0
+ let loading=false,yaw=.84,zoom=1.29,drag:number|undefined,round=openingRound
  const launch=$('launch') as HTMLButtonElement,confirm=$('confirm') as HTMLButtonElement
  const arrows=$('catalogue'),swatches=$('paint')
  function label(){
@@ -133,7 +133,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  const type=$('raceType')
  function describe(){
   for(const [i,b] of [...type.children].entries())b.setAttribute('aria-pressed',String(modes[i]===race.mode))
-  $('format').textContent=race.mode==='Time trial'?'Solo  /  Personal ghost':'8 cars  /  Full contact'
+  $('format').textContent=race.mode==='Time trial'?'Solo  /  Personal ghost':race.mode==='Club'?'8 cars  /  Full contact':'8 cars  /  Cut penalty'
  }
  for(const mode of modes){
   const b=document.createElement('button')
@@ -147,6 +147,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   const id=++renderId
   round=(index+courses.length)%courses.length
   const course=courses[round]
+  $('quickRoute').textContent=title(course)
   for(const [i,b] of [...$('rounds').children].entries())b.setAttribute('aria-pressed',String(i===round))
   $('rounds').children[round].scrollIntoView({block:'nearest'})
   $('trackName').textContent=names[round]
@@ -202,7 +203,8 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  addEventListener('resize',()=>{if(state.screen==='calendar')void circuit(round)})
  $('competition').onclick=$('toGrid').onclick=$('resultsGrid').onclick=openGrid
  $('leaveGrid').onclick=()=>show(previous)
- launch.onclick=()=>{
+ $('quickRoute').textContent=title(courses[round])
+ $('quickPlay').onclick=launch.onclick=()=>{
   sound();state.started=true
   void race.start(courses[round])
  }

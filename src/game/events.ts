@@ -9,7 +9,7 @@ import * as T from 'three/webgpu'
 import {rounds as courses,coursePath,survey,racePath,type Round as Course,type Survey} from './rounds'
 import {modes,type Mode} from './pack'
 import {rivals} from '../render/rivals'
-import {marshal,paceNotes,recoveryDelay} from './progress'
+import {marshal,paceNotes,recoveryDelay,cutSpeed} from './progress'
 import {raceLine} from '../render/raceLine'
 import {wrap,direction,launchHeading,timeString,medals,title} from './race'
 import type {Sample} from './ghost'
@@ -48,6 +48,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  let online:RaceLink|undefined
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
  let path:Point[]=[],roads:Roads,next=0,best=Infinity
+ let cutUntil=-Infinity
  let pinned=0,padHeld=false,returnUntil=0,freedUntil=-Infinity
  let s:Survey,progress:ReturnType<typeof marshal>,turns:ReturnType<typeof paceNotes>
  const ribbon=raceLine(scene,c)
@@ -84,13 +85,28 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   $('toGrid').hidden=false;($('weather') as HTMLSelectElement).disabled=false
  }
  function release(){
+  w.raceBridge=false
   disconnect();traffic.open();contest=undefined;unlock()
  }
  function end(){
   const session=online
+  const {x,z}=c.position
+  const leaving=w.raceDeck(x,z)
   release()
   if(session){session.close();show('title')}
-  else show('drive')
+  else if(leaving){
+   // Removing the temporary deck under a car would drop it into the river.
+   const [u,v]=x<1300?[1144,-1154]:z< -1050?[1584.8,-1286.18]:[1382.05,-847.07]
+   c.position.set(u,leaving.y,v)
+   c.angle=x<1300?0:Math.PI/2
+   c.clearMotion()
+   w.update(c.position,{x:0,z:0})
+   show('loading')
+   void w.settled().then(()=>{
+    c.position.y=w.heightAt(u,v)
+    player.restart();player.update(0);show('drive')
+   }).catch(()=>{show('title');tip('Could not load the riverbank')})
+  }else show('drive')
  }
 
  async function start(r:Course,link?:RaceLink){
@@ -106,6 +122,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    navigator.getGamepads?.()[0]?'RT Accelerate   ·   LT Brake   ·   A Drift   ·   RB Boost':
    'WASD or arrows to drive   ·   Space to drift   ·   Shift to boost   ·   Drag to look around'
   show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset(true)
+  w.raceBridge=r.id==='bridge-embankment'
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
   try{
@@ -127,6 +144,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
     link.gridReady()
    }
    $('placing').hidden=activeMode==='Time trial'
+   cutUntil=-Infinity
    pinned=0;padHeld=false;returnUntil=freedUntil=-Infinity;elapsed=-3;track=[];next=0
    const stored=storedBest(r)
    note.hidden=true
@@ -211,12 +229,12 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   const turnBack=wrap(c.angle-direction([x,z],join))
   const arrow=Math.abs(turnBack)>2.54?'↶':Math.abs(turnBack)<.34?'↑':turnBack<0?'←':'→'
   const note=progress.off?arrow+'   Rejoin in '+(Math.ceil(progress.secondsLeft*10)/10).toFixed(1)+' s':progress.wrong?'Wrong way':pinned>=1.5?'Blocked':''
-  const warn=!!note
+  const warn=!!note||elapsed<cutUntil
   const hint=matchMedia('(pointer:coarse)').matches?'Recover':navigator.getGamepads?.()[0]?'Y to reset':'X to reset'
   const next=turn&&turn.metres-progress.metres<240?turn:undefined
   $('notes').classList.toggle('missed',warn)
   if(pinned>=1.5)$('remain').textContent=progress.off?note:'Auto recovery in '+Math.ceil(3.5-pinned)+' s'
-  $('notes').textContent=pinned>=1.5?'Blocked  ·  '+hint:progress.off?note:elapsed<freedUntil?'Back on course':elapsed<returnUntil?(opponents.group.length?'Off track   ·   Back of grid':'Off track   ·   Reset'):warn?note+'  ·  '+hint:next?
+  $('notes').textContent=pinned>=1.5?'Blocked  ·  '+hint:progress.off?note:elapsed<freedUntil?'Back on course':elapsed<returnUntil?(opponents.group.length?'Off track   ·   Back of grid':'Off track   ·   Reset'):elapsed<cutUntil?'Corner cut   ·   Speed reduced':warn?note+'  ·  '+hint:next?
    (next.bend>0?(next.bend>1?'→':'↗'):(next.bend< -1?'←':'↖'))+'   '+Math.round(next.metres-progress.metres)+' m':
    d<250?'Finish    '+Math.round(d)+' m':'↑    Straight'
   g.clearRect(0,0,416,416);g.save();g.translate(208,248);g.rotate(c.angle);g.scale(1.51,1.51);g.translate(-x,-z)
@@ -280,6 +298,14 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   pinned=elapsed<0?0:recoveryDelay(pinned,dt,c.speed,c.throttle,player.braking)
   const passed=progress.passed
   const over=elapsed>=0&&progress.update(here(),c.angle,c.speed,Math.min(dt,5/60))
+  if(elapsed>=0&&!over&&activeMode!=='Club'){
+   const limit=cutSpeed(c.speed,progress.cut,dt)
+   if(limit<c.speed){
+    cutUntil=elapsed+.86
+    c.velocity.multiplyScalar(limit/c.speed)
+    c.speed=limit
+   }
+  }
   // A held accelerator against a barrier should not strand the field.
   // Off-course drivers still receive the full five-second sanction.
   if(!over&&!progress.off&&pinned>=3.5){

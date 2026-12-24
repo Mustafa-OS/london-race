@@ -2,6 +2,7 @@ import {inspect} from './paddock.mjs'
 import assert from 'node:assert/strict'
 await inspect(process.argv[2]??'unblock',async(page,shot)=>{
  await page.click('#competition')
+ await page.locator('#rounds button').first().click() // Westminster Bridge
  await page.click('#launch')
  await page.waitForFunction(()=>window.__game.state.screen==='drive'&&window.__game.race.elapsed>0)
  await page.keyboard.down('w')

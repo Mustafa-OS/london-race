@@ -18,8 +18,8 @@ const field=[
 ]
 const profiles={
  Club:{pace:.802,corner:26.5,launch:.816,commit:1.23},
- Expert:{pace:.874,corner:36.8,launch:.956,commit:.82},
- Pro:{pace:.937,corner:48,launch:1.065,commit:.47}
+ Expert:{pace:.921,corner:82,launch:1,commit:.59},
+ Pro:{pace:.949,corner:102,launch:1.065,commit:.41}
 }
 export const lineup=field.map(o=>garage[o.model])
 
@@ -54,17 +54,17 @@ export function grid(s:Survey,mode:Mode,wet=0){
   const specialist=k===pole
   // A closer midfield means more than one rival can challenge for
   // the podium. Keep the specialist's advantage in cornering.
-  const spread=mode==='Club'?.87:mode==='Expert'?.63:.72
+  const spread=mode==='Club'?.87:mode==='Expert'?.55:.46
   const pace=Math.min(1,profile.pace*(1+(v.chase-1)*spread+(specialist?.013:-.008)))
-  const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),tune.max)
+  const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),tune.max,mode==='Club'?1.35:mode==='Expert'?1.71:1.85)
   // Use the player's ceiling. The faster classes gain time through
   // passes, late braking and the charge they collect on the course.
   const cruise=Math.min(cruisingLimit,pace*tune.max),boost=Math.min(tune.max,cruise+(mode==='Club'?3.37:4.2))
   const plan={supply:pads(s),cruise,boost,charge:0,count:0,active:false,delay:profile.commit*v.reaction*3,
-   looking:mode==='Club'?11:mode==='Expert'?19:25,pass:0}
+   looking:mode==='Club'?11:mode==='Expert'?25:31,pass:0}
   const gridSlot=specialist?5:k===5?pole:k
   const {lane,slot}=field[gridSlot]
-  return {...v,lane,slot,k,tune,limit,plan,launch:profile.launch*tune.accel,shift:lane*1.47,
+  return {...v,reaction:v.reaction*(mode==='Club'?1:mode==='Expert'?.76:.57),lane,slot,k,tune,limit,plan,launch:profile.launch*tune.accel,shift:lane*1.47,
    ...racingPoint(s,slot,0,lane*1.47),speed:0,braking:false,metres:slot,time:Infinity}
  })
 }

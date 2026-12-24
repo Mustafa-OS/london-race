@@ -6,9 +6,9 @@
 #title .ignition #friends:is(:hover,:focus-visible){background:#e84827}
 #title #friends::before{content:'';display:inline-block;width:1.2em;height:1.1em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26 22'%3E%3Ccircle cx='9' cy='6' r='5'/%3E%3Ccircle cx='20' cy='7' r='4'/%3E%3Cpath d='M0 21a9 9 0 0118 0M20 21q0-4-3-8 9-2 9 8'/%3E%3C/svg%3E") center/contain no-repeat}
 @media(orientation:portrait){
- #title .ignition nav{grid-template-columns:1.1fr 1fr 1fr auto;width:min(88vw,48vh)}
+ #title .ignition nav{grid-template-columns:1fr 1fr auto;width:min(88vw,48vh)}
  #title .ignition button{font-size:clamp(11px,3.24vw,17px);padding:.72em .3em}
- #title .ignition #competition{font-size:18px}
+ #title .ignition #competition{font-size:14px}
  #title #featured,#title .ignition #friends::before{display:none}
  #title .launchKeys{flex-wrap:wrap;justify-content:center;left:4%;right:4%;gap:.55em .85em;padding:.7em;font-size:12px}
 }
