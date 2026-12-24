@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {corners,finishArch} from './bends'
 import {direction} from '../game/race'
 import {speeds,type marshal} from '../game/progress'
 import type {Survey} from '../game/rounds'
@@ -45,11 +46,13 @@ export function raceLine(scene:T.Scene,c:Car){
  }),26)
  mesh.frustumCulled=false;mesh.renderOrder=1;mesh.layers.set(1)
  root.add(mesh)
+ const arch=finishArch()
  const gates=[false,false,true].map(finish=>{
   const group=new T.Group()
   const sides=[-1,1].map(sign=>{
    const o=pennant(finish,sign);group.add(o);return o
   })
+  if(finish)group.add(arch)
   root.add(group)
   return {group,sides,finish}
  })
@@ -61,9 +64,11 @@ export function raceLine(scene:T.Scene,c:Car){
   const contact=c.world.contact(x,z,level)
   return contact&&Math.abs(contact.y-level)<.53?Math.max(contact.y,level-.03):level
  }
+ const signposts=corners(root,c,ground)
  function show(s:Survey,m:ReturnType<typeof marshal>){
   if(ref!==s){ref=s;safe=speeds(s,c.tune.brake)}
   root.visible=true
+  signposts(s,m.index)
   const {at,last}=s
   let count=0,y=c.position.y
   for(let i=Math.ceil((m.index+3)/6)*6;i<Math.min(last,m.index+158);i+=6){
@@ -88,6 +93,7 @@ export function raceLine(scene:T.Scene,c:Car){
    const [x,z]=at(i),a=direction(at(i-5),at(i+4))
    const level=ground(x,z,c.position.y)
    group.position.set(x,level,z);group.rotation.y=a
+   if(finish)arch.visible=true
    for(let k=0;k<2;k++){
     let width=5.97
     const side=sides[k],sign=2*k-1
@@ -99,6 +105,11 @@ export function raceLine(scene:T.Scene,c:Car){
      side.position.set(width*sign,h-level+2.19,0)
      break
     }
+    if(finish&&(!side.visible||width<5.9||Math.abs(side.position.y-2.19)>.23))arch.visible=false
+   }
+   if(finish&&arch.visible){
+    if(c.blocked?.(x,level+4.57,z,2.5,1.6))arch.visible=false
+    else for(const side of sides)side.visible=false
    }
   }
  }

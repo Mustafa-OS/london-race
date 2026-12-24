@@ -32,24 +32,26 @@ export function tyreSpray(platform:T.Group,name:Model,d=dimensions[name]){
  let time=0
  return (c:Car,dt:number,enabled:boolean)=>{
   const speed=Math.abs(c.speed),slip=Math.abs(c.slip)
-  spray.visible=enabled&&speed>4&&waterFilm.value>.07
-  m.opacity=waterFilm.value
+  const smoke=T.MathUtils.smoothstep(slip,.047,.42)*(1-waterFilm.value)
+  const wet=waterFilm.value
+  spray.visible=enabled&&speed>4&&(wet>.07||smoke>.01)
+  m.opacity=1
   if(!spray.visible)return
   time+=Math.min(.1,dt)
   const power=T.MathUtils.smoothstep(speed,4,24),dir=Math.sign(c.speed)
   for(let i=0;i<count;i++){
    const k=i*5,j=i*4,side=i%2?1:-1,fine=i%8<6
-   const lift=(.91+rand[k]*2.14)*(.61+.39*power)
+   const lift=(.91+rand[k]*2.14)*(.61+.39*power)+smoke*.86
    const f=(time/(.186+rand[k+3]*.149)+rand[k+1])%1
    const t=f*(.186+rand[k+3]*.149)
    const z=(axle+.186+t*speed*(.393+.265*rand[k+2]))*dir
    const spread=(.137+rand[k+4])*(1.54+slip)
    const x=side*(w-.138+(rand[k+1]-.5)*.157+t*spread)+(z-axle)*Math.sin(c.slip)
    const y=.044+t*(lift-t*4.905)+f*.047
-   const radius=fine?.011+rand[k+4]*.033:.218+f*.723
+   const radius=fine?.011+rand[k+4]*.033:.218+f*(.723+.496*smoke)
    const depth=fine?.074+.067*rand[k+4]:.112
    const h=fine?radius:radius*.66
-   const alpha=Math.max(0,Math.min(.95,(fine?.85:.081)*(1-f*f)*power*(1+.69*slip)))
+   const alpha=Math.max(0,Math.min(.95,(fine?.85*wet:.081*wet+.124*smoke)*(1-f*f)*power*(1+.69*slip)))
    p.setXYZ(j,x-radius,y-h,z)
    p.setXYZ(j+1,x+radius,y-h,z)
    p.setXYZ(j+2,x+radius+.012*side,y+h,z+depth)

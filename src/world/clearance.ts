@@ -200,7 +200,7 @@ function bridges(grid:Grid){
    west.box(u,level(u),12.66*sign,1.54,1.54,1.33)
   }
  }
- for(const sign of [-1,1])for(const [a,b,y1,y2] of [[-148,-125,8.47,8.9484],[125,220,8.6634,6.28]]){
+ for(const sign of [-1,1])for(const [a,b,y1,y2] of [[-148,-125,8.47,8.9484],[125,225.4,8.6634,6.12]]){
   west.box((a+b)/2,(y1+y2)*.5-.23,sign*12.12,b-a,1.82,.56,(y2-y1)/(b-a))
  }
  const tower=grid.at(3173.07,0,-615.04,-.3721)

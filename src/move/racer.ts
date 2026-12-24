@@ -2,6 +2,7 @@ import * as T from 'three/webgpu'
 import {Car} from './car'
 import {fixed} from './loop'
 import {chase} from './chaseCamera'
+import {tread} from '../render/rubber'
 import {controls} from './input'
 import type {TileWorld} from '../world/tiles'
 import {bike} from './bike'
@@ -12,6 +13,7 @@ import {garage,commission,finishOptions,type Design} from '../game/garage'
 
 export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileWorld,read=controls()){
  const car=new Car(world),model=new T.Group()
+ const streaks=tread(scene,car)
  let design=garage.find(d=>d.id===localStorage.getItem('lr.chassis'))??garage[0]
  const load=(d:Design)=>vehicle('sport',d)
  const cache=new Map<string,ReturnType<typeof load>>()
@@ -89,6 +91,7 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    model.position.copy(car.position)
    model.rotation.y=car.angle
    rig.update(car,dt,braking)
+   streaks(design,dt)
    chase(camera,car,dt,Number(prefs.camera),pan,rear,true,view)
   }
  }

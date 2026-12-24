@@ -57,16 +57,31 @@ export function rivals(scene:T.Scene,player:Car){
    const u=Math.cos(a.angle),v=Math.sin(a.angle)
    const width=(x:number,z:number,h:number)=>player.blocked?.(x,h+.13,z,1.12,1.26)
    const base=w.surface(point.x,point.z,car.position.y,true).y
+   // Check the outer tyre against actual kerb triangles, including where a
+   // wide approach narrows to a single lane on the far side of a junction.
+   const drivable=(dx:number,dz:number,h:number)=>{
+    const sample=w.surface(dx,dz,h,true)
+    if(Math.abs(sample.y-h)>.29||![0,1,-1,-2].includes(sample.kind))return false
+    if(sample.kind===1)return true
+    const patch=w.contact(dx,dz,h)
+    return !patch||Math.abs(patch.y-h)>.56||![13,14,15,16].includes(patch.finish)
+   }
+   const fits=(offset:number)=>{
+    const x=point.x+offset*u,z=point.z-offset*v
+    const outer=offset+Math.sign(offset)*.93
+    return !width(x,z,base)&&drivable(x,z,base)&&drivable(point.x+outer*u,point.z-outer*v,base)
+   }
    let goal=a.shift
-   const x=point.x+goal*u,z=point.z-goal*v
-   if(width(x,z,base)||w.surface(x,z,base,true).kind===3)goal=0
+   if(!fits(goal)){
+    const inner=Math.sign(goal)*Math.min(Math.abs(goal),1.12)
+    goal=fits(inner)?inner:fits(-inner)?-inner:0
+   }
    const relX=point.x-p.x,relZ=point.z-p.z
    const longitudinal=relX*v+relZ*u,lateral=relX*u-relZ*v
    if(Math.abs(longitudinal)<12&&Math.abs(lateral)<3.9){
     const side=lateral+offsets[k]>=0?1:-1
     const avoid=T.MathUtils.clamp(side*2.65-lateral,-3.11,3.11)
-    const dx=point.x+avoid*u,dz=point.z-avoid*v
-    if(!width(dx,dz,base)&&Math.abs(w.surface(dx,dz,base,true).y-base)<.24)
+    if(fits(avoid))
      goal=T.MathUtils.lerp(goal,avoid,1-T.MathUtils.smoothstep(Math.abs(longitudinal),5.6,12))
    }
    const prev=offsets[k]
@@ -76,7 +91,7 @@ export function rivals(scene:T.Scene,player:Car){
    const floor=w.surface(xx,zz,base,true).y
    const y=Math.abs(floor-base)>.46?base:floor
    const old=car.speed
-   car.angle=a.angle-Math.atan2(shift-prev,Math.max(.18,a.speed*dt))
+   car.angle=a.angle-T.MathUtils.clamp(Math.atan2(shift-prev,Math.max(.18,a.speed*dt)),-.184,.184)
    car.position.set(xx,y,zz);car.speed=a.speed
    car.lateral=a.speed*a.speed*a.curve/3
    car.longitudinal=dt?(car.speed-old)/dt:0

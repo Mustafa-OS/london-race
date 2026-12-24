@@ -1,3 +1,4 @@
+import type {Margin} from './verge'
 import * as T from 'three/webgpu'
 import {walkCycle} from '../render/pedestrianStride'
 import {crowd,luggage,rigOf,type CrowdMember} from '../render/crowd'
@@ -192,7 +193,7 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
  const empty:never[]=[]
  const obstruct=blocked??clearance(w,()=>empty).blocked
  const agents:Member[]=[]
- let closed=false
+ let closed:Margin|undefined
  let crossings:Crossing[]=[]
  const landings=new Map<number,Crossing|null>()
  const traffic:Volume[]=[]
@@ -293,7 +294,7 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
     if(distance(seed)+1800>distance(far[far.length-1]))continue
    }
    const {id,yaw,route}=seed
-   if(closed&&route)continue
+   if(closed&&(route||closed(seed.x,seed.z)<4.55**2))continue
    if(agents.some(a=>a.id===id))continue
    let {x,z}=seed
    const walk=route?1.55+hash(id+12)*.31:1.09+.63*hash(id+12)
@@ -322,7 +323,7 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
  }
 
  function free(a:Member,x:number,z:number,busy=false,radius=.392){
-  if(occupied(x,z,.735,a))return
+  if(closed&&closed(x,z)<4.37**2||occupied(x,z,.735,a))return
   const p=ground(w,x,z,a.crossing)
   if(!p||abs(a.y-p.y)>.27||nearCar(x,p.y,z,busy)||obstruct(x,p.y,z,radius,1.89))return
   return p
@@ -467,6 +468,13 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
  function travel(a:Member,dt:number,car?:Volume){
   if(bridge(a.x,a.z)&&onBridge(a,dt)||dodge(a,dt)){a.checked=0;return}
   if(car&&!a.crossing&&pass(a,dt,car))return
+  // Some bystanders pause to watch the field go by. Keep stepping
+  // aside for stray cars before entering the spectator stance.
+  if(closed&&a.id%3!==0&&closed(a.x,a.z)<14**2&&sq(ux-a.x,uz-a.z)<46**2){
+   idle(a,dt);a.checked=0
+   a.yaw+=angle(atan2(ux-a.x,uz-a.z)-a.yaw)*(1-Math.exp(-dt*5))
+   return
+  }
   if(!a.route&&a.nextCross<=time&&crossings.length)join(a)
   const r=a.route
   if(r){
@@ -579,11 +587,11 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
   if(arrived)awaitingGround=false
   if(moved>=9||arrived||changed&&agents.length<12)populate(moved>75||arrived||dt===0||!agents.length)
  }
- function closeCourse(value:boolean){
+ function closeCourse(value?:Margin){
   if(closed===value)return
   closed=value
   crossings=[]
-  for(let i=agents.length-1;i>=0;i--)if(agents[i].route)agents.splice(i,1)
+  for(let i=agents.length-1;i>=0;i--)if(agents[i].route||value&&value(agents[i].x,agents[i].z)<4.55**2)agents.splice(i,1)
   px=Infinity
  }
  return {agents:agents as readonly Member[],update,closeCourse}

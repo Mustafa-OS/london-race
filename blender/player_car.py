@@ -154,7 +154,7 @@ class Coach:
             if not self.low:
                 groove(-s.axle+self.arch+.014,s.axle-self.arch-.014,lambda z:s.skirt+.067,.011,'Chrome' if not self.fast else 'Paint',silver)
                 groove(s.front+.12,s.rear-.057,lambda z:self.belt(z)*.819,.005,'Paint','b7c3c7')
-                if self.fast:
+                if self.fast and not getattr(self,'bespoke_deck',False):
                     g.grid([[self.side(sign,blend(.432+.05*v,.916-.137*v,u),.241+.312*v,.019) for u in seq(6)] for v in seq(6)],'Trim',rubber,(sign,0,0))
                     for i in range(4):
                         g.pipe([self.side(sign,z,.276+i*.078,.036) for z in seq(9,.502,.867-.031*i)],.014,'Trim',smoke)

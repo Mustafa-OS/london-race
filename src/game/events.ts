@@ -1,3 +1,4 @@
+import {radar} from '../ui/radar'
 import {entrances} from '../world/stations'
 import {timingTower,chargeGauge} from '../ui/tower'
 import {pads} from './boost'
@@ -78,6 +79,10 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
 
  async function start(r:Course){
   if(state.screen==='loading')return
+  $('incoming').textContent=r.name
+  $('startTip').textContent=matchMedia('(pointer:coarse)').matches?'Hold Gas to drive   ·   Collect ϟ for boost':
+   navigator.getGamepads?.()[0]?'RT Accelerate   ·   LT Brake   ·   A Drift   ·   RB Boost':
+   'WASD or arrows to drive   ·   Space to drift   ·   Shift to boost'
   show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset()
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
@@ -153,6 +158,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   c.clearMotion();unlock();show('finish')
  }
  const g=($('guidance') as HTMLCanvasElement).getContext('2d')!
+ const mini=radar(g,w.places)
  function guide(r:Course){
   const [x,z]=here(),d=progress.remaining,at=progress.index
   const lap=r.laps>1?'Lap '+progress.lap+' / '+r.laps:'Sprint'
@@ -164,18 +170,12 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   const note=progress.off?'Off route':progress.wrong?'Wrong way':''
   const next=turn&&turn.metres-progress.metres<240?turn:undefined
   $('notes').classList.toggle('missed',warn)
-  $('notes').textContent=warn?note+'    X to reset':next?
+  $('notes').textContent=warn?note+(matchMedia('(pointer:coarse)').matches?' · Recover':'    X to reset'):next?
    (next.bend>0?(next.bend>1?'→':'↗'):(next.bend< -1?'←':'↖'))+'   '+Math.round(next.metres-progress.metres)+' m':
    d<250?'Finish    '+Math.round(d)+' m':'↑    Straight'
   g.clearRect(0,0,416,416);g.save();g.translate(208,248);g.rotate(c.angle);g.scale(1.51,1.51);g.translate(-x,-z)
   g.lineJoin=g.lineCap='round'
-  g.beginPath()
-  for(const tile of w.loaded.values())for(const seg of tile.roads){
-   const [a,b,u,v,,k]=seg
-   if(k<0||k>1||Math.abs(a-x)>205||Math.abs(b-z)>205)continue
-   g.moveTo(a,b);g.lineTo(u,v)
-  }
-  g.strokeStyle='#67788f';g.lineWidth=5.5;g.stroke()
+  mini.paint(w,x,z)
   g.beginPath()
   for(let i=at;i<=Math.min(s.last,at+310);i++)g.lineTo(...s.at(i))
   g.lineWidth=12;g.strokeStyle='#182635';g.stroke()
@@ -185,17 +185,27 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    g.beginPath();g.arc(...a.at,7,0,Math.PI*2);g.fillStyle='#66ffff';g.fill()
    g.lineWidth=2;g.strokeStyle='#084671';g.stroke()
   }
+  if(d<187&&d>18)mini.flag(...r.end,c.angle)
   for(const a of opponents.group){
-   g.beginPath();g.arc(a.x,a.z,5.5,0,Math.PI*2);g.fillStyle='#fc674d';g.fill()
+   g.beginPath();g.arc(a.x,a.z,6,0,Math.PI*2);g.fillStyle='#ff6746';g.fill()
+   g.lineWidth=1.5;g.strokeStyle='#241225';g.stroke()
   }
-  for(const {pt:[a,b]} of entrances){
-   if(Math.abs(a-x)>160||Math.abs(b-z)>160)continue
+  // Keep a single pin for interchanges with several entrances. Use the
+  // closest visible mouth that still leaves the driver arrow readable.
+  const stations=new Map<string,{a:number,b:number,d:number}>()
+  for(const {name,pt:[a,b]} of entrances){
+   const d=(a-x)**2+(b-z)**2
+   if(d>160**2||d<23**2||d>=(stations.get(name)?.d??Infinity))continue
+   stations.set(name,{a,b,d})
+  }
+  for(const {a,b} of stations.values()){
    g.save();g.translate(a,b);g.rotate(-c.angle)
    g.fillStyle='#be3042';g.fillRect(-11,-11,22,22)
    g.fillStyle='#fff';g.font='bold 18px Arial';g.textAlign='center';g.fillText('T',0,6)
    g.restore()
   }
   g.restore()
+  mini.north(c.angle)
   g.fillStyle='#fff';g.beginPath();g.moveTo(208,222);g.lineTo(226,269);g.lineTo(208,261);g.lineTo(190,269);g.closePath()
   g.strokeStyle='#132332';g.lineWidth=5;g.stroke();g.fill()
  }

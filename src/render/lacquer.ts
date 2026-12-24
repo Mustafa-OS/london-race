@@ -14,8 +14,13 @@ export function lacquer(m:T.MeshPhysicalMaterial,windows:boolean){
  const eye=cameraPosition.sub(positionWorld).normalize()
  const grazing=eye.dot(normalWorld).abs().oneMinus().clamp(0,1).pow(4)
  const ray=cubeTexture(target.texture,reflectVector)
- const edge=grazing.mul(.56).add(windows?.45:.19)
- const tint=mix(output.rgb,ray.rgb.mul(.87),edge)
+ // Tinted undercoat carries the pigment through the midtones. The thin
+ // untinted dielectric layer takes over at grazing angles. Keep downward
+ // reflections dark so the car still reads against an overcast sky.
+ const edge=grazing.mul(windows?.53:.71).add(windows?.396:.123)
+ const undercoat=output.rgb.mul(windows?.79:.92)
+ const fresnel=ray.rgb.mul(windows?.709:1.075)
+ const tint=mix(undercoat,fresnel,edge)
  material.outputNode=vec4(tint,output.a)
  return material
 }

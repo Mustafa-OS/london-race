@@ -5,8 +5,8 @@ import json,sys
 from types import SimpleNamespace
 from math import cos,sin,exp,pi,tau,sqrt
 from pathlib import Path
-from bodywork import Export,lathe,shift,blend
-from player_car import Shape,Coach,seq,soft,wheel,rubber,satin,silver,smoke,felt,charcoal,red
+from bodywork import Build,Export,lathe,shift,blend
+from player_car import Shape,Coach,seq,soft,rubber,satin,silver,smoke,felt,charcoal,red
 
 graphite='10131b'
 weave='232630'
@@ -23,12 +23,46 @@ class Special(Coach):
         self.gt=d.category in ('Grand tourer','Drift coupe')
         self.mid=d.rear<1.46
         self.angular=d.id in ('vector','talon')
-        self.corners=.24 if self.angular else .65 if self.gt else .42
+        self.rounded=d.id in ('arden','nimbus','sirocco','volante')
+        self.corners=.21 if self.angular else .72 if self.rounded else .53 if self.gt else .399
+        self.brow={'vector':.006,'talon':.011,'raptor':.036,'nimbus':.072,'arden':.083,
+                   'meridian':.029,'sirocco':.057,'ember':.017,'flux':.06}.get(d.id,.043)
+        self.sill={'vector':.108,'talon':.183,'raptor':.188,'kestrel':.157,'nimbus':.146,
+                   'arden':.112,'flux':.154,'aero':.194}.get(d.id,.098)
+
+    # Hold the stock plate mount but fold the lower corners back into the
+    # tyre wakes and scoop the centre of the lamp carrier under the lip.
+    def face(self,sign,u,y,out=0):
+        x,y,z=super().face(sign,u,y,out)
+        h=self.belt(sign*self.end)
+        if sign>0:
+            flare=(.032 if self.angular else .061)*u*u*(1-u**6)
+            roll=soft((y-h+.091)/.091)
+            waist=exp(-((y-h+.141)/.092)**2)
+            slope=soft((.53-y)/.225)
+            z+=flare*(roll-waist-slope*1.3)
+            z-=self.brow*(1-u*u)*waist
+            z+=.031*(1-u*u)*roll
+        else:
+            z+=self.brow*soft((y-.35)/.26)*(1-u*u)
+        return x,y,z
+
+    def cabin_point(self,side,v,t):
+        x,y,z=super().cabin_point(side,v,t)
+        sweep=sin(pi*t)
+        bend=.052 if self.rounded else .016 if self.angular else .034
+        # A bubble canopy on the rear-engine car, flatter cut glass on
+        # the wedge, and a longer windscreen on the track chassis.
+        return (x+side*sweep*(bend-.038),
+                y+bend*sweep*(2*v-1)**2,
+                z+(2*v-1)*bend*sweep*.89)
 
     def width(self,z):
         v=super().width(z)
         waist=exp(-((z-.31)/.77)**2)
-        if self.gt:return v+.014*waist
+        if self.d.id=='aero':v-=.058*soft((z-1.77)/.62)
+        if self.d.id=='arden':v-=.035*soft((z-1.56)/.52)
+        if self.gt:return v+.027*waist
         if self.angular:return v-.018*waist
         return v-(.073 if self.track else .042)*waist
 
@@ -37,18 +71,36 @@ class Special(Coach):
         inlet=exp(-((z-.625)/.48)**2-((y-.437)/.205)**2)
         crease=exp(-((y-.567-.08*z)/.081)**2)
         k=0 if self.gt else .082 if self.track else .039
-        return x+sign*(.015*crease-k*inlet),y,z
+        # Compound curvature on the haunch. Carry the highlight over the
+        # wheel arch, taper in at the waist and tuck the valance underneath.
+        height=y/self.belt(z)
+        shoulder=exp(-((height-.858)/.155)**2)
+        flare=exp(-((abs(z)-self.s.axle)/.493)**2)
+        fold=soft((.46-height)/.343)*soft((z-self.s.axle-self.arch)/.28)
+        add=(.011 if self.rounded else .021)*crease-k*inlet
+        add+=self.brow*(.64*shoulder*flare-.42*height**9)
+        add-=fold*(self.sill-.052)
+        return x+sign*add,y,z
 
     def belt(self,z):
         y=super().belt(z)
         hip=exp(-((z-self.s.axle)/.384)**2)
-        return y+(.049 if self.mid else .012)*hip+(.036 if self.track and z<0 else 0)
+        y+=(.063 if self.mid else .014)*hip
+        y+=.036*soft(-z/.68) if self.track else 0
+        if self.d.id in ('arden','sirocco','nimbus'):
+            y-=.051*soft((z-self.s.axle)/.776)
+        if self.d.id=='vector':y+=.056*soft((z-.46)/1.49)
+        if self.d.id=='ember':y+=.032*soft((z-.99)/.84)
+        return y
 
     def hood(self,end,u,t):
         x,y,z=super().hood(end,u,t)
         arch=sin(pi*t)*(1-u*u)
         if end<0:y+=arch*((.024 if self.gt else -.047)+.038*exp(-((abs(u)-.62)/.141)**2))
-        if end>0 and self.mid:y-=arch*.085
+        if end>0:
+            y-=arch*(.124 if self.mid else .031 if self.gt else .052)
+            y+=self.brow*arch*exp(-((abs(u)-.73)/.169)**2)
+            y+=.039*(1-u*u)*exp(-(t/.133)**2)
         return x,y,z
 
     def roof(self,u,v):
@@ -89,12 +141,25 @@ class Special(Coach):
             a=s.axle-self.arch
             if self.mid:
                 def scoop(u,t):
-                    z=blend(.175+.378*t,a-.102+.044*t,u)
-                    return self.side(side,z,.203+.446*t+.037*u,.023+.046*u*u)
-                g.grid([[scoop(q,t) for q in seq(14)] for t in seq(16)],'Trim',graphite,(side,0,0))
+                    flare=.273 if not self.angular else .061
+                    z=blend(.081+.385*t+flare*(t-.5)**2,a-.078+.026*t,u)
+                    h=.183+.446*t+.055*u+.014*sin(t*pi)
+                    return self.side(side,z,h,.012+.022*u*u)
+                g.grid([[scoop(q,t) for q in seq(14)] for t in seq(16)],'Trim',black,(side,0,0))
                 for k in [0,1]:
-                    g.pipe([scoop(u,k) for u in seq(18)],.018,'Paint','ffffff')
-                g.pipe([scoop(1,t) for t in seq(15)],.03,'Trim',weave)
+                    g.pipe([scoop(u,k) for u in seq(18)],.009,'Paint','ffffff')
+                # Swept vane at the intake throat, with a painted leading edge.
+                g.grid([[shift(scoop(1-q*.256,t),x=side*sin(pi*t)*.069*q) for q in seq(6)]
+                        for t in seq(16)],'Paint','eeeeee',(side,0,0))
+                g.pipe([shift(scoop(.744,t),x=side*sin(pi*t)*.069) for t in seq(21)],.009,'Trim',weave)
+                for k in range(1,5):
+                    g.pipe([shift(scoop(q,.182*k+.044*q),x=side*.008)
+                            for q in seq(9,.35,.81)],.005,'Trim','51555a')
+            if self.gt or self.d.id in ('flux','arden'):
+                z0=-a+.032
+                for k in range(2 if self.gt else 4):
+                    g.pipe([self.side(side,z,.541+k*.041+.068*(z-z0),.009)
+                            for z in seq(9,z0,z0+.27-k*.032)],.014,'Trim',graphite)
             for lift,size,color in [(0,.025,graphite),(.024,.005,satin)]:
                 g.pipe([self.side(side,z,s.skirt+lift+.054*(z/a)**6,.072)
                      for z in seq(32,-a,a)],size,'Trim',color)
@@ -166,10 +231,34 @@ class Special(Coach):
             for a in seq(20,0,tau)[:-1]:
                 g.block((x+r*.578*cos(a),y+r*.578*sin(a),z+.002),(.009,.007,.004),'Trim','aa3944',.001,a,2)
         light=tail-.129
-        panel(1,-1,1,tail-.258,tail-.018,'Trim',black,.024,.089)
-        panel(1,-.96,.96,s.skirt,.388,'Trim',graphite,.025,.11)
-        panel(1,-.558,.558,.251,.518,'Trim',rubber,.03,.205)
-        honey(1,-.772,.792,light-.069,light+.056,.039,.042)
+        compact=d.id in ('arden','flux','meridian')
+        road=self.gt or d.id in ('arden','vector')
+        # Different rear clamshells: body-coloured central panel for grand
+        # tourers, shallow smoked strip on the EV, open mesh for the racers.
+        if self.gt and d.tail=='twin':
+            for sign in [-1,1]:
+                panel(1,sign*.354,sign*.983,light-.104,light+.105,'Trim','310a14',.022,.147)
+        else:
+            drop=.187 if compact else .23 if self.angular else .238
+            panel(1,-.993,.993,tail-drop,tail-.019,'Trim',black,.019,.036 if road else .12)
+            if not compact and not self.angular:
+                honey(1,-.74,.745,light-.065,light+.055,.032,.034)
+            line(1,[(-.961,tail-.018),(-.672,tail-.009),(0,tail-.011),(.672,tail-.009),(.961,tail-.018)],
+                 .009,'Trim','48484b',.029)
+        edge=.57 if self.track else .51 if d.id=='kestrel' else .424 if road else .493
+        # Concave valance with a sharp upturned lip at each end of the diffuser.
+        def valance(u,t,dist=0):
+            ledge=edge-.126*soft((abs(u)-.39)/.38)+.061*abs(u)**7
+            y=blend(.091+.084*u*u,ledge,t)
+            return self.face(1,u*.985,y,.013+dist+.023*(1-t)**4)
+        g.grid([[valance(u,t) for u in seq(47,-1,1)] for t in seq(11)],'Trim',graphite,(0,0,1))
+        for sign in [-1,1]:
+            for t,r,mat,col in [(1,.011,'Paint','efeff4'),(.97,.009,'Trim',black),(.036,.012,'Trim','555967')]:
+                g.pipe([valance(u*sign,t,.008) for u in seq(39)],r,mat,col)
+            if not road:
+                g.grid([[valance(sign*(.76*q+.15),t,.008) for q in seq(12)] for t in seq(6,.101,.524)],
+                       'Trim',black,(0,0,1))
+        if not road:panel(1,-.391,.391,.252,.43,'Trim',black,.039,.142)
         # Reverse lamps, rain light, diffuser tunnels, outer strakes.
         for side in [-1,1]:
             def stripe(row,rad=.014,mat='Tail',col=red):
@@ -207,23 +296,41 @@ class Special(Coach):
                 stripe([(.354,.021),(.782,.019),(.838,-.009)],.009)
             stripe([(.663,-.21),(.832,-.21)],.009,'Trim','b20316')
             stripe([(.39,-.088),(.478,-.088)],.008,'Trim',silver)
-            # Extract hot air into a recess behind the rear tyre.
-            panel(1,.62*side,.984*side,.253,tail-.298,'Trim',graphite,.018,.074)
-            for j in range(4):
-                stripe([(.663,-.207-.037*j),(.937,-.215-.037*j)],.007,'Trim','363942')
+            # Form the outer air channels around the tyre, leaving painted
+            # shoulders on the road cars and long louvers on the prototypes.
+            if not road:
+                for j in range(3 if not self.track else 5):
+                    v=tail-.273-.036*j
+                    pts=[self.face(1,side*q,v-.091*(q-.61),.033)
+                          for q in seq(12,.571+.033*j,.944)]
+                    g.pipe(pts,.016,'Trim',black)
+                    g.pipe([shift(p,y=.009,z=.011) for p in pts],.005,'Trim','484b55')
+            else:
+                stripe([(.657,-.275),(.924,-.26)],.018,'Trim',graphite)
+                stripe([(.686,-.272),(.915,-.261)],.008,'Trim','bc1621')
             g.pipe([self.side(side,z,.171,.038) for z in seq(12,s.axle+self.arch+.03,self.end)],.024,'Trim',weave)
-        for i in range(-4,5):
-            if not i:continue
-            x=i*.169
-            g.block((x,.161,s.length-.054-.089*x*x),(.017,.137+.084*x*x,.41),'Trim',graphite,.005,-.218)
-            g.block((x,.142,s.length+.122-.089*x*x),(.02,.096,.021),'Trim','393f44',.003,-.218)
+        positions=[.322,.582] if road else [.182,.37,.574,.707] if self.track else [.265,.481,.671]
+        for side in [-1,1]:
+            for a in positions:
+                x=side*a
+                z=s.length-.128*a*a
+                height=self.sill*(.79+.63*a)
+                # Tapered, chamfered end fences, bonded to the floor.
+                profile=[(-.355,.115),(-.163,.176),(.028,height+.082),(.09,height+.042),(.076,.081),(-.31,.08),(-.355,.115)]
+                lips=[[(x+dx,y,z+dz) for dz,y in profile] for dx in [-.009,.009]]
+                g.grid(lips,'Trim','3c414d')
+                for row in lips:
+                    g.grid([row,[(row[0][0],.12,z-.126)]*len(row)],'Trim',graphite)
+                g.pipe(lips[0][2:5],.005,'Trim','656969')
         g.block((0,.201,s.length+.044),(.134,.047,.022),'Trim','510818',.006)
         for i in range(-4,5):
             g.block((i*.012,.202,s.length+.057),(.006,.024,.005),'Tail',red,.001)
         def exhaust(x,y,r):
-            z=s.length-.073*x*x+.081
+            z=s.length-.115*x*x+(.048 if y>.46 else .076)
+            g.grid(lathe(x,y,z,[(-.22,r+.029),(-.062,r+.027),(-.043,r+.023),(-.038,r+.006)],'z',36),'Trim',black)
             g.grid(lathe(x,y,z,[(-.12,r),(-.011,r),(.004,.973*r),(.005,.86*r),(-.066,.838*r)],'z',32),'Chrome',titanium)
-            g.grid(lathe(x,y,z,[(-.064,r*.904),(-.024,r*.89),(-.029,.001)],'z',30),'Trim',black)
+            g.grid(lathe(x,y,z,[(-.021,r*.933),(-.003,r*.903),(.003,r*.883)],'z',44),'Chrome','746553')
+            g.grid(lathe(x,y,z,[(-.074,r*.864),(-.022,r*.88),(-.031,.001)],'z',36),'Trim',black)
         for side in [-1,1]:
             if d.exhaust=='quad':
                 for x in [.496,.638]:exhaust(x*side,.287,.064)
@@ -258,15 +365,86 @@ class Special(Coach):
         line(-1,[(-.975,.101),(0,.114),(.975,.101)],.028,'Trim',weave)
         line(-1,[(-.955,.098),(0,.107),(.955,.098)],.005,'Paint','bbbbbd',.082)
 
+def forged(s,d):
+    # Broad shoulders, a separate rolled lip and machined Y spokes. Split the
+    # brake bell and swept face so the latter catches a moving highlight.
+    g=Build()
+    radius=s.tyre
+    lip=.776*radius
+    classic=d.id in ('vector','ember')
+    split=d.id in ('kestrel','arden','sirocco','aero','meridian')
+    satin='434651' if not classic else '888990'
+    accent='b5bdc5' if not d.id=='raptor' else 'ede4d1'
+    def profile(path,mat,col,n=52):
+        g.grid(lathe(0,0,0,path,sides=n),mat,col)
+    profile([(-.099,.002),(-.103,lip),(-.116,radius-.032),(-.108,radius-.014),
+             (-.082,radius),(.075,radius),(.102,radius-.008),(.115,radius-.021),
+             (.12,radius-.034),(.124,radius-.049),(.121,lip-.005)],'Rubber','1b1b21')
+    for h in [.098,.071,.046,0,-.045,-.083]:
+        profile([(h-.003,radius+.0004),(h+.003,radius+.0004)],'Rubber','0d0e10')
+    for h,y in [(.121,lip+.008),(.124,lip+.017),(.121,radius-.036)]:
+        profile([(h,y),(h+.002,y+.003),(h,y+.005)],'Rubber','292a32')
+    for i in range(60):
+        a=i*tau/60
+        g.grid([[(t,r*cos(a+v+b),r*sin(a+v+b)) for b in [-.009,.009]] for t,r,v in
+                [(-.098,radius-.003,.068),(-.054,radius+.0008,.023),(0,radius+.0009,0),
+                 (.071,radius+.0008,.034),(.111,radius-.014,.084)]],'Rubber','07080b')
+    profile([(-.09,lip-.007),(.102,lip),(.126,lip),(.129,lip-.007),(.118,lip-.014),
+             (.036,lip-.022),(.02,.002)],'Rim','272831')
+    profile([(.126,lip),(.13,lip-.002),(.13,lip-.005)],'Rim',accent)
+    profile([(.054,.055),(.054,lip*.821),(.048,lip*.835)],'Rim','777982')
+    for f in [.43,.49,.72,.77,.818]:
+        profile([(.055,lip*f),(.055,lip*f+.002)],'Rim','a3a1a6')
+    for i in range(26):
+        for j in range(2):
+            a=tau*(i+.24*j)/26
+            r=lip*(.742-.096*j)
+            g.grid(lathe(.055,r*cos(a),r*sin(a),[(0,.005),(.001,.0001)],sides=6),'Rubber',felt)
+    # U-section arms, concave at the nave and kicked forward into the rim.
+    for i in range(d.spokes):
+        ang=tau*i/d.spokes
+        def spoke(f,u,side,lift=0):
+            r=blend(.041,lip-.009,f)
+            y=soft((f-.25)/.75)
+            sweep=.21*y if not classic else .013
+            a=ang+sweep+side*.142*y
+            half=(.029 if classic else .022 if not split else .019)-.013*sin(pi*f)+.012*(1-f)**3
+            if d.id=='flux':half=.022+.039*f
+            offset=half*u
+            return (.107+.018*y-.017*sin(pi*f)+lift,
+                    r*cos(a)-offset*sin(a),r*sin(a)+offset*cos(a))
+        for side in ([-1,1] if split else [0]):
+            path=[(-1,-.024),(-1,-.004),(-.83,0),(.83,0),(1,-.005),(1,-.024)]
+            g.grid([[spoke(t,u,side,lift) for u,lift in path] for t in seq(14)],'Rim',satin,(1,0,0))
+            g.grid([[spoke(t,u,side,.001) for u in [-.83,-.57 if not classic else .83]]
+                    for t in seq(12,.093,1)],'Rim',accent,(1,0,0))
+    profile([(.053,.078),(.105,.069),(.111,.063),(.112,.036),(.12,.032),(.121,.001)],'Rim','3a3d46',30)
+    profile([(.121,.031),(.124,.027),(.124,.023)],'Rim',accent,26)
+    for i in range(5):
+        a=tau*(i+.5)/5
+        g.grid(lathe(.112,.048*sin(a),.048*cos(a),[(0,.01),(.008,.009),(.009,.004)],sides=6),'Rim','b0b4b9')
+    return g
+
 def generate(d):
     glb=Export(d.paint)
     special=Special(d)
-    glb.node(glb.mesh('Shell',special.build()),'Shell')
+    shell=special.build()
     s=special.s
-    tyre=glb.mesh('Wheel',wheel(s,False))
+    # Calipers are unswept. Attach them to the upright rather than spinning
+    # them with the wheel mesh. Carrier points sit just behind the split rim.
+    brake=Build()
+    colour='f9ac1b' if d.id in ('volante','raptor','meridian','talon') else 'c9151f'
+    for i in [-1,0,1]:
+        brake.block((.071,.043*i,-.172+.008*abs(i)),(.023,.067,.061),'Trim',colour,.009,-.295*i)
+    brake.block((.084,0,-.171),(.004,.046,.008),'Trim','fff8df',.001)
+    caliper=glb.mesh('Caliper',brake)
+    glb.node(glb.mesh('Shell',shell),'Shell')
+    tyre=glb.mesh('Wheel',forged(s,d))
     for side in [-1,1]:
         for axle in [-1,1]:
             name='Tyre'+('F' if axle<0 else 'B')+('L' if side<0 else 'R')
+            glb.node(caliper,'Brake'+name[-2:],translation=[side*(s.w-.131),s.tyre,s.axle*axle],
+                rotation=[0,1,0,0] if side<0 else [0,0,0,1])
             glb.node(tyre,name,translation=[side*(s.w-.131),s.tyre,s.axle*axle],
                 rotation=[0,1,0,0] if side<0 else [0,0,0,1])
     glb.save('gt-'+d.id)

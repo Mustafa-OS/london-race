@@ -1,3 +1,7 @@
+.transfer{background:linear-gradient(0deg,#050912eb 0%,#060f2194 41%,#0000 81%),url('/art/streetlight.jpg') center/cover;justify-content:flex-start;align-items:flex-end;padding:6vh var(--gap)}
+.transfer small{display:flex;align-items:center;gap:1em;color:var(--accent);font-size:clamp(12px,1.3vw,19px);letter-spacing:.12em}
+.transfer strong{display:block;font-size:min(7.1vw,9.1vh);line-height:1.12;margin:.2em 0;letter-spacing:-.046em}
+.transfer p{font:600 clamp(13px,1.25vw,23px)/1.6 'Segoe UI',Arial,sans-serif;text-transform:none;white-space:pre-wrap}
 #calendar #outline{background:#131f2f;border:1px solid #ffffff21;border-radius:5px}
 #calendar #rounds button{font:750 clamp(16px,1.3vw,26px)/1.1 "Segoe UI",Arial,sans-serif;letter-spacing:-.026em;text-transform:none;margin-bottom:3px;padding:.96em 1.4em}
 #calendar #rounds button small{letter-spacing:.06em}
@@ -12,13 +16,14 @@ aside #placing{top:3.75vh;right:3.2vw;width:clamp(157px,14.5vw,272px);font:600 c
 #placing .leader span{margin-right:.58em;font-size:1.36em;letter-spacing:0}
 #order{list-style:none;margin:0;padding:0;position:relative;height:calc(8 * var(--row));color:#fff;border-radius:5px;overflow:hidden;background:linear-gradient(107deg,#08121de3,#101d2c82)}
 #order li{display:flex;align-items:center;height:var(--row);position:absolute;top:0;width:100%;border-bottom:1px solid #fff2;transition:transform .18s ease-out;padding:0 .72em;gap:.64em;font-variant-numeric:tabular-nums}
-#order li strong{font-weight:750;opacity:.8;font-size:.82em}
+#order li b{font-weight:600}
+#order li strong{font-weight:650;opacity:.8;font-size:.82em}
 #order li i{background:var(--livery);height:.8em;width:4px;transform:skew(-13deg)}
 #order li span{flex:1;text-align:right;font-size:.83em;opacity:.8}
 #order li.local{background:var(--accent);color:#101823;--livery:#101823;z-index:1}
-#driverTags>div{position:absolute;left:0;top:0;display:flex;align-items:stretch;font:650 clamp(11px,1vw,18px)/1.56 "Segoe UI",Arial,sans-serif;transform-origin:50% 100%;text-shadow:none;color:white;filter:drop-shadow(0 1px 3px #0003)}
+#driverTags>div{position:absolute;left:0;top:0;display:flex;align-items:stretch;font:600 clamp(11px,.93vw,17px)/1.56 "Segoe UI",Arial,sans-serif;transform-origin:50% 100%;text-shadow:none;color:white;filter:drop-shadow(0 1px 3px #0003)}
 #driverTags>div b{padding:0 .44em;color:#101d28;background:#f5fbff;border-radius:3px 0 0 3px;font-variant-numeric:tabular-nums}
-#driverTags>div span{padding:0 .58em;background:#101925c9;border-radius:0 3px 3px 0}
+#driverTags>div span{padding:0 .58em;letter-spacing:.01em;background:#101925c9;border-radius:0 3px 3px 0}
 #driverTags>div:after{content:'';position:absolute;top:calc(100% + 3px);left:50%;margin-left:-5px;border:5px solid transparent;border-top-color:#fff}
 aside #timing{background:none;min-width:0;left:3.6vw;top:3.5vh;padding:0;border:0;text-shadow:0 1px 7px #0a1429bd}
 #timing .done{display:flex;align-items:center;gap:.68em}

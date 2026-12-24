@@ -79,14 +79,15 @@ const opals=new WeakMap<T.MeshStandardMaterial,T.MeshStandardNodeMaterial>()
 export function patina(root:T.Object3D,theme='stone'){
  root.traverse(obj=>{
   if(!(obj instanceof T.Mesh))return
-  const light=obj.material
-  if(light.isMeshStandardMaterial&&light.emissive.getHex()&&!light.isNodeMaterial){
+  const light:T.MeshStandardMaterial=obj.material
+  if(light.isMeshStandardMaterial&&light.emissive.getHex()&&!(light instanceof T.NodeMaterial)){
    let bulb=opals.get(light)
    if(!bulb){
     bulb=new T.MeshStandardNodeMaterial()
     bulb.copy(light)
-    bulb.emissiveNode=vec3(light.emissive.r,light.emissive.g,light.emissive.b).mul(light.emissiveIntensity).mul(day.mul(-.987).add(1))
-    bulb.colorNode=mix(vec3(light.color.r,light.color.g,light.color.b),vec3(.161,.198,.24),day.mul(.84))
+    // Keep one shader across all lit glass colours, including distant LODs.
+    bulb.emissiveNode=uniform(light.emissive.clone().multiplyScalar(light.emissiveIntensity)).mul(day.mul(-.987).add(1))
+    bulb.colorNode=mix(uniform(light.color.clone()),vec3(.161,.198,.24),day.mul(.84))
     opals.set(light,bulb)
    }
    obj.material=bulb

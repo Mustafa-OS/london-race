@@ -29,7 +29,11 @@ import {loadError} from './ui/loadError'
 import {game,run} from './debug'
 import cameras from '../checks/cameras.json'
 import {racer} from './move/racer'
+import {controls} from './move/input'
+import {steering} from './move/pedals'
+import {touchControls} from './ui/touch'
 import './ui/timing.css'
+import './ui/compact.css'
 performance.setResourceTimingBufferSize(20000)
 function stage(label:string,percent:number){
  const bar=document.querySelector<HTMLProgressElement>('#loading')
@@ -47,8 +51,11 @@ async function start(){
  Object.assign(game,info(r))
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(58,1,.1,6000)
  function resize(){
-  r.setSize(innerWidth,innerHeight)
-  game.aspect=camera.aspect=innerWidth/innerHeight
+  // On mobile a canvas with its previous inline width can enlarge the
+  // layout viewport during rotation. Size from the root box instead.
+  const w=document.documentElement.clientWidth,h=document.documentElement.clientHeight
+  r.setSize(w,h,false)
+  game.aspect=camera.aspect=w/h
   camera.updateProjectionMatrix()
  }
  resize()
@@ -75,7 +82,8 @@ async function start(){
  const streamed=()=>Promise.all([wet.ready(),lamps.ready(),player.ready(),life.ready()])
  if(import.meta.env.DEV)Object.assign(game,{streamed})
  stage('Preparing the garage',81)
- const player=await racer(scene,camera,world,scripted?()=>driver.control?.()??testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:undefined)
+ const pad=steering(),physical=controls()
+ const player=await racer(scene,camera,world,scripted?()=>driver.control?.()??testInputs.shift()??{throttle:0,brake:0,steer:0,handbrake:false}:()=>pad.read(physical()))
  settings(air)
  addEventListener('keydown',e=>{
   if(e.code==='KeyB'&&!e.repeat&&state.screen==='drive')tip(player.cameraView())
@@ -92,13 +100,14 @@ async function start(){
   reset(path){life.reset(path);lamps.reset()},
   open:life.open
  })
+ touchControls(pad,race.recover,()=>tip(player.cameraView()))
  const studio=showroom(player,camera,race,map.getRoads)
  async function prepareVehicles(){
   if(game.backend!=='webgpu')return
   const [pier]=await Promise.all([piers.sample(),lamps.ready(),life.ready()])
   try{
    const plants=scene.children.filter(o=>o.name==='shrub'||o.name==='Wet grass')
-   await warm(r,scene,[...monuments.capsuleSamples,player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
+   await warm(r,scene,[...monuments.wheelSamples,scene.getObjectByName('Course markers')!,player.rigs.bike.root,pier,lamps.glassSample(),...plants,player.rigs.boat.root,...life.samples()])
   }finally{pier.geometry.dispose()}
  }
  const photos=location.search.includes('shots=1')

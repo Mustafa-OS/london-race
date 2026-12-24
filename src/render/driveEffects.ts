@@ -55,6 +55,8 @@ export async function vehicle(name:Model,design?:Design){
    const front=wheel.position.z<0
    const angle=Math.atan2(Math.sin(steer),Math.cos(steer)+wheel.position.x*Math.sin(steer)/(2*d.axle))
    wheel.rotation.set(front?spin:rear,front?angle:0,0,'YXZ')
+   // The caliper follows steering and wheel travel, but never the tyre spin.
+   if(wheel.children[1]?.name==='Fixed caliper')wheel.children[1].rotation.x=-wheel.rotation.x
   }
   project?.(c.angle)
   red.opacity=(braking?.65:.166)*(1+night.value*.91-day.value*.67)

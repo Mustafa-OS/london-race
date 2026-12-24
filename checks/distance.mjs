@@ -11,6 +11,27 @@ const wave=variant.match(/wave(\d+)/)?.[1]
 const climates=['sunset','clear','shower','midnight','shifting']
 const turns=plan?plan.split(',').map(Number):[]
 await inspect(label,async(page,shot)=>{
+ if(variant.includes('action'))await page.exposeFunction('cornerView',id=>shot(id,0))
+ if(variant.includes('profile'))await page.evaluate(()=>{
+  // Correlate first-use uploads and shader work with visible missed frames.
+  const g=window.__game
+  g.probe=[]
+  const instrument=(object,method,detail)=> {
+   const original=object[method]
+   object[method]=function(...args){
+    const stamp=performance.now(),out=original.apply(this,args)
+    const cost=performance.now()-stamp
+    if(cost>3||method==='createRenderPipeline')g.probe.push([g.race.elapsed.toFixed(3),method,Math.round(cost),detail?.(args[0])])
+    return out
+   }
+  }
+  instrument(GPUDevice.prototype,'createRenderPipeline',p=>p.label)
+  instrument(GPUDevice.prototype,'createBuffer',p=>p.size)
+  instrument(GPUDevice.prototype,'createShaderModule',p=>p.label)
+  instrument(GPUQueue.prototype,'submit')
+  instrument(g.race,'tick')
+  instrument(g.player,'update')
+ })
  const settings=await page.evaluate(async()=>{
   const g=window.__game
   g.applyQuality('normal')
@@ -50,6 +71,10 @@ await inspect(label,async(page,shot)=>{
    if(g.player.design.id!==garage[model].id)await g.player.select(garage[model])
    const line=survey(racePath(coursePath((await g.map.getRoads()).surface(),r),r.laps))
    const ai=pilot(line,g.player.car,...args)
+   if(window.cornerView){
+    const {signsFor}=await import('/src/render/bends.ts')
+    g.test.views=[76,...signsFor(line).filter(n=>n.i>153).slice(0,3).map(n=>line.metres[n.i]-29),line.total-32]
+   }
    g.test.ai=ai
    g.driver.control=()=>{
     const input=ai.control()
@@ -64,7 +89,7 @@ await inspect(label,async(page,shot)=>{
   await page.waitForFunction(()=>window.__game.race.elapsed<0&&window.__game.state.screen==='drive',null,{timeout:60000})
   console.log(name,details.track,details.car,new Date().toISOString())
   if(variant.includes('pictures'))await shot(name+'-start',1450)
-  const result=await page.evaluate(async(par)=>{
+  const result=await page.evaluate(async({par,name})=>{
    const g=window.__game,c=g.player.car,race=g.race,ai=g.test.ai
    const frames=[],samples=[],contacts=[],stalls=[],tasks=[],ranks=[],gaps=[],suspension=[]
    const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([Math.round(e.startTime),Math.round(e.duration)])})
@@ -72,6 +97,7 @@ await inspect(label,async(page,shot)=>{
    let collected=0,bursts=0,boostTime=0,activeBoost=false,opposition=0
    let stateChanges=0,over=0,peakStep=0,lastY=c.position.y,garage=0
    let last=0,before=0,next=0,progress=0,moving=0,hidden=false,reason=''
+   if(g.probe)g.probe.length=0
    const start=performance.now(),falls=c.falls
    while(g.state.screen!=='finish'){
     const now=await new Promise(requestAnimationFrame)
@@ -79,9 +105,14 @@ await inspect(label,async(page,shot)=>{
     if(now-start>(par*1.7+25)*1000){reason='timeout';break}
     if(g.state.screen!=='drive'&&g.state.screen!=='finish'){reason=g.state.screen;break}
     if(race.elapsed<0)continue
+    if(g.test.views?.length&&race.progress.metres>=g.test.views[0]){
+     const mark=g.test.views.shift()
+     void window.cornerView(name+'-at-'+Math.round(mark))
+    }
     if(last)frames.push(now-last)
     if(last&&now-last>34)stalls.push([+race.elapsed.toFixed(2),Math.round(now-last),race.progress.index])
     if(Math.abs(c.position.y-lastY)>.4)stateChanges++
+    if(g.probe&&Math.abs(c.position.y-lastY)>.15)g.probe.push([race.elapsed,'step',lastY,...c.position.toArray()])
     peakStep=Math.max(peakStep,Math.abs(c.position.y-lastY))
     lastY=c.position.y
     collected=Math.max(collected,c.boost.collected)
@@ -111,10 +142,10 @@ await inspect(label,async(page,shot)=>{
    }
    observer.disconnect()
    g.driver.control=undefined
-   return {reason,collected,bursts,boostTime,opposition,finished:g.state.screen==='finish',hidden,time:race.elapsed,frames,samples,contacts,stalls,tasks,
+   return {probe:g.probe,reason,collected,bursts,boostTime,opposition,finished:g.state.screen==='finish',hidden,time:race.elapsed,frames,samples,contacts,stalls,tasks,
     verticalSteps:stateChanges,peakStep,over,garage,falls:c.falls-falls,ranks,gaps,suspension,screen:g.state.screen,rank:race.place,metresDriven:Math.round(race.progress.metres),gates:race.progress.passed}
-  },details.par)
-  const {frames,samples,stalls,tasks,ranks,gaps,suspension,...brief}=result
+  },{par:details.par,name})
+  const {frames,samples,stalls,tasks,ranks,gaps,suspension,probe,...brief}=result
   const rates=summarise(frames)
   const record={...details,level,...brief,fps:+rates.fps.toFixed(2),low1:+rates.low1.toFixed(2),changes:ranks.filter((p,i)=>i&&ranks[i-1]!==p).length,hitches:stalls.length,slowest:Math.max(...frames),end:samples.at(-1)}
   console.log(JSON.stringify(record))

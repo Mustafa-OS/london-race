@@ -48,7 +48,7 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
     row.children[2].textContent=label.children[1].textContent=a.name
    }
    const d=a.metres-points
-   const gap=self?'':a.time<Infinity?'FLAG':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
+   const gap=self?'':a.time<Infinity?'Finished':Math.abs(d)<.5?'Level':(d>0?'+':'−')+Math.round(Math.abs(d))+' m'
    if(row.lastChild!.textContent!==gap)row.lastChild!.textContent=gap
   }
   return pos
@@ -73,7 +73,7 @@ export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>
    const h=Math.max(23,Math.min(37,innerWidth*.021))
    const initial=y
    for(let n=0;n<3&&occupied.some(p=>Math.abs(p.x-x)<w&&Math.abs(p.y-y)<h);n++)y-=h
-   if(y<innerHeight*.225&&Math.abs(x-innerWidth*.5)<innerWidth*.114)continue
+   if(y<innerHeight*(innerHeight<510?.35:.225)&&Math.abs(x-innerWidth*.5)<innerWidth*.114)continue
    if(y<innerHeight*.14||initial-y>2.1*h)continue
    occupied.push({x,y})
    label.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translate(-50%,-100%) scale('+Math.min(1,1.14-d*.0052)+')'
@@ -97,7 +97,7 @@ export function chargeGauge(hud:HTMLElement,b:Boost){
   const state=b.intensity>.15?'active':b.charge>0?'ready':'empty'
   if(state!==meter.dataset.mode){
    meter.dataset.mode=state
-   label.textContent=state==='active'?'Engaged':state==='ready'?'Hold Shift':'Collect ϟ'
+   label.textContent=state==='active'?'Engaged':state==='ready'?(matchMedia('(pointer:coarse)').matches?'Ready':navigator.getGamepads?.()[0]?'Hold RB':'Hold Shift'):'Collect ϟ'
   }
   bar.style.transform='scaleX('+b.charge/capacity+')'
  }

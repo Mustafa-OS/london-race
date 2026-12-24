@@ -1,3 +1,4 @@
+import {verge,type Margin} from './verge'
 import * as T from 'three/webgpu'
 import {parkedBike} from '../move/bike'
 import {bays,finishFor} from '../render/parked'
@@ -107,25 +108,11 @@ export function parking(scene:T.Scene,w:TileWorld,player:Pick<Player,'rigs'>){
  let nearby:Parked[]=[]
  let revision=-1,terrain=-1
  function refresh(){start.x=Infinity}
- let permit:((x:number,z:number)=>boolean)|undefined
+ let margin:Margin|undefined
  function reserve(course?:Point[]){
   refresh()
-  if(!course){permit=undefined;return}
-  const area=new Map<number,Point[]>()
-  const cell=(x:number,z:number)=>Math.floor(x/14)*65536+Math.floor(z/14)
-  for(let i=1;i<course.length;i++){
-   const [x,z]=course[i-1],[a,b]=course[i],n=Math.max(1,Math.ceil(Math.hypot(a-x,b-z)/2))
-   for(let j=0;j<=n;j++){
-    const u=x+(a-x)*j/n,v=z+(b-z)*j/n
-    for(let k=-1;k<=1;k++)for(let l=-1;l<=1;l++){
-     const id=cell(u,v)+k*65536+l
-     let bin=area.get(id)
-     if(!bin)area.set(id,bin=[])
-     bin.push([u,v])
-    }
-   }
-  }
-  permit=(x,z)=>!area.get(cell(x,z))?.some(([u,v])=>(u-x)**2+(v-z)**2<6.4**2)
+  margin=course?verge(course):undefined
+  return margin
  }
  function update(p:T.Vector3){
   if((p.x-start.x)**2+(p.z-start.z)**2<25&&w.loaded.size===revision&&terrain===w.terrainVersion)return
@@ -137,7 +124,7 @@ export function parking(scene:T.Scene,w:TileWorld,player:Pick<Player,'rigs'>){
   nearby=stock(w,p,167).filter(v=>!taken.has(v.id))
   for(const v of extras.values())if(!taken.has(v.id)&&v.position.distanceToSquared(p)<167**2)nearby.push(v)
   for(const v of saved.values())if(v.position.distanceToSquared(p)<167**2)nearby.push(v)
-  if(permit)nearby=nearby.filter(v=>v.mode==='boat'||permit!(v.position.x,v.position.z))
+  if(margin)nearby=nearby.filter(v=>v.mode==='boat'||margin!(v.position.x,v.position.z)>=6.4**2)
   nearby.sort((a,b)=>a.position.distanceToSquared(p)-b.position.distanceToSquared(p))
   for(const {position,angle,mode,id} of nearby){
    const bike=mode==='bike',boat=mode==='boat'

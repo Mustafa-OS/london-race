@@ -194,12 +194,12 @@ export async function surfaces(scene:T.Scene,world:TileWorld){
  tile.colorNode=block.select(mix(stone,sheet,coverage),glass.select(windowColor,stone))
  tile.normalNode=normal.add(mapped.mul(painted.select(0,.83))).transformDirection(cameraViewMatrix)
  tile.metalnessNode=metal.select(.55,film.select(.31,0))
- tile.roughnessNode=film.select(frame.mul(.5).add(.18),painted.select(.58,roughness))
+ tile.roughnessNode=film.select(frame.mul(.42).add(room.mul(.043).add(.287)),painted.select(.58,roughness))
  const falloff=ground.select(.27,.048)
  tile.emissiveNode=block.select(distantLamp.mul(artificial),lit.select(litRoom.mul(artificial),is(25).select(rgb.rgb.mul(2.2).mul(artificial),lamp.mul(falloff).mul(finish.add(.18)))))
  // Avoid a clipped fringe where sunlight hits a run of distant panes.
  const peak=max(max(output.r,output.g),output.b)
- const response=film.select(.768,is(25).select(0,.423))
+ const response=film.select(1.05,is(25).select(0,.423))
  tile.outputNode=vec4(output.rgb.div(peak.sub(.84).max(0).mul(response).add(1)),1)
  world.material=tile
  world.road=road

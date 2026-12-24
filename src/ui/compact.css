@@ -1,0 +1,155 @@
+#touch{display:none}
+#series{color:#d5dce9;font-size:clamp(12px,1.05vw,19px);font-weight:640;letter-spacing:.03em;white-space:pre;margin-right:auto;margin-left:2vw}
+#rounds [data-medal]::after{content:"";margin-left:auto;width:.55em;height:.55em;flex-shrink:0;transform:rotate(45deg);background:#b1bdc6;border:1px solid #08101a55}
+#rounds [data-medal=Gold]::after{background:#ffba25}
+#rounds [data-medal=Silver]::after{background:#ebeff7}
+#rounds [data-medal=Bronze]::after{background:#d18453}
+#calendar #trackName{width:120%}
+#trackRoute{white-space:normal}
+@media(max-height:690px){
+ #garage header,#calendar header{top:2vh}
+ #garage header button,#calendar header button{padding:10px 16px}
+ #chapter{font-size:11px}
+ #calendar #trackRoute{margin-bottom:1.7vh}
+ #garage h4{margin:1.3vh 0 1.4vh}
+ #garage .primary,#calendar .primary{padding:.85em 1.16em}
+ #specBars>div{margin:.8vh 0}
+ #paint{gap:.66vw}
+ #garage footer{bottom:2vh}
+ #garage footer>button{font-size:27px}
+ #forecast{padding:.42em .63em}
+ #startOptions{margin-top:1.8vh;padding-top:1.8vh}
+ #pause .panel{max-width:min(92vw,700px);font-size:14px;padding:18px 26px}
+ #pause p{line-height:1.42;font-size:13px;margin:9px 0}
+ #pause h2{margin:12px 0}
+ #pause label{padding:.31em 0}
+ #pause button{font-size:13px;margin-top:12px;padding:11px}
+ #pause details{margin-bottom:3px}
+ [data-view=finish] #standings div{padding:.4vh 0}
+ [data-view=finish] #result{font-size:30px}
+ [data-view=finish] .panel{font-size:14px}
+ [data-view=finish] .primary{margin:10px 0 0;padding:12px}
+}
+@media(max-height:510px) and (orientation:landscape){
+ :root{--gap:3.8vw}
+ #title .primary{min-width:195px;font-size:13px;padding:.85em 1em}
+ #title .signature,#spin span,#garage h4,.hero .kicker{display:none}
+ .navline{margin-top:1.1vh}
+ #featured{padding:10px 12px}
+ #featured b{font-size:15px}
+ #calendar #rounds button{padding:.76em 1em;font-size:14px}
+ #calendar #rounds button span small{font-size:11px}
+ #calendar #chapter,#calendar #awards small{font-size:9px}
+ #calendar #rounds{width:35%;top:15vh;bottom:4vh}
+ #calendar article{width:54%}
+ #calendar #trackName{font-size:min(4vw,6.5vh);margin:.28em 0 .09em}
+ #trackRoute,.specs p{font-size:12px}
+ #calendar #outline{height:20vh}
+ #calendar .raceChoice{margin-top:1.5vh}
+ #startOptions{margin-top:1vh;padding-top:1vh}
+ #startOptions button{font-size:11px}
+ #forecast{font-size:11px}
+ #catalogue button{padding:1.5vh 8px;gap:.5vh;flex-basis:16vw}
+ #catalogue small{font-size:9px}
+ #catalogue b{font-size:11px}
+ #specBars>div{font-size:11px}
+ #garage #carName{font-size:7vh}
+ #garage .primary{font-size:11px;margin-top:2.7vh}
+ #paint{margin-top:3vh;flex-wrap:nowrap;gap:.74vw}
+ #paint button{width:2.82vw;min-width:0}
+ #garage .specs{width:37vw}
+ #hud #placing{--row:4.3vh;font-size:clamp(9px,2.5vh,12px);width:15.8vw;right:2vw}
+ #hud #placing .leader{font-size:.8em}
+ #hud #order li{padding:0 .44em;gap:.38em}
+ #hud #notes{font-size:13px;top:2.4vh}
+ #hud #count{top:11vh}
+ #driverTags>div{font-size:9px}
+ #hud #timing{top:2vh}
+ #hud #timing #percent{font-size:27px}
+ #hud #timing #elapsed{font-size:15px}
+ #hud #timing #completed{margin-top:5px}
+ #hud #timing #towards,#hud #timing #remain{font-size:9px}
+ #hud #boost{font-size:10px;width:20vw}
+ #hud #hint{font-size:12px;padding:6px 10px}
+ #pause .panel{display:grid;grid-template-columns:1fr 1fr;gap:4px 15px;width:90vw}
+ #pause .panel>p,#pause .panel>.kicker{display:none}
+ #pause .panel h2{font-size:21px;grid-column:1/-1;margin-top:5px}
+ #pause .panel button{margin:0}
+ #pause details{align-self:center}
+ [data-view=finish] .panel{display:grid;grid-template-columns:1fr 1fr;column-gap:1.5em;width:88vw;max-width:800px}
+ [data-view=finish] #standings{grid-column:2;grid-row:1/8}
+ [data-view=finish] #standings div{padding:1.5vh 0}
+ [data-view=finish] #standings:empty{display:none}
+ [data-view=finish] #eventName{font-size:10px}
+ [data-view=finish] #cuts{font-size:10px}
+ [data-view=finish] .panel nav button{font-size:10px;padding:2px 4px}
+ [data-view=finish] #again{margin:0;padding:9px}
+}
+@media(pointer:coarse){
+ main{user-select:none;-webkit-user-select:none}
+ #hud,#game{touch-action:none}
+ #hud #keys,kbd,#hud #nearRace{display:none}
+ #touch{display:block;touch-action:none}
+ #touch>div{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:7px;bottom:max(4vh,env(safe-area-inset-bottom));z-index:3}
+ #touch button{font:750 clamp(11px,1.32vw,16px)/1 Arial;text-transform:uppercase;letter-spacing:.04em;touch-action:none;background:#0b1328ac;color:white;border:1px solid #ffffff61;border-radius:9px;padding:0;width:clamp(63px,9vw,96px);height:clamp(48px,13.4vh,90px);-webkit-tap-highlight-color:transparent}
+ #touch #steer{left:max(2vw,env(safe-area-inset-left))}
+ #touch #pedals{right:max(2vw,env(safe-area-inset-right))}
+ #steer button{font-size:38px;font-weight:500}
+ #pedals button:nth-child(-n+2){height:clamp(36px,8vh,54px)}
+ #hud:not([data-racing]) [data-pad=boost],#hud:not([data-racing]) #commands button:last-child{visibility:hidden}
+ #pedals [data-pad=gas]{color:var(--accent);border-color:currentColor}
+ #pedals [data-pad=boost]{color:#65f6ff}
+ #touch button.held{background:var(--accent);color:#0b1722}
+ #touch #commands{grid-template-columns:auto auto auto;top:2vh;bottom:auto;left:calc(50% - 85px)}
+ #commands button{width:auto;min-width:38px;height:32px;padding:0 9px;font-size:10px}
+ #hud #notes{top:calc(2vh + 35px);font-size:12px}
+ #hud #count{top:20vh}
+ #hud #guidance{bottom:calc(5vh + clamp(48px,13.4vh,90px));width:min(25vh,16vw)}
+ #hud #speed{bottom:calc(5vh + clamp(48px,13.4vh,90px) + clamp(36px,8vh,54px) + 7px);width:min(22vh,15vw)}
+ #hud #location{bottom:calc(6vh + 94px)}
+ #hud #place{font-size:15px}
+ #hud #hint{top:25vh}
+}
+@media(max-aspect-ratio:4/5){
+ #title,#garage{background:linear-gradient(#07111ad9,transparent 55%,#07111a99)}
+ #title .hero{top:10%;transform:none}
+ #title h1{font-size:16vw}
+ #title .navline{gap:5vw}
+ #title #competition{font-size:14px}
+ #title .signature{display:none}
+ #featured{right:5%;bottom:4vh}
+ #calendar header,#garage header{top:2vh}
+ #calendar header button,#garage header button{padding:10px}
+ #calendar header strong,#garage header strong{font-size:15px}
+ #calendar #rounds{top:10%;bottom:auto;width:90%;height:25%}
+ #calendar #rounds button{padding:.75em .95em}
+ #calendar article{top:37%;width:90%}
+ #calendar #trackName,#calendar #trackName.long{font-size:7.2vw;margin-top:.65em}
+ #calendar #forecast{font-size:12px;padding:.35em}
+ #trackRoute{font-size:12px;margin-bottom:1.5vh}
+ #calendar #outline{height:17vh}
+ #awards div{font-size:14px}
+ #awards div small{font-size:8px}
+ #startOptions{margin-top:1vh;padding-top:1vh}
+ #series{font-size:10px}
+ #garage .specs{top:10%;width:90vw}
+ #garage h4,#specBars,#spin span{display:none}
+ #garage #carName{font-size:8vw}
+ #garage #paint button{width:6vw}
+ #garage #spin{inset:45% 0 19%}
+ #garage .primary{margin-top:2vh}
+ #garage footer{bottom:2vh}
+ #garage footer>button{padding:0}
+ #hud #placing{width:27vw;font-size:10px;--row:18px;top:7vh}
+ #hud #order li{gap:.4em}
+ #hud #order li span{display:none}
+ #hud #timing{top:7vh}
+ #hud #towards{display:none}
+ #hud #notes{top:24vh}
+ #hud #boost{width:39vw;bottom:20.8vh;font-size:10px}
+ #hud #guidance{bottom:26vh;width:23vw}
+ #hud #speed{width:23vw;bottom:26vh}
+ #hud #count{top:30vh}
+ #hud #driverTags{display:none}
+ #pause .panel,[data-view=finish] .panel{min-width:0;width:92%;padding:16px}
+}

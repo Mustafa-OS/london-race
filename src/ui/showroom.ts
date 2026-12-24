@@ -18,7 +18,7 @@ const names=courses.map(r=>r.name)
 export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof events>,getRoads:()=>Promise<Roads>){
  const stage=document.createElement('div')
  stage.innerHTML=`
- <section data-view="loading" class="transfer" hidden><b class="bars"></b>Preparing grid</section>
+ <section data-view="loading" class="transfer" hidden><div><small><b class="bars"></b> Preparing grid</small><strong id="incoming"></strong><p id="startTip"></p></div></section>
  <section id="garage" data-view="garage" hidden>
   <header><strong><i class="bars"></i> Garage</strong><button id="leaveGarage">Back &nbsp; <kbd>Esc</kbd></button></header>
   <div class="specs">
@@ -31,7 +31,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   <footer><button id="previous" aria-label="Previous car">‹</button><nav id="catalogue"></nav><button id="next" aria-label="Next car">›</button></footer>
  </section>
  <section data-view="calendar" id="calendar" hidden>
-  <header><strong><i class="bars"></i> Race events</strong><button id="leaveGrid">Back &nbsp; <kbd>Esc</kbd></button></header>
+  <header><strong><i class="bars"></i> Race events</strong><span id="series"></span><button id="leaveGrid">Back &nbsp; <kbd>Esc</kbd></button></header>
   <nav id="rounds" aria-label="Choose a track"></nav>
   <article><select id="forecast" aria-label="Race weather"></select><small id="chapter"></small><h2 id="trackName"></h2><p id="trackRoute"></p>
    <canvas id="outline" aria-label="Route through London"></canvas>
@@ -173,11 +173,26 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   b.onclick=()=>circuit(i)
   $('rounds').append(b)
  }
+ function medalsWon(){
+  let complete=0,gold=0
+  for(const [i,r] of courses.entries()){
+   const best=race.best(r)
+   if(!best)continue
+   const win=medals(r).filter(t=>best>t).length
+   const label=['Gold','Silver','Bronze','Finished'][win]
+   const button=$('rounds').children[i] as HTMLElement
+   button.dataset.medal=label
+   button.title=label+' · '+timeString(best)
+   complete++
+   if(!win)gold++
+  }
+  $('series').textContent=complete?complete+' / '+courses.length+' finished   ·   '+gold+' gold':courses.length+' tracks'
+ }
  function openGrid(){
   if(!['title','drive','pause','finish'].includes(state.screen))return
   if(race.current)round=courses.indexOf(race.current)
   sky.value=($('weather') as HTMLSelectElement).value
-  previous=state.screen;show('calendar');label();void circuit(round)
+  previous=state.screen;show('calendar');medalsWon();label();void circuit(round)
   $('changeCar').hidden=!!race.current&&previous!=='finish'
  }
  addEventListener('resize',()=>{if(state.screen==='calendar')void circuit(round)})
@@ -199,8 +214,10 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
    if(e.code==='Enter'&&!(e.target instanceof HTMLButtonElement))void closeCars(true)
   }else if(state.screen==='calendar'){
    if(e.code==='Escape')show(previous)
-   if(e.code==='ArrowDown'||e.code==='ArrowUp')void circuit(round+(e.code==='ArrowDown'?1:-1))
-   if(e.code==='Enter'&&!(e.target instanceof HTMLButtonElement))launch.click()
+   if(e.code==='ArrowDown'||e.code==='ArrowUp'){
+    e.preventDefault();void circuit(round+(e.code==='ArrowDown'?1:-1))
+   }
+   if(e.code==='Enter'&&(!(e.target instanceof HTMLButtonElement)||$('rounds').contains(e.target))){e.preventDefault();launch.click()}
    if(e.code==='KeyG'&&!$('changeCar').hidden)openCars()
   }
  })
@@ -212,12 +229,12 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   const c=p.car
   const a=c.angle+(display?yaw:.538+.082*Math.sin(clock*.16))
   const narrow=camera.aspect<1.28
-  const dist=(display?7.37:7.28)*Math.max(1,p.design.l/2.295)*Math.max(1,1.62/camera.aspect)
+  const dist=(display?7.37:7.28)*Math.max(1,p.design.l/2.295)*Math.min(1.24,Math.max(1,1.62/camera.aspect))
   camera.position.set(Math.sin(a)*dist,display?zoom:1.042+.091*Math.sin(clock*.29),Math.cos(a)*dist).add(c.position)
   right.set(Math.cos(a),0,-Math.sin(a))
-  aim.copy(c.position).addScaledVector(right,-(narrow?.44:display?1.17:1.45))
-  aim.y+=display?.582:narrow?1.31:.948
+  aim.copy(c.position).addScaledVector(right,-(camera.aspect<.8?0:narrow?.44:display?1.17:1.45))
+  aim.y+=camera.aspect<.8?(display?1.43:1.91):display?.582:narrow?1.31:.948
   camera.lookAt(aim)
-  camera.fov=display?34:32.6;camera.updateProjectionMatrix()
+  camera.fov=camera.aspect<.8?Math.min(90,2*Math.atan(.34/camera.aspect)*180/Math.PI):display?34:32.6;camera.updateProjectionMatrix()
  }
 }

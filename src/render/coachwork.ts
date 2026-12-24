@@ -52,10 +52,10 @@ export function coated(source:T.MeshStandardMaterial,g:T.BufferGeometry,glass=fa
  }
  const m=new T.MeshPhysicalMaterial({
   name:source.name,color:source.color,vertexColors:source.vertexColors,side:source.side,
-  metalness:glass?.125:.513,roughness:glass?.083:.241,envMapIntensity:glass?1.126:1.418,
-  clearcoat:glass?.535:1,clearcoatRoughness:glass?.095:.091,clearcoatNormalMap:drizzle(),
+  metalness:glass?.125:.513,roughness:glass?.069:.207,envMapIntensity:glass?1.126:1.418,
+  clearcoat:glass?.535:1,clearcoatRoughness:glass?.082:.059,clearcoatNormalMap:drizzle(),
   clearcoatNormalScale:new T.Vector2(.24,.24),specularIntensity:glass?.65:1,
-  transparent:glass,opacity:glass?.532:1,depthWrite:!glass
+  transparent:glass,opacity:glass?.648:1,depthWrite:!glass
  })
  if(glass){
   m.forceSinglePass=true
@@ -84,16 +84,29 @@ export async function coachwork(name:Model,design?:Design){
  if(!cached.has(key))cached.set(key,loader.loadAsync('/art/'+key+'.glb').then(g=>g.scene).catch(e=>{cached.delete(key);throw e}))
  const raw=(await cached.get(key)!).clone(),low=new T.Group(),body=new T.Group()
  const shell=raw.getObjectByName('Shell')!,lamp:T.MeshStandardMaterial[]=[]
- const wheels:T.Group[]=[]
+ const wheels:T.Group[]=[],brakes=new Map<string,T.Object3D>()
+ for(const o of raw.children)if(o.name.startsWith('Brake'))brakes.set(o.name.slice(-2),o)
  const d=design?buildSpec(design):dimensions[name]
  for(const o of [...raw.children]){
+  if(o.name.startsWith('Brake'))continue
   if(o.name.startsWith('Park')){low.add(o);continue}
   if(o.name.startsWith('Tyre')){
    const hub=new T.Group()
    hub.name='Axle'+o.name.slice(4)
    hub.position.copy(o.position)
    o.position.setScalar(0)
-   hub.add(o);wheels.push(hub)
+   hub.add(o)
+   const brake=brakes.get(o.name.slice(-2))
+   if(brake){
+    const upright=new T.Group()
+    // Meshopt folds the centre of a single primitive into its translation.
+    // Keep the offset to the axle or the brake disappears inside the hub.
+    brake.position.sub(hub.position)
+    upright.name='Fixed caliper'
+    upright.add(brake)
+    hub.add(upright)
+   }
+   wheels.push(hub)
   }else body.add(o)
  }
  for(const part of [body,...wheels]){
@@ -113,7 +126,10 @@ export async function coachwork(name:Model,design?:Design){
     m.roughness=.23
    }
    if(m.name==='Amber')m.emissiveIntensity=.687
-   if(m.name==='Chrome'||m.name==='Rim')m.envMapIntensity=1.256
+   if(m.name==='Chrome'||m.name==='Rim'){
+    m.envMapIntensity=m.name==='Rim'?1.015:1.147
+    if(design&&m.name==='Rim')m.roughness=.298
+   }
   })
  }
  for(const sign of [-1,1]){

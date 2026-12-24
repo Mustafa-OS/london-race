@@ -49,7 +49,7 @@ export function settings(air:ReturnType<typeof climate>){
  </svg><b id="gear">1</b><b id="mph">0</b><small>MPH</small></div>
  <div id="hint"></div><div id="keys"><kbd>T</kbd> Events &nbsp; <kbd>G</kbd> Garage &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>Esc</kbd> Pause</div></section>`
  document.body.append(ui)
- const play=()=>{sound();state.started=true;show('drive');tip('WASD to drive  ·  Space to drift  ·  T for races')}
+ const play=()=>{sound();state.started=true;show('drive');tip(matchMedia('(pointer:coarse)').matches?'Hold Gas to drive':'WASD to drive  ·  Space to drift  ·  T for races')}
  $('play').onclick=play
  $('options').onclick=()=>show('pause')
  const back=()=>show(state.started?'drive':'title')

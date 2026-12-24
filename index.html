@@ -6,12 +6,17 @@
 <meta name="description" content="Take on seven rivals in twelve original sports cars. Race the streets of London from Westminster Bridge to the City in sunshine, sunset or rain.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230b1420'/%3E%3Cpath fill='%23eaff44' d='M8 9h5L8 23H3zm8 0h5l-5 14h-5zm8 0h5l-5 14h-5z'/%3E%3C/svg%3E">
 <title>London Race</title>
+<meta property="og:title" content="London Race">
+<meta property="og:description" content="Race seven rivals through central London. Choose a car, pick a route and charge your boost.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://london-race-apex.captivatingcrumb128.chatgpt.site/art/streetlight.jpg">
+<link rel="preload" href="/art/streetlight.jpg" as="image" fetchpriority="high">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1420;color:#fff;font:16px system-ui;overflow:hidden}
-canvas{display:block}#game{filter:contrast(1.105) saturate(1.135)}
+canvas{display:block}#game{position:fixed;inset:0;width:100%;height:100%;filter:contrast(1.105) saturate(1.135)}
 button{cursor:pointer;padding:14px 25px;border:none;font:inherit;font-weight:700}
 #load{position:absolute;z-index:8;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:6vh 6vw 9vh;
-background:linear-gradient(0deg,#050a14f5,#08122159 44%,#16243705),linear-gradient(90deg,#0a1524df,#0c172644 58%,transparent),var(--cover,linear-gradient(150deg,#395366,#372835)) center/cover}
+background:linear-gradient(0deg,#050a14f5,#08122159 44%,#16243705),linear-gradient(90deg,#0a15248c,#0c17261c 54%,transparent),url('/art/streetlight.jpg') center/cover,#141e32}
 #load b{font:italic 1000 min(10.8vh,10vw)/.92 'Arial Black',Arial,sans-serif;letter-spacing:-.07em;text-transform:uppercase;transform:scaleX(.85);transform-origin:left;margin-left:-.06em}
 #load em{color:#eaff44}
 #load small{letter-spacing:.2em;text-transform:uppercase;font-weight:650}
@@ -21,6 +26,7 @@ background:linear-gradient(0deg,#050a14f5,#08122159 44%,#16243705),linear-gradie
 #load progress::-webkit-progress-bar{background:#ffffff30}#load progress::-webkit-progress-value{background:#eaff44;transition:width .27s}
 #load button{color:#111;background:#eaff44;margin-top:22px;align-self:flex-start}
 #load small{margin-bottom:1.5rem}
+@media(orientation:portrait){#load{background-position:69% 50%}}
 </style></head>
 <body><canvas id="game"></canvas>
 <div id="load" role="status"><small>Central London &nbsp; / &nbsp; Street series</small>

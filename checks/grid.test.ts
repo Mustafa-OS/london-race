@@ -22,6 +22,11 @@ test('each sports chassis has a sealed shell, rolling stock, glazing and its own
    expect(Math.abs(x)).toBeCloseTo(d.w-.131)
    expect(Math.abs(z)).toBeCloseTo(d.axle)
    expect(y).toBeCloseTo(d.r)
+   const brake=nodes.find(b=>b.getName()==='Brake'+o.getName().slice(-2))!
+   const [bx,by,bz]=brake.getTranslation()
+   expect(Math.abs(bx-x)).toBeGreaterThan(.05)
+   expect(Math.hypot(by-y,bz-z)).toBeGreaterThan(d.r*.41)
+   expect(Math.hypot(by-y,bz-z)).toBeLessThan(d.r*.61)
   }
   const box=getBounds(root.listScenes()[0])
   expect(box.min[1],d.id).toBeCloseTo(0,2)

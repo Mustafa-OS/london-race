@@ -8,7 +8,7 @@ export const lancaster={tower:false,start:-117,stop:.21,high:14.78,low:14.87,wid
 const sections:{tower:boolean,start:number,stop:number,high:number,low:number,width:number,skew?:number}[]=[
  lancaster,
  {tower:false,start:-125,stop:-148,high:8.9484,low:8.47,width:12.36},
- {tower:false,start:125,stop:220,high:8.6634,low:6.28,width:12.36},
+ {tower:false,start:125,stop:225.4,high:8.6634,low:6.12,width:12.36},
  {tower:true,start:-163,stop:-232,high:11.4069,low:10.17,width:8.65,skew:-12.72},
  {tower:true,start:158,stop:174,high:10.1874,low:9.83,width:8.65}
 ]
@@ -75,15 +75,51 @@ export function ramps(material:T.Material,wet:T.Material){
    }
   }
   const length=Math.abs(r.start-r.stop)
+  // The two-lane Palace approach is offset three metres towards the
+  // Embankment. Fan its kerbs into the deck before the cycle separators.
+  const fan=!r.tower&&r.stop<0
   const kerb=r.width-(r.tower?2.86:3.15)
-  strip(-kerb,kerb,0,0,0x1c1c21)
+  const edgeAt=(sign:number,t:number)=>sign*kerb+(sign*(5-kerb)-3.016)*t
+  const edgePaint=0xf36956
+  function taper(sign:number,u:number,v:number,h:number,k:number,col:number,walk=false){
+   const i=pos.length/3
+   for(const t of [0,1]){
+    const a=edgeAt(sign,t)
+    vertex(t,a-sign*u,h,col)
+    vertex(t,walk?sign*r.width:a-sign*v,k,col)
+   }
+   indices.push(i,i+1,i+2,i+1,i+3,i+2)
+  }
+  if(fan){
+   const i=pos.length/3
+   for(const t of [0,1])for(const sign of [-1,1])vertex(t,edgeAt(sign,t),0,0x1c1c21)
+   indices.push(i,i+1,i+2,i+1,i+3,i+2)
+   // Leave the two new lanes undivided through the flare.
+   for(let j=0;j<4;j++){
+    const k=pos.length/3
+    for(const t of [(j*6+.57)/length,(j*6+2.92)/length]){
+     for(const u of [-.064,.064])vertex(t,-3.016*t+u,.018,0xddd9cf)
+    }
+    indices.push(k,k+1,k+2,k+1,k+3,k+2)
+   }
+  }else strip(-kerb,kerb,0,0,0x1c1c21)
   for(const sign of [-1,1]){
    const a=sign*kerb,b=sign*r.width
-   strip(a,b,.14,.14,0x524940)
-   strip(a,a,0,.14,0x807465)
+   if(fan){
+    taper(sign,0,0,.14,.14,0x524940,true)
+    taper(sign,0,0,0,.14,0x807465)
+    taper(sign,.1,.2,.018,.018,edgePaint)
+    taper(sign,.31,.41,.018,.018,edgePaint)
+   }else{
+    strip(a,b,.14,.14,0x524940)
+    strip(a,a,0,.14,0x807465)
+   }
    strip(b,b,.14,-8,0x756051)
-   strip(a-sign*.1,a-sign*.2,.018,.018,0xccb598)
-   strip(a-sign*.31,a-sign*.41,.018,.018,0xccb598)
+   if(!fan){
+    const paint=r.tower?0xccb598:edgePaint
+    strip(a-sign*.1,a-sign*.2,.018,.018,paint)
+    strip(a-sign*.31,a-sign*.41,.018,.018,paint)
+   }
    const edge=b-sign*.24
    const count=Math.ceil(length/2.93)
    for(let i=0;i<count;i++){
@@ -110,12 +146,13 @@ export function ramps(material:T.Material,wet:T.Material){
      block(edge,.598,1.52,1.58,0x807465,s,p)
     }
    }
-   if(!r.tower){
+   if(!r.tower&&!fan){
     for(const l of [3.22,6.57])for(let x=1;x<length-3;x+=6){
      strip(sign*(l-.06),sign*(l+.06),.019,.019,0xddd9cf,x/length,(x+2.35)/length)
     }
    }
   }
+  if(fan)continue
   const n=Math.round(Math.abs(r.stop-r.start)/6)
   for(let i=0;i<n;i++)strip(-.07,.07,.02,.02,0xafa999,(i+.26)/n,(i+.74)/n)
  }
