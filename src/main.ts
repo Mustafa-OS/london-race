@@ -189,6 +189,7 @@ async function start(){
   player.grip(air.update(Math.min(.12,dt),state.screen==='drive',false,race.online?.elapsed))
   const countdown=race.tick(dt)
   const active=state.screen==='drive'||at!==undefined
+  if(!active&&player.gaze.blend)player.resetLook()
   if(at!==undefined){
    const x=-35+102*Math.cos(at*.286)
    player.car.position.set(x,world.heightAt(x,-8),-8+(x+35)*.019)

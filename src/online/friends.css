@@ -12,7 +12,7 @@
  #title #featured,#title .ignition #friends::before{display:none}
  #title .launchKeys{flex-wrap:wrap;justify-content:center;left:4%;right:4%;gap:.55em .85em;padding:.7em;font-size:12px}
 }
-@media(max-width:900px){#title .ignition button{font-size:clamp(11px,1.62vw,14px)}}
+@media(max-width:900px){#title .launchKeys{gap:.65em;font-size:clamp(10px,1.51vw,13px)}#title .ignition button{font-size:clamp(11px,1.62vw,14px)}}
 .friends{--paper:#f4f6fb;--face:"Bahnschrift","Segoe UI",sans-serif;
  display:grid;place-items:center;background:linear-gradient(108deg,#04152d99,#192c3940);backdrop-filter:blur(15px);pointer-events:auto;font:550 clamp(14px,1.1vw,23px)/1.24 var(--face)}
 .privateGrid{width:min(81vw,1300px);position:relative;max-height:94vh;overflow:auto;scrollbar-width:thin;padding:4px}

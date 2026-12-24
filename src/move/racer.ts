@@ -1,6 +1,7 @@
 import * as T from 'three/webgpu'
 import {Car} from './car'
 import {fixed} from './loop'
+import {mouseLook} from './freeLook'
 import {chase} from './chaseCamera'
 import {tread} from '../render/rubber'
 import {controls} from './input'
@@ -13,6 +14,7 @@ import {garage,commission,finishOptions,type Design} from '../game/garage'
 
 export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileWorld,read=controls()){
  const car=new Car(world),model=new T.Group()
+ const look=mouseLook(document.querySelector<HTMLCanvasElement>('#game')!,()=>document.body.dataset.screen==='drive')
  const streaks=tread(scene,car)
  let design=garage.find(d=>d.id===localStorage.getItem('lr.chassis'))??garage[0]
  const load=(d:Design)=>vehicle('sport',d)
@@ -39,6 +41,7 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
   if(car.speed||input.throttle||input.boost||car.throttle||braking||car.steer||input.steer||car.longitudinal||car.lateral)car.step(input)
  })
  function restart(){
+  look.reset()
   pan=0;rear=braking=false
   car.clearMotion()
   car.tune=commission(design,wet)
@@ -80,7 +83,8 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
  return {car,model,rigs,ready,select,paint,save,restart,
   get mode(){return design.exhaust==='none'?'electric' as const:'sport' as const},
   get wet(){return wet},get design(){return design},get colour(){return colour},get braking(){return braking},
-  cameraView(){view=(view+1)%4;return ['Chase','High chase','Bonnet','Bumper'][view]},
+  resetLook:look.reset,get gaze(){return look.pose},
+  cameraView(){look.reset();view=(view+1)%4;return ['Chase','High chase','Bonnet','Bumper'][view]},
   grip(value:number){
    if(Math.abs(value-wet)<.001)return
    wet=value;car.tune=commission(design,wet)
@@ -92,7 +96,7 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
    model.rotation.y=car.angle
    rig.update(car,dt,braking)
    streaks(design,dt)
-   chase(camera,car,dt,Number(prefs.camera),pan,rear,true,view,gridTime)
+   chase(camera,car,dt,Number(prefs.camera),pan,rear,true,view,gridTime,look.update(gridTime!==undefined?1/60:dt))
   }
  }
 }

@@ -24,7 +24,7 @@ export function settings(air:ReturnType<typeof climate>){
  const ui=document.createElement('main')
  ui.innerHTML=`
  <section id="title" data-view="title">
- <div class="launchKeys"><span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Brake</span><span><kbd>A D</kbd> Steer</span><span><kbd>Space</kbd> Drift</span><span><kbd>Shift</kbd> Boost</span><span><kbd>X</kbd> Recover</span></div>
+ <div class="launchKeys"><span><kbd>W</kbd> Gas</span><span><kbd>S</kbd> Brake</span><span><kbd>A D</kbd> Steer</span><span><kbd>Space</kbd> Drift</span><span><kbd>Shift</kbd> Boost</span><span><kbd>X</kbd> Recover</span><span><kbd>Drag</kbd> Look around</span></div>
  <div class="ignition">
  <h1 aria-label="London Race"><svg class="wordmark" viewBox="0 0 428 155"><use href="#london-race"/></svg></h1>
  <nav aria-label="Start">
@@ -48,7 +48,7 @@ export function settings(air:ReturnType<typeof climate>){
  <h2>Settings</h2><label>Weather <select id="weather">${weatherKeys.map(k=>'<option value="'+k+'">'+conditions[k].label+'</option>').join('')}</select></label><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
  ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
  <details><summary>Driving controls</summary>
- <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Q and C to look sideways · V or R3 to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Off track for over 5 seconds returns you to last place.</p></details>
+ <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Drag the mouse to look around and up · Release to centre<br>Q and C to look sideways · V or R3 to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Off track for over 5 seconds returns you to last place.</p></details>
  <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. People by Quaternius. <a href="/credits.txt" style="color:inherit" target="_blank" rel="noopener">Full credits and licences</a>.</p></details>
  </div>
  </div></section>
@@ -82,7 +82,7 @@ export function settings(air:ReturnType<typeof climate>){
  hints()
  addEventListener('gamepadconnected',hints);addEventListener('gamepaddisconnected',hints)
  addEventListener('resize',hints)
- const play=()=>{sound();state.started=true;show('drive');tip(matchMedia('(pointer:coarse)').matches?'Hold Gas to drive':'WASD to drive  ·  Space to drift  ·  T for races')}
+ const play=()=>{sound();state.started=true;show('drive');tip(matchMedia('(pointer:coarse)').matches?'Hold Gas to drive':'WASD to drive  ·  Drag to look around  ·  T for races')}
  $('play').onclick=play
  $('options').onclick=()=>show('pause')
  const back=()=>show($('resume').dataset.return??(state.started?'drive':'title'))

@@ -104,7 +104,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   $('incoming').closest<HTMLElement>('.transfer')!.style.setProperty('--photo','url(/art/circuit-'+(courses.indexOf(r)+1)+'.jpg)')
   $('startTip').textContent=matchMedia('(pointer:coarse)').matches?'Hold Gas to drive   ·   Collect ϟ for boost':
    navigator.getGamepads?.()[0]?'RT Accelerate   ·   LT Brake   ·   A Drift   ·   RB Boost':
-   'WASD or arrows to drive   ·   Space to drift   ·   Shift to boost'
+   'WASD or arrows to drive   ·   Space to drift   ·   Shift to boost   ·   Drag to look around'
   show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset(true)
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
