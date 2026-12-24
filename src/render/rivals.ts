@@ -128,7 +128,7 @@ export function rivals(scene:T.Scene,player:Car){
   const d=depth+.017,share=Math.min(.48,d*.44)
   const give=player.displace(nx*share,nz*share)?share:0
   shiftBody(s,a,-nx*(d-give),-nz*(d-give))
-  player.hit(closing,side,'rival')
+  player.hit(closing,side,'rival',hit.forward)
   player.speed=hit.playerSpeed
   a.speed=hit.rivalSpeed
   if(closing>1.2){

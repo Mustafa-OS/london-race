@@ -21,11 +21,11 @@ export class Car implements Vehicle{
  lateral=0
  throttle=0
  boost=new Boost()
- impact={id:0,strength:0,time:-Infinity,side:0,source:'wall'}
- hit(speed:number,side:number,source:'rival'|'wall'){
+ impact={id:0,strength:0,time:-Infinity,forward:1,side:0,source:'wall'}
+ hit(speed:number,side:number,source:'rival'|'wall',forward=this.speed>=0?1:-1){
   const time=performance.now()
   if(speed<1.4||time-this.impact.time<180&&speed<this.impact.strength*20)return
-  this.impact={id:this.impact.id+1,time,side,strength:Math.min(1,speed/14),source}
+  this.impact={id:this.impact.id+1,time,side,strength:Math.min(1,speed/14),forward,source}
  }
  // Only resolve a contact into free space. When boxed in the opponent
  // must yield instead of shoving the player through a building or rail.

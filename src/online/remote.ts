@@ -96,7 +96,7 @@ export function remoteCars(parent:T.Group,player:Car){
      const push=Math.min(.38,hit.depth*.56+.01)
      player.displace(hit.nx*push,hit.nz*push)
      player.speed=hit.playerSpeed
-     player.hit(hit.closing,hit.side,'rival')
+     player.hit(hit.closing,hit.side,'rival',hit.forward)
     }
    }
    c.longitudinal=dt?(c.speed-old)/dt:0

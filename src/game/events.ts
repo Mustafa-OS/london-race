@@ -306,7 +306,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   opponents.update(s,elapsed,progress.metres)
   const gain=elapsed>=0&&charges.collect(progress.index,here(),progress.wrong)?c.boost.add():undefined
   pickUps.show(s,charges,progress.index,elapsed,gain)
-  gauge(elapsed>=-.8,elapsed,gain)
+  gauge(elapsed>=-.8,elapsed,gain,player.braking)
   place=tower.update(progress.metres,over?elapsed:Infinity,online)
   $('count').textContent=online?.room.phase==='loading'?'Ready':elapsed<0?String(Math.min(3,Math.ceil(-elapsed))):elapsed<.8?'Go':''
   $('elapsed').textContent=timeString(elapsed)

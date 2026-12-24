@@ -1,3 +1,5 @@
+import type {Pack} from '../game/pack'
+import {garage} from '../game/garage'
 import type {Car} from '../move/car'
 import {transmission} from './powertrain'
 
@@ -5,6 +7,19 @@ const names=['idle','v8','v12','motor','spray','skid','impact','boost'] as const
 type Effect=typeof names[number]
 type Loop={level:GainNode,source:AudioBufferSourceNode}
 const clamp=(x:number)=>Math.min(1,Math.max(0,x))
+
+// Positive pan to the driver's right. A closing car rises in pitch.
+// Use relative velocity, so cruising together does not shift the engine.
+export function passing(car:Pick<Car,'angle'|'position'|'velocity'>,r:Pick<Pack[number],'x'|'z'|'angle'|'speed'>){
+ const dx=r.x-car.position.x,dz=r.z-car.position.z
+ const dist=Math.max(1,Math.hypot(dx,dz))
+ const pan=(dx*Math.cos(car.angle)-dz*Math.sin(car.angle))/dist
+ const closing=((car.velocity.x+Math.sin(r.angle)*r.speed)*dx+
+  (car.velocity.z+Math.cos(r.angle)*r.speed)*dz)/dist
+ const doppler=343/(343-Math.max(-60,Math.min(60,closing)))
+ const level=clamp(1-dist/43)**2*(.09+.19*clamp(Math.abs(r.speed)/20))
+ return {pan:pan*.92,doppler,level}
+}
 
 // A single bank is shared between all twelve cars. Only the first user
 // gesture starts a context and requests the recordings.
@@ -40,7 +55,40 @@ export function raceAudio(ctx:AudioContext,output:GainNode){
   loop.level.gain.setTargetAtTime(gain,ctx.currentTime,.043)
   loop.source.playbackRate.setTargetAtTime(rate,ctx.currentTime,.066)
  }
- return (car:Car,engine:string,wet:number,on:boolean,brake:boolean)=>{
+ const voices=new Map<number,Loop&{key:Effect,pan:StereoPannerNode}>()
+ function nearby(car:Car,pack?:Pack){
+  const t=ctx.currentTime
+  for(let i=0;i<7;i++){
+   const r=pack?.[i]
+   const mix=r&&r.metres>=0&&r.time===Infinity?passing(car,r):null
+   let loop=voices.get(i)
+   if(!mix?.level||!r){
+    loop?.level.gain.setTargetAtTime(0,t,.082)
+    continue
+   }
+   const engine=garage[r.model].engine
+   const key=engine.includes('motor')?'motor':engine==='V8'?'v8':'v12'
+   if(!loop||loop.key!==key){
+    const data=buffers.get(key)
+    if(!data)continue
+    if(loop){
+     loop.level.gain.setTargetAtTime(0,t,.027);loop.source.stop(t+.2)
+    }
+    const source=ctx.createBufferSource(),pan=ctx.createStereoPanner(),level=ctx.createGain()
+    source.loop=true;source.buffer=data;level.gain.value=0
+    source.connect(level).connect(pan).connect(output)
+    source.start(t,((i+1)*.373%1)*data.duration)
+    loop={source,level,pan,key}
+    voices.set(i,loop)
+   }
+   const pitch=key==='motor'?.34+Math.abs(r.speed)*.019:.62+Math.abs(r.speed)*.026
+   loop.source.playbackRate.setTargetAtTime(pitch*mix.doppler,t,.06)
+   loop.level.gain.setTargetAtTime(mix.level*(key==='motor'?.58:1),t,.068)
+   loop.pan.pan.setTargetAtTime(mix.pan,t,.048)
+  }
+ }
+ return (car:Car,engine:string,wet:number,on:boolean,brake:boolean,pack?:Pack)=>{
+  nearby(car,on?pack:undefined)
   const electric=engine.toLowerCase().includes('electric')||engine.toLowerCase().includes('motor')
   const t=ctx.currentTime,v=Math.abs(car.speed),mode=electric?'electric':'sport'
   const {rpm,load,cut}=gears(t,car.speed,mode,car.throttle,car.slip)

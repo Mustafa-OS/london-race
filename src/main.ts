@@ -1,3 +1,4 @@
+import {contactSparks} from './render/impact'
 import {friendRaces} from './online/friends'
 import {resultCamera} from './ui/podium'
 import {climate,shower} from './render/climate'
@@ -152,6 +153,7 @@ async function start(){
  scene.matrixAutoUpdate=false
  scene.matrixWorldAutoUpdate=false
  const present=finish(r,scene,camera)
+ const sparks=contactSparks(scene,player.car)
  const probe=localLight(r,world,scene)
  let view:number[]|undefined
  let interiorShot:(()=>void)|undefined
@@ -217,7 +219,7 @@ async function start(){
     hud(car.speed,player.design.name,place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''),player.mode,car.throttle,car.slip)
    }
    mixSound(car.speed,player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
-   mixRace(car,player.design.engine,player.wet,active&&prefs.sound,player.braking)
+   mixRace(car,player.design.engine,player.wet,active&&prefs.sound,player.braking,race.current?race.pack:undefined)
    if(active&&prefs.sound)mixStreet(car,life.cars,true,camera)
   }
   if(world.expanded&&!active)bays.update(camera.position)
@@ -228,6 +230,7 @@ async function start(){
   monuments.update(dt,camera.position,state.started||photos)
   city(camera.position)
   light(camera.position)
+  sparks(step,active&&!countdown)
   showerPass(camera.position,player.car.velocity,active?step:state.screen==='title'?Math.min(dt,.067):0)
   scene.updateMatrixWorld()
   if(active&&race.current){camera.updateMatrixWorld();race.project(camera)}

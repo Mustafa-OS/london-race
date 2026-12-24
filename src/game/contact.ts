@@ -34,5 +34,5 @@ export function overlap(a:Body,b:Body){
  const drag=Math.min(3.4,closing*.17)*(1-Math.abs(forwardA))
  const playerSpeed=Math.max(-7,Math.min(30,a.speed+push*forwardA-Math.sign(a.speed)*drag))
  const rivalSpeed=Math.max(0,Math.min(30,b.speed-push*forwardB-drag))
- return {depth,nx,nz,closing,playerSpeed,rivalSpeed,side:nx*ac-nz*as}
+ return {depth,nx,nz,closing,forward:-forwardA,playerSpeed,rivalSpeed,side:nx*ac-nz*as}
 }

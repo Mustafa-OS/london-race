@@ -118,8 +118,12 @@ export function chargeGauge(hud:HTMLElement,b:Boost){
  hud.append(meter)
  const caption=meter.querySelector('strong')!
  let until=-Infinity
+ const touch=matchMedia('(pointer:coarse)')
+ const gauge=meter.querySelector('div')!
+ gauge.setAttribute('role','meter');gauge.setAttribute('aria-label','Boost seconds')
+ gauge.setAttribute('aria-valuemin','0');gauge.setAttribute('aria-valuemax',String(capacity))
  const label=meter.querySelector('span')!,bar=meter.querySelector('u')!
- return (visible:boolean,elapsed=0,gain?:number)=>{
+ return (visible:boolean,elapsed=0,gain?:number,braking=false)=>{
   meter.hidden=!visible
   if(!visible){until=-Infinity;return}
   if(gain!==undefined){
@@ -130,10 +134,12 @@ export function chargeGauge(hud:HTMLElement,b:Boost){
    until=Infinity;caption.textContent='Boost';meter.classList.remove('charged')
   }
   const state=b.active?'active':b.charge>0?'ready':'empty'
-  if(state!==meter.dataset.mode){
-   meter.dataset.mode=state
-   label.textContent=state==='active'?'Engaged':state==='ready'?(matchMedia('(pointer:coarse)').matches?'Ready':navigator.getGamepads?.()[0]?'Hold RB':'Hold Shift'):'Collect ϟ'
-  }
+  if(state!==meter.dataset.mode)meter.dataset.mode=state
+  const time=(Math.ceil(b.charge*10)/10).toFixed(1)
+  if(gauge.getAttribute('aria-valuenow')!==time)gauge.setAttribute('aria-valuenow',time)
+  const message=state==='active'?time+' s':state==='ready'?braking?'Release brake':
+   touch.matches?'Hold boost':navigator.getGamepads?.()[0]?'Hold RB':'Hold Shift':'Collect ϟ'
+  if(label.textContent!==message)label.textContent=message
   bar.style.transform='scaleX('+b.charge/capacity+')'
  }
 }

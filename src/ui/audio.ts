@@ -1,3 +1,4 @@
+import type {Pack} from '../game/pack'
 import {raceAudio} from './raceAudio'
 let effects:ReturnType<typeof raceAudio>
 import {vehicleSound,type Source} from './powertrain'
@@ -49,8 +50,8 @@ export function mixSound(speed:number,kind:Source,on:boolean,throttle=0,brake=0,
 }
 
 let x=Infinity,z=Infinity,bank=0,park=false
-export function mixRace(car:Car,engine:string,wet:number,on:boolean,brake:boolean){
- if(ctx)effects(car,engine,wet,on,brake)
+export function mixRace(car:Car,engine:string,wet:number,on:boolean,brake:boolean,pack?:Pack){
+ if(ctx)effects(car,engine,wet,on,brake,pack)
 }
 export function mixStreet(c:Car,traffic:readonly TrafficBody[],insulated:boolean,camera:{matrixWorld:{elements:ArrayLike<number>}}){
  if(!ctx)return
