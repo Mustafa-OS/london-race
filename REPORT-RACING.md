@@ -2,13 +2,13 @@
 
 [Play the current local game](http://127.0.0.1:5266/) · [Race friends](docs/FRIENDS.md) · [Progress](PROGRESS.md)
 
-[Title and controls](checks/out/compiled-final/ready.jpg) · [Street names and arrival cards](checks/out/street-1/6-location-2.jpg) · [Wet Westminster Bridge](checks/out/reflection-1/blocked.jpg) · [Room garage](checks/out/long-duo-2/swapped.jpg) · [Eight drivers](checks/out/eight-4/results-0.jpg)
+[Title and controls](checks/out/knock-final/cover.jpg) · [Street names and arrival cards](checks/out/street-1/6-location-2.jpg) · [Wet Westminster Bridge](checks/out/reflection-1/blocked.jpg) · [Room garage](checks/out/long-duo-2/swapped.jpg) · [Eight drivers](checks/out/eight-4/results-0.jpg)
 
 This build runs locally. The earlier public version 6 lacks the new racing physics, audio and multiplayer. The public site is unchanged.
 
 ## First drive
 
-Select **Race events** and start **Clockwork**. This short run from Big Ben towards the London Eye puts all eight cars on Westminster Bridge. Aim for a blue lightning pad, brake for the bend and hold Shift as you accelerate out. The gauge stores two charges. Boost increases acceleration up to the existing 30 m/s speed cap. A full bar lasts five seconds under load.
+Select **Race events** and start **Clockwork**. Race from Big Ben across Westminster Bridge past the London Eye, then take Waterloo Bridge to finish on Strand. Aim for a blue lightning pad, brake for the bend and hold Shift as you accelerate out. The gauge stores two charges. Boost increases acceleration up to the existing 30 m/s speed cap. A full bar lasts five seconds under load.
 
 For a longer demo, choose **Cathedral Run** in Afterglow to race from St Paul’s to Tower Bridge. Try **Royal Circuit** for two laps around the Palace and St James’s Park, or **London Grand Tour** to cross the city. Pick a car from the event screen, change the weather, or switch from Expert to Club, Pro or a solo time trial.
 
@@ -38,7 +38,33 @@ Driving also supports gamepad sticks and triggers, A for drift, RB for boost and
 - Afterglow, Clear day, Downpour, Midnight, River fog, Sun shower and Changing conditions. Detailed materials stream as you play. Some distant buildings and off-route streets are simplified.
 - Times, settings, selected car and personal ghosts are local to the browser. Each browser origin has separate storage. The compiled game on port 5266 starts with its own records. Existing times on [port 4173](http://127.0.0.1:4173/) stay there.
 
-## Local verification
+## Longer races and breakable street furniture
+
+The title and loading screens show an [unedited in-game capture](public/art/launch-london.jpg) of the Kestrel at Westminster Bridge on Normal. The [capture script](checks/frontCover.mjs) uses the game’s photo camera.
+
+All 12 events pass the [one-minute check](checks/raceLength.test.ts) at the 30 m/s speed limit, allowing for grid positions and checkpoint widths. The five revised courses have separate records so an older, shorter run cannot win a medal on a longer course.
+
+| Event | Length | Automated finish with seven rivals |
+| --- | ---: | ---: |
+| The Mall | 1,964 m | 1:24.04 |
+| Clockwork | 2,284 m | 1:43.07 |
+| Regent Rush | 2,132 m | 1:50.10 |
+| Gallery Row | 2,477 m | 1:57.19 |
+| Park Lane | 2,402 m | 2:09.29 |
+
+The [five timed drives](checks/out/longer-streets/runs.json) used boost in Chrome on Normal at 1080p. They were recorded before the street furniture changes. Visible frame rates averaged 59.2–60 fps, with 1% lows of 29.4–58.6 fps during development.
+
+Cars can knock down [lampposts](checks/out/knock-final/fall-1.jpg), bollards, [signs](checks/out/knock-gl/fall-3.jpg), bins, benches and planters. Knocked-down lamps lose their glow. Debris clears after about five seconds and the objects stay down until the next race or restart. Buildings, tree trunks and protective railings stay solid. In multiplayer each browser resolves prop damage locally from visible cars, so distant impacts can differ between players.
+
+### Checks on the updated build
+
+TypeScript, 382 Vitest tests, 40 Python tests, the static build and the standalone server build passed. [Two Chrome clients](checks/out/compiled-longer/boost.jpg) joined a private race on port 5266, accelerated, boosted, paused and left. Vite warns about the main bundle size (548 kB compressed).
+
+The [initial benchmark](checks/out/1798148201545/report.json) fell below budget during concurrent work. The [isolated Chrome check](checks/out/1798148291389/report.json) passed both renderers with a 57.25 MB opening transfer. WebGPU throughput was 130.91 fps with a 69.91 fps 1% low. These figures measure rendering capacity. The timed drives above measure the visible game.
+
+[On-course recovery](checks/out/both-railings/notice.jpg) freed the car after holding the accelerator against the north rail. A right turn broke a bollard and reached the [outer parapet](checks/out/both-railings/parapet.jpg). The car [returned in eighth](checks/out/both-railings/penalty.jpg) after 5.003 seconds off course. Keyboard and emulated gamepad recovery also passed.
+
+## Previous build measurements
 
 ### Play and difficulty
 
@@ -75,12 +101,14 @@ TypeScript, 353 Vitest tests, 40 Python tests, [WebGL 2 and WebGPU](checks/out/1
 | [Normal 1080p](checks/out/release/normal-drive.png) | 59.38 | 25.02 | 133.24 |
 | [Ultra 1440p](checks/out/release/ultra-drive.png) | 59.41 | 26.46 | 119.17 |
 
-The [local build](checks/out/club-1798135606134/) contains the server and game together. From the project directory, use the following PowerShell commands to restart it after shutdown.
+## Restart the updated game
+
+The [local build](checks/out/club-1798148233103/) contains the server and game together. From the project directory, use the following PowerShell commands to restart it after shutdown.
 
 ```powershell
 $env:PORT = '5266'
 $env:GAME_HOST = '127.0.0.1'
-node checks/out/club-1798135606134/server.mjs
+node checks/out/club-1798148233103/server.mjs
 ```
 
 ## Next checks
