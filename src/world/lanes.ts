@@ -111,6 +111,54 @@ export function restrictions(p:Float32Array,i:number,along:number,seconds:number
  return {limit,red,end,decel}
 }
 
+// The speed and signal envelope depends on a vehicle's segment and
+// class. Keep only the upcoming corners, closures and signals on that
+// segment. Distances and signal phase are still evaluated every substep.
+export function planner(p:Float32Array){
+ const cache=new WeakMap<object,{at:number,mode:Mode,closed?:Uint8Array,list:number[]}>()
+ return (a:{at:number,mode:Mode,along:number,speed:number},seconds:number,closed?:Uint8Array)=>{
+  const {mode,at,along,speed}=a
+  const cruise=mode==='bike'?6.18:mode==='bus'?9:13.4
+  const decel=mode==='bike'?2.71:mode==='bus'?2.51:3.7
+  const reach=shapes[mode][0]
+  let plan=cache.get(a)
+  if(!plan||at!==plan.at||mode!==plan.mode||plan.closed!==closed){
+   const list=plan?.list??[]
+   list.length=0
+   const dx=p[at+L.dx],dz=p[at+L.dz]
+   let ceiling=cruise
+   for(let d=0,i=at,n=0;i&&d<51+p[at+L.length]&&n<86;n++){
+    const cap=min(p[i+L.cap],p[i+L.rank]===1?6.91:14.61)
+    const dot=dx*p[i+L.dx]+dz*p[i+L.dz]
+    const v=min(cap,dot<.39?3.7:dot<.76?5.02:dot<.916?6.4:cap)
+    const barrier=closed?.[i/L.stride]??0,phase=p[i+L.offset]
+    if(v<ceiling||phase>=0||barrier){
+     list.push(d,v*v,phase,p[i+L.stop],barrier)
+     ceiling=min(ceiling,v)
+    }
+    d+=p[i+L.length]
+    i=p[i+L.next]
+   }
+   plan={at,mode,closed,list}
+   cache.set(a,plan)
+  }
+  const {list}=plan
+  let squared=cruise*cruise,red=Infinity
+  for(let i=0;i<list.length;i+=5){
+   const d=list[i]-along
+   if(d>=51)break
+   squared=min(squared,list[i+1]+2*decel*max(0,d-3.5))
+   if(list[i+4])red=min(red,max(0,d-reach-1.25))
+   const phase=list[i+2],distance=d+list[i+3]-reach-2.35
+   if(phase>=0&&distance>=-.06){
+    const light=signalPhase(seconds,phase)
+    if(light==='red'||light==='redAmber'||light==='amber'&&distance>speed*.28+speed*speed/(2*decel))red=min(red,max(0,distance))
+   }
+  }
+  return {limit:sqrt(squared),red,decel}
+ }
+}
+
 function grade(w:TileWorld,c:Actor,distance=0,near=true){
  c.gradeIn-=distance
  if(c.gradeIn>0){
@@ -342,9 +390,10 @@ export function flow(net:Network,w:TileWorld){
   }
   return true
  }
+ const advise=planner(p)
  function tick(dt:number,seconds:number){
   for(const a of cars){
-   const r=restrictions(p,a.at,a.along,seconds,a.mode,a.speed,closed)
+   const r=advise(a,seconds,closed)
    let target=min(a.load*r.limit,sqrt(2*r.decel*r.red),r.red*1.46)
    a.hold-=dt
    if(a.hold<=0)a.bias=0
