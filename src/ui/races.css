@@ -12,3 +12,19 @@
 #medal{color:#ffb66f}
 @media (max-height:650px){#guidance{width:145px}#timing{padding:10px 15px}}
 @media(max-width:900px){#hint{top:70%;font-size:12px}#filters{flex-wrap:wrap}#courseList{top:26%}}
+#courseList{max-height:65%;overflow:auto;pointer-events:auto}
+#hud[data-racing] :is(#keys,#location){display:none}
+#guidance{position:absolute;left:3.75vw;bottom:5vh;width:min(23vh,19vw);height:auto;border:2px solid #ffffff85;border-radius:50%;background:radial-gradient(#142739e0,#0c1424bb);box-shadow:0 4px 27px #0004}
+#notes{position:absolute;top:4vh;left:50%;transform:translateX(-50%);font:italic 900 clamp(17px,2vw,39px) Arial,sans-serif;white-space:pre;background:linear-gradient(90deg,transparent,#061023a8 22% 78%,transparent);padding:.23em 1.6em}
+#notes.missed{background:#e3331af2;font-size:clamp(13px,1.28vw,24px)}
+#completed{background:#fff3;height:4px;margin-top:14px}
+#completed i{height:100%;background:var(--accent);display:block}
+#timing{min-width:min(250px,24vw);background:linear-gradient(90deg,#090e1dde 50%,#11162466)}
+#towards{color:var(--accent)}
+#count{font-size:14vh;top:24vh;text-shadow:4px 4px #0c1527;color:var(--accent)}
+[data-view=finish] nav{display:flex;justify-content:space-between;padding-top:22px;margin-top:28px;border-top:1px solid #ffffff30}
+[data-view=finish] nav button{text-transform:uppercase;font-weight:bold}
+#medal{color:var(--accent)}
+#trackName{font-size:clamp(27px,min(4.5vw,7vh),89px);margin:1.7vh 0;white-space:nowrap}
+#rounds button{font-size:clamp(16px,1.46vw,30px);padding:1.46vh 1.32vw}
+@media(max-width:900px){#timing{padding:9px}#elapsed{font-size:27px}#towards,#remain{font-size:10px}#notes{left:57%}}

@@ -1,0 +1,66 @@
+import {courses,type Course,wrap,direction} from './race'
+import {type Roads,distance} from './places'
+import type {Point} from '../world/tiles'
+
+export type Round=Course&{id:string,name:string,via:Point[],laps:number}
+const make=(id:string,name:string,from:string,to:string,par:number,points:Point[],laps=1):Round=>({
+ id,name,from,to,par,start:points[0],end:points.at(-1)!,via:points.slice(1,-1),laps
+})
+const original=['Clockwork','The Mall','Cross City','South Bank','The Embankment']
+const palace:Point=[-1325.2,-39.94],square:Point=[-473.53,-746.46],west:Point=[-204.7,-19.03],
+ circus:Point=[-943.26,-1015.29],corner:Point=[-2185.38,-173.65],stPauls:Point=[1555.44,-1436.71],
+ tower:Point=[3075.74,-1056.72],tate:Point=[1540.99,-700.96],shard:Point=[2377.73,-510.61]
+export const rounds:Round[]=[
+ ...courses.map((r,i)=>({...r,par:[29.45,45.65,304.44,147.4,180][i],name:original[i],id:'classic-'+(i+1),via:[],laps:1})),
+ make('regent','Regent Rush','Piccadilly Circus','Big Ben',67,[circus,[-486.94,-725.53],west]),
+ make('city','Cathedral Run',"St Paul's",'Tower Bridge',114,[stPauls,tower,[3116.04,-468.27]]),
+ make('galleries','Gallery Row','London Eye','Tate Modern',98,[[251.84,-269.2],tate]),
+ make('park','Park Lane','Hyde Park','Piccadilly Circus',85,[[-2389.36,-191.47],corner,circus]),
+ make('royal','Royal Circuit','Buckingham Palace','St James’s Park',279,[palace,square,[-346.22,61.01],[-1341.75,91.48],palace],2),
+ make('arches','Two Bridges','Westminster Bridge','Waterloo Bridge',305,[west,[251.84,-269.2],[482.8,-542.5],[175,-1065],[-451.03,-686.75],west],2),
+ make('grand','London Grand Tour','Hyde Park Corner','The Shard',272,[corner,palace,square,west,[251.84,-269.2],tate,shard])
+]
+
+export function coursePath(roads:Roads,r:Round){
+ const nodes=[r.start,...r.via,r.end]
+ const path:Point[]=[r.start]
+ const append=(p:Point)=>{
+  if(path.length>1&&distance(path.at(-2)!,p)<.05)path.pop()
+  else if(distance(path.at(-1)!,p)>.05)path.push(p)
+ }
+ for(let i=1;i<nodes.length;i++){
+  const route=roads.surface().route(nodes[i-1],nodes[i])
+  if(route.length<2&&distance(nodes[i-1],nodes[i])>30)throw Error('No surface road to '+r.to)
+  for(const p of route)append(p)
+ }
+ append(r.end)
+ return path.map((p,i)=>{
+  // Set a later apex clear of the roadworks on Buckingham Gate.
+  if(r.id==='royal'&&distance(p,[-1357.57,94.47])<.1)return [-1356.38,94.73] as Point
+  if(!i||i===path.length-1||distance(p,square)>55)return p
+  // Smooth the changes in direction across the wide Charing Cross junction.
+  const a=path[i-1],b=path[i+1]
+  return [(a[0]+2*p[0]+b[0])/4,(a[1]+2*p[1]+b[1])/4] as Point
+ })
+}
+export function racePath(path:Point[],laps:number){
+ const all=path.slice()
+ for(let i=1;i<laps;i++)all.push(...path.slice(1))
+ return all
+}
+export function survey(path:Point[]){
+ const points:Point[]=[path[0]],metres=[0]
+ for(let i=1;i<path.length;i++){
+  const [x,z]=path[i-1],[u,v]=path[i],len=distance(path[i-1],path[i]),n=Math.ceil(len)
+  for(let j=1;j<=n;j++){
+   points.push([x+(u-x)*j/n,z+(v-z)*j/n])
+   metres.push(metres.at(-1)!+len/n)
+  }
+ }
+ const last=points.length-1
+ const at=(i:number)=>points[Math.min(last,Math.max(0,i))]
+ const bends=points.map((p,i)=>i<3||i+3>last?0:wrap(direction(at(i-3),p)-direction(p,at(i+3))))
+ const total=metres[last]
+ return {points,at,bends,metres,total,last}
+}
+export type Survey=ReturnType<typeof survey>

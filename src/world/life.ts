@@ -39,7 +39,9 @@ export function neighbourhood(scene:T.Scene,player:Racer,bus:Awaited<ReturnType<
  }
  function reset(path?:Point[]){
   accumulated=0
+  parking.reserve(path)
   lanes?.reset(path)
+  pedestriansOnStreet.closeCourse(!!path)
   bus.reset()
  }
  function samples(){
@@ -66,5 +68,5 @@ export function neighbourhood(scene:T.Scene,player:Racer,bus:Awaited<ReturnType<
   pedestriansOnStreet.update(pos,v,dt,seconds,rows,walking?undefined:player.mode,c.angle)
   river.update(pos,v,dt,seconds)
  }
- return {ready:()=>promise??=load(),update,reset,samples,open(){lanes?.open()},get seconds(){return clock},get cars(){return lanes?.cars??[]},people:pedestriansOnStreet.agents}
+ return {ready:()=>promise??=load(),update,reset,samples,open(){parking.reserve();lanes?.open();pedestriansOnStreet.closeCourse(false)},get seconds(){return clock},get cars(){return lanes?.cars??[]},people:pedestriansOnStreet.agents}
 }

@@ -194,7 +194,7 @@ export function mapUI(scene:T.Scene,player:Pick<Racer,'car'>){
   course=path?{metres:0,seconds:0,steps:[],legs:[{points:path,mode:'car'}]}:undefined
   mark=v?(!features.locked&&focus&&distance(focus.pt,v)<2?focus:{name:label,kind:'Map pin',pt:v}):undefined
   active=mark&&!features.locked?(mark===focus?plan:book?.route(here(),mark.pt)):undefined
-  beam.visible=!!mark;guide.hidden=true
+  beam.visible=!!mark&&!features.locked;guide.hidden=true
   if(mark)beam.position.set(mark.pt[0],66,mark.pt[1])
   details();map.redraw()
  }

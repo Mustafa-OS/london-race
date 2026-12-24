@@ -1,0 +1,96 @@
+// Real time at the browser's refresh rate. Only feed the normal fixed-step
+// throttle, brake and steering inputs. Follow the actual car, including bumps.
+import {inspect} from './paddock.mjs'
+import {summarise} from './speed.ts'
+import {writeFile} from 'node:fs/promises'
+import assert from 'node:assert/strict'
+const [label,order='1,2',models='1',climate='default',plan='',variant='']=process.argv.slice(2)
+const numbers=value=>value.split(',').map(n=>Number(n)-1)
+const output=[],args=plan?plan.split(',').map(Number):[]
+await inspect(label,async(page,shot)=>{
+ const settings=await page.evaluate(async()=>{
+  const g=window.__game
+  g.applyQuality('normal')
+  g.prefs.sound=false
+  const {rounds,coursePath,racePath,survey}=await import('/src/game/rounds.ts')
+  const {garage}=await import('/src/game/garage.ts')
+  const {pilot}=await import('/checks/drivers/pilot.ts')
+  g.test={rounds,coursePath,racePath,survey,garage,pilot}
+  // Keep all automated scores in memory and away from personal records.
+  const scores=new Map(),read=Storage.prototype.getItem,save=Storage.prototype.setItem
+  Storage.prototype.getItem=function(k){return k.startsWith('lr.sprint.')?scores.get(k)??null:read.call(this,k)}
+  Storage.prototype.setItem=function(k,v){return k.startsWith('lr.sprint.')?scores.set(k,v):save.call(this,k,v)}
+  return [g.backend,document.querySelector('#game').width,document.querySelector('#game').height]
+ })
+ assert.deepEqual(settings,['webgpu',1920,1080])
+ await page.click('#competition')
+ for(const model of numbers(models))for(const index of numbers(order)){
+  const name=(model+1)+'-'+(index+1)
+  if(output.length){
+   const state=await page.evaluate(()=>window.__game.state.screen)
+   if(state==='finish')await page.click('#resultsGrid')
+   else{
+    if(state==='drive')await page.keyboard.press('Escape')
+    if(await page.locator('#resume').isVisible())await page.click('#resume + button')
+    await page.keyboard.press('t')
+   }
+  }
+  const details=await page.evaluate(async({index,model,args,climate})=>{
+   const g=window.__game
+   const {rounds,garage,survey,pilot,racePath,coursePath}=g.test
+   if(climate!=='default')g.climate.set(climate,true)
+   const r=rounds[index]
+   if(g.player.design.id!==garage[model].id)await g.player.select(garage[model])
+   const line=survey(racePath(coursePath((await g.map.getRoads()).surface(),r),r.laps))
+   const ai=pilot(line,g.player.car,...args)
+   g.test.ai=ai
+   g.driver.control=()=>ai.control()
+   return {track:r.name,car:g.player.design.id,metres:Math.round(line.total),par:r.par,climate,args}
+  },{index,model,args,climate})
+  await page.locator('#rounds button').nth(index).click()
+  await page.click('#launch')
+  await page.waitForFunction(()=>window.__game.race.elapsed<0&&window.__game.state.screen==='drive',null,{timeout:60000})
+  console.log(name,details.track,details.car,new Date().toISOString())
+  if(variant.includes('pictures'))await shot(name+'-start',1450)
+  const result=await page.evaluate(async(par)=>{
+   const g=window.__game,c=g.player.car,race=g.race,ai=g.test.ai
+   const frames=[],samples=[],contacts=[],stalls=[],tasks=[]
+   const observer=new PerformanceObserver(list=>{for(const e of list.getEntries())tasks.push([Math.round(e.startTime),Math.round(e.duration)])})
+   observer.observe({entryTypes:['longtask']})
+   let last=0,before=0,next=0,progress=0,moving=0,hidden=false,reason=''
+   const start=performance.now(),falls=c.falls
+   while(g.state.screen!=='finish'){
+    const now=await new Promise(requestAnimationFrame)
+    if(document.hidden)hidden=true
+    if(now-start>(par*1.7+25)*1000){reason='timeout';break}
+    if(g.state.screen!=='drive'&&g.state.screen!=='finish'){reason=g.state.screen;break}
+    if(race.elapsed<0)continue
+    if(last)frames.push(now-last)
+    if(last&&now-last>34)stalls.push([+race.elapsed.toFixed(2),Math.round(now-last),race.progress.index])
+    const p=c.position.toArray().map(n=>+n.toFixed(2))
+    if(c.speed<0&&before>0)contacts.push([+race.elapsed.toFixed(2),ai.index,...p])
+    before=c.speed;last=now
+    if(race.elapsed>next){
+     samples.push([+race.elapsed.toFixed(2),ai.index,race.progress.index,...p,+c.speed.toFixed(2),g.stats().gpu])
+     next+=.5
+    }
+    if(ai.index>progress){moving=race.elapsed;progress=ai.index}
+    if(race.elapsed-moving>3.5||contacts.length>8||c.falls>falls){reason='blocked';break}
+    if(ai.index-race.progress.index>34){reason='missed gate';break}
+   }
+   observer.disconnect()
+   g.driver.control=undefined
+   return {reason,finished:g.state.screen==='finish',hidden,time:race.elapsed,frames,samples,contacts,stalls,tasks,
+    falls:c.falls-falls,screen:g.state.screen,rank:race.place,metresDriven:Math.round(race.progress.metres),gates:race.progress.passed}
+  },details.par)
+  const {frames,samples,stalls,tasks,...brief}=result
+  const rates=summarise(frames)
+  const record={...details,...brief,fps:+rates.fps.toFixed(2),low1:+rates.low1.toFixed(2),hitches:stalls.length,slowest:Math.max(...frames),end:samples.at(-1)}
+  console.log(JSON.stringify(record))
+  output.push(record)
+  await writeFile('checks/out/'+label+'/'+name+'.json',JSON.stringify({...result,...details}))
+  await writeFile('checks/out/'+label+'/runs.json',JSON.stringify(output,null,1))
+  if(!result.finished||variant.includes('pictures'))await shot(name+'-end',120)
+ }
+},false,'?driver=1')
+assert(output.every(r=>r.finished&&!r.hidden&&!r.falls&&!r.contacts.length))

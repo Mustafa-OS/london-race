@@ -31,6 +31,19 @@ export function ramps(material:T.Material,wet:T.Material){
    vertex(a,u,h,col);vertex(b,u,h,col);vertex(b,v,k,col);vertex(a,v,k,col)
    indices.push(i,i+1,i+2,i,i+2,i+3)
   }
+  // Tie the stone parapets and pedestrian guard rails into the two
+  // bridge meshes. Work in ramp coordinates so each course follows its slope.
+  function block(center:number,width:number,h:number,top:number,col:number,a:number,b:number){
+   const u=center-width*.5,v=center+width*.5
+   strip(u,v,top,top,col,a,b)
+   strip(u,u,h,top,col,a,b);strip(v,v,h,top,col,a,b)
+   for(const t of [a,b]){
+    const i=pos.length/3
+    for(const [x,k] of [[u,h],[u,top],[v,top],[v,h]])vertex(t,x,k,col)
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+   }
+  }
+  const length=Math.abs(r.start-r.stop)
   const kerb=r.width-(r.tower?2.86:3.15)
   strip(-kerb,kerb,0,0,0x1c1c21)
   for(const sign of [-1,1]){
@@ -39,6 +52,37 @@ export function ramps(material:T.Material,wet:T.Material){
    strip(a,a,0,.14,0x807465)
    strip(b,b,.14,-8,0x756051)
    strip(a-sign*.1,a-sign*.2,.018,.018,0xccb598)
+   strip(a-sign*.31,a-sign*.41,.018,.018,0xccb598)
+   const edge=b-sign*.24
+   const count=Math.ceil(length/2.93)
+   for(let i=0;i<count;i++){
+    const t=i/count,f=(i+1)/count
+    block(edge,.44,.09,.34,0x847562,t,f)
+    block(edge,.48,.34,.405,0xa6977b,t+.003/length,f-.003/length)
+    if(!r.tower&&r.stop<0){
+     block(edge,.43,.405,1.18,i%2?0x90836c:0x847562,t+.008/length,f-.008/length)
+     block(edge,.48,1.18,1.26,0x756051,t,f)
+     block(edge,.54,1.26,1.375,0xa6977b,t+.006/length,f-.006/length)
+    }else{
+     const trim=r.tower?0x12304b:0x133630
+     for(const h of [.49,1.13,1.28])block(edge,.072,h,h+.062,trim,t,f)
+     for(let j=0;j<14;j++){
+      const s=t+(f-t)*j/14
+      block(edge,j===0?.104:.033,.403,j===0?1.415:1.285,trim,s,s+(j===0?.105:.034)/length)
+     }
+    }
+    if(i%3===0||i===count-1){
+     const s=i===count-1?f-.61/length:t,p=s+.61/length
+     block(edge,.605,.08,1.485,0x756051,s,p)
+     block(edge,.71,1.443,1.52,0xa6977b,s-.045/length,p+.045/length)
+     block(edge,.598,1.52,1.58,0x807465,s,p)
+    }
+   }
+   if(!r.tower){
+    for(const l of [3.22,6.57])for(let x=1;x<length-3;x+=6){
+     strip(sign*(l-.06),sign*(l+.06),.019,.019,0xddd9cf,x/length,(x+2.35)/length)
+    }
+   }
   }
   const n=Math.round(Math.abs(r.stop-r.start)/6)
   for(let i=0;i<n;i++)strip(-.07,.07,.02,.02,0xafa999,(i+.26)/n,(i+.74)/n)

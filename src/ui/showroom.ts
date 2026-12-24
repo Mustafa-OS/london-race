@@ -1,6 +1,7 @@
 import {MathUtils,PerspectiveCamera,Vector3} from 'three/webgpu'
 import {garage,finishOptions} from '../game/garage'
-import {courses,medals,title,timeString} from '../game/race'
+import {rounds as courses,coursePath} from '../game/rounds'
+import {medals,title,timeString} from '../game/race'
 import {distance,type Roads} from '../game/places'
 import type {Racer} from '../move/racer'
 import type {events} from '../game/events'
@@ -10,7 +11,7 @@ import {state,show,tip,$} from './settings'
 import './showroom.css'
 
 const number=(i:number)=>String(i+1).padStart(2,'0')
-const names=['Clockwork','Royal Mile','Cross City','South Bank','The Embankment']
+const names=courses.map(r=>r.name)
 export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof events>,getRoads:()=>Promise<Roads>){
  const stage=document.createElement('div')
  stage.innerHTML=`
@@ -129,11 +130,13 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   $('chapter').textContent='Plotting route…'
   $('outline').replaceChildren()
   $('awards').innerHTML=medals(course).map((value,i)=>'<div><small>'+['Gold','Silver','Bronze'][i]+'</small>'+timeString(value)+'</div>').join('')
+  const saved=race.best(course)
+  $('awards').insertAdjacentHTML('beforeend','<div><small>Personal best</small>'+(saved?timeString(saved):'—')+'</div>')
   launch.disabled=true
   try{
    const roads=(await getRoads()).surface()
    if(id!==renderId)return
-   const route=[course.start,...roads.route(course.start,course.end),course.end]
+   const route=coursePath(roads,course)
    const length=route.slice(1).reduce((sum,q,i)=>sum+distance(q,route[i]),0)
    const x=route.map(v=>v[0]),z=route.map(v=>v[1])
    const x0=Math.min(...x),z0=Math.min(...z),w=Math.max(...x)-x0,h=Math.max(...z)-z0
@@ -142,7 +145,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
    const path=coords.map(q=>q.map(t=>t.toFixed(2)).join(',')).join(' ')
    const pin=(i:number,fill:string)=>'<circle cx="'+coords[i][0]+'" cy="'+coords[i][1]+'" r="7.4" fill="'+fill+'" stroke="#0c1725" stroke-width="3"/>'
    $('outline').innerHTML='<polyline points="'+path+'" stroke="#101820" stroke-width="10"/><polyline points="'+path+'" stroke="#eaff44" stroke-width="3.5"/>'+pin(0,'#fff')+pin(coords.length-1,'#fe6948')
-   $('chapter').textContent='Sprint   /   '+(length/1000).toFixed(2)+' km    /    '+number(round)
+   $('chapter').textContent=(course.laps>1?course.laps+' laps':'Sprint')+'   /   '+(course.laps*length/1000).toFixed(2)+' km    /    '+number(round)
    launch.disabled=false
   }catch{$('chapter').textContent='Roads unavailable · select again to retry'}
  }
@@ -154,10 +157,11 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  }
  function openGrid(){
   if(!['title','drive','pause','finish'].includes(state.screen))return
+  if(race.current)round=courses.indexOf(race.current)
   previous=state.screen;show('calendar');label();void circuit(round)
   $('changeCar').hidden=!!race.current&&previous!=='finish'
  }
- $('competition').onclick=$('toGrid').onclick=openGrid
+ $('competition').onclick=$('toGrid').onclick=$('resultsGrid').onclick=openGrid
  $('leaveGrid').onclick=()=>show(previous)
  launch.onclick=()=>{
   sound();state.started=true

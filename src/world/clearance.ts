@@ -193,6 +193,9 @@ function bridges(grid:Grid){
    west.box(u,level(u),12.66*sign,1.54,1.54,1.33)
   }
  }
+ for(const sign of [-1,1])for(const [a,b,y1,y2] of [[-148,-125,8.47,8.9484],[125,220,8.6634,6.28]]){
+  west.box((a+b)/2,(y1+y2)*.5-.23,sign*12.12,b-a,1.82,.56,(y2-y1)/(b-a))
+ }
  const tower=grid.at(3173.07,0,-615.04,-.3721)
  const height=(s:number)=>13.64-.0137*Math.abs(s)-.0115*Math.max(0,s-46)
  for(const sign of [-1,1]){
@@ -206,6 +209,9 @@ function bridges(grid:Grid){
    west.post(u,level(u)+1.5,v,.14,3.1)
    west.box(u,level(u)+4.1,v,2.2,1.63,.58)
    west.post(u,level(u)+5.2,v,.29,1.02)
+  }
+  for(const [a,b,y1,y2] of [[-231,-163,6.86,11.4069],[158,174,10.1874,9.83]]){
+   tower.box(sign*8.41,(y1+y2)*.5-.23,(a+b)/2,.56,1.82,b-a,0,(y2-y1)/(b-a))
   }
   const plan=[-163,0,46,158]
   for(let i=1;i<plan.length;i++){

@@ -47,6 +47,14 @@ function ground(w:TileWorld,x:number,z:number,crossing=false):Sample|undefined{
   const pavement=offset>9.47
   return {y:deck(x)+(pavement?.24:0),finish:pavement?14:11,slopeX:-.000228*(x+40),slopeZ:0}
  }
+ // The approach slabs run above the riverbank mesh. Keep people on
+ // the coping level instead of the lower quay directly underneath.
+ if(x>=-183&&x<=185&&abs(z-axis(x))<=12.39&&w.readyAt({x,z})){
+  const edge=abs(z-axis(x))
+  if(edge<9.64||edge>11.68)return
+  const slopeX=x< -160?.4784/23:-2.3834/95
+  return {y:(x< -160?8.9484+slopeX*(x+160):8.6634+slopeX*(x-90))+.14,finish:14,slopeX,slopeZ:0}
+ }
  const p=w.contact(x,z)
  if(!p||abs(p.slopeX)>.42||abs(p.slopeZ)>.42)return
  if(p.finish===14)return p
@@ -184,6 +192,7 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
  const empty:never[]=[]
  const obstruct=blocked??clearance(w,()=>empty).blocked
  const agents:Member[]=[]
+ let closed=false
  let crossings:Crossing[]=[]
  const landings=new Map<number,Crossing|null>()
  const traffic:Volume[]=[]
@@ -277,13 +286,14 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
   if(initial||landings.size>136)landings.clear()
   const list=candidates(w,obstruct,ux,uz,initial?0:39,landings)
   crossings=initial?[]:crossings.filter(c=>distance(c)<39**2)
-  for(const c of list)if(c.route)crossings.push(c.route)
+  for(const c of list)if(!closed&&c.route)crossings.push(c.route)
   for(const seed of list){
    if(agents.length>=capacity){
     if(!far.length)break
     if(distance(seed)+1800>distance(far[far.length-1]))continue
    }
    const {id,yaw,route}=seed
+   if(closed&&route)continue
    if(agents.some(a=>a.id===id))continue
    let {x,z}=seed
    const walk=route?1.55+hash(id+12)*.31:1.09+.63*hash(id+12)
@@ -569,7 +579,14 @@ export function pedestrianFlow(w:TileWorld,blocked?:Blocked){
   if(arrived)awaitingGround=false
   if(moved>=9||arrived||changed&&agents.length<12)populate(moved>75||arrived||dt===0||!agents.length)
  }
- return {agents:agents as readonly Member[],update}
+ function closeCourse(value:boolean){
+  if(closed===value)return
+  closed=value
+  crossings=[]
+  for(let i=agents.length-1;i>=0;i--)if(agents[i].route)agents.splice(i,1)
+  px=Infinity
+ }
+ return {agents:agents as readonly Member[],update,closeCourse}
 }
 
 export function pedestrians(scene:T.Scene,w:TileWorld,blocked?:Blocked){
@@ -584,5 +601,5 @@ export function pedestrians(scene:T.Scene,w:TileWorld,blocked?:Blocked){
   flow.update(...args)
   view.update(flow.agents,eye)
  }
- return {ready,update,agents:flow.agents}
+ return {ready,update,agents:flow.agents,closeCourse:flow.closeCourse}
 }
