@@ -4,6 +4,7 @@ import {interiors} from './shopfronts'
 import {passage} from './passage'
 import {Skin,type Point3,type Rect} from './tubeMesh'
 import {enamel,prints} from './stationPrint'
+import {undergroundSigns} from './undergroundSigns'
 import {entrances,type Entrance} from '../world/stations'
 import type {TileWorld} from '../world/tiles'
 
@@ -291,6 +292,7 @@ function headhouse(site:Entrance,mat:T.Material,top:T.Material,banner:T.Material
 
 export function stationEntrances(scene:T.Scene,w:TileWorld){
  const paint=new T.MeshStandardMaterial({vertexColors:true,metalness:.36,roughness:.46})
+ const signs=undergroundSigns(scene,paint)
  const top=new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(2.8,2.8,2.8)})
  const boards=new Map<string,ReturnType<typeof enamel>>()
  const objects=new Map<Entrance,T.Group>()
@@ -309,6 +311,7 @@ export function stationEntrances(scene:T.Scene,w:TileWorld){
   return {root,sheet}
  }
  function update(p:T.Vector3){
+  signs(p,w)
   for(const e of entrances){
    const [x,z]=e.pt
    // Stream the arcade on Play, while the player can still see the entire

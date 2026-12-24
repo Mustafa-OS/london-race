@@ -1,6 +1,6 @@
 import type {Places,Point} from '../world/tiles'
 import {distance,type Roads} from '../game/places'
-import {entrances} from '../world/stations'
+import {signedEntrances as entrances} from '../world/stations'
 import type {Round} from '../game/rounds'
 
 export function courseMap(canvas:HTMLCanvasElement,route:Point[],course:Round,roads:Roads,places:Places){
