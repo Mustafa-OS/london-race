@@ -69,7 +69,7 @@ await inspect(label,async(page,shot)=>{
     await page.keyboard.press('t')
    }
   }
-  const details=await page.evaluate(async({index,model,args,climate,boost,grading})=>{
+  const details=await page.evaluate(async({index,model,args,climate,boost,grading,variantLimit})=>{
    const g=window.__game
    const {rounds,garage,survey,pilot,racePath,coursePath}=g.test
    if(climate!=='default')g.climate.set(climate,true)
@@ -92,11 +92,11 @@ await inspect(label,async(page,shot)=>{
    g.test.ai=ai
    g.driver.control=()=>{
     const input=ai.control()
-    if(boost&&Math.abs(input.steer)<.49&&g.player.car.speed<26)input.boost=true
+    if(boost&&Math.abs(input.steer)<.49&&g.player.car.speed<(variantLimit))input.boost=true
     return input
    }
    return {track:r.name,car:g.player.design.id,metres:Math.round(line.total),par:r.par,climate,args}
-  },{index,model,args,climate:sky,boost:variant.includes('boost'),grading:variant.includes('grade')})
+  },{index,model,args,climate:sky,variantLimit:variant.includes('hold')?31:26,boost:variant.includes('boost'),grading:variant.includes('grade')})
   await page.locator('#rounds button').nth(index).click()
   if(level!==undefined)await page.locator('#raceType button').nth(+level).click()
   await page.click('#launch')

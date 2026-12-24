@@ -1,3 +1,5 @@
+import {raceAudio} from './raceAudio'
+let effects:ReturnType<typeof raceAudio>
 import {vehicleSound,type Source} from './powertrain'
 import {ambience,waterSound} from './ambient'
 import {inside} from '../world/tiles'
@@ -27,7 +29,10 @@ export function sound(){
  tap=data
  const buffer=data.getChannelData(0)
  for(let i=0;i<buffer.length;i++)buffer[i]=Math.random()-.5
- drive=vehicleSound(ctx,master,tap)
+ const undertone=ctx.createGain()
+ undertone.gain.value=.44;undertone.connect(master)
+ drive=vehicleSound(ctx,undertone,tap)
+ effects=raceAudio(ctx,master)
  surroundings=ambience(ctx,master,tap)
 }
 export function mixSound(speed:number,kind:Source,on:boolean,throttle=0,brake=0,slip=0){
@@ -44,6 +49,9 @@ export function mixSound(speed:number,kind:Source,on:boolean,throttle=0,brake=0,
 }
 
 let x=Infinity,z=Infinity,bank=0,park=false
+export function mixRace(car:Car,engine:string,wet:number,on:boolean,brake:boolean){
+ if(ctx)effects(car,engine,wet,on,brake)
+}
 export function mixStreet(c:Car,traffic:readonly TrafficBody[],insulated:boolean,camera:{matrixWorld:{elements:ArrayLike<number>}}){
  if(!ctx)return
  const p=c.position,w=c.world

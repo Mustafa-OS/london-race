@@ -1,6 +1,6 @@
 import {sectors,deltaLabel} from './splits'
 import {radar} from '../ui/radar'
-import {entrances} from '../world/stations'
+import {signedEntrances as entrances} from '../world/stations'
 import {timingTower,chargeGauge} from '../ui/tower'
 import {pads} from './boost'
 import {boostPads} from '../render/boostPads'
@@ -43,10 +43,10 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  $('hud').append(strip)
  document.querySelector('main')!.append(panel)
  const quit=button('Leave race',end)
- quit.hidden=true;$('resume').after(quit)
+ quit.id='leaveRace';quit.hidden=true;$('resume').after(quit)
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
  let path:Point[]=[],roads:Roads,next=0,best=Infinity
- let pinned=0,padHeld=false
+ let pinned=0,padHeld=false,returnUntil=0
  let s:Survey,progress:ReturnType<typeof marshal>,turns:ReturnType<typeof paceNotes>
  const ribbon=raceLine(scene,c)
  const opponents=rivals(scene,c)
@@ -54,7 +54,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  const gauge=chargeGauge($('hud'),c.boost)
  let charges:ReturnType<typeof pads>
  const pickUps=boostPads(scene,c)
- let choice:Mode=modes.find(m=>m===localStorage.getItem('lr.opposition'))??'Club',place=1
+ let choice:Mode=modes.find(m=>m===localStorage.getItem('lr.opposition'))??'Expert',place=1
  let activeMode=choice
  function choose(mode:Mode){
   choice=mode
@@ -84,10 +84,11 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  async function start(r:Course){
   if(state.screen==='loading')return
   $('incoming').textContent=r.name
+  $('incoming').closest<HTMLElement>('.transfer')!.style.setProperty('--photo','url(/art/circuit-'+(courses.indexOf(r)+1)+'.jpg)')
   $('startTip').textContent=matchMedia('(pointer:coarse)').matches?'Hold Gas to drive   ·   Collect ϟ for boost':
    navigator.getGamepads?.()[0]?'RT Accelerate   ·   LT Brake   ·   A Drift   ·   RB Boost':
    'WASD or arrows to drive   ·   Space to drift   ·   Shift to boost'
-  show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset()
+  show('loading');clear();ribbon.hide();opponents.hide();tower.clear();gauge(false);pickUps.hide();c.boost.reset(true)
   contest=r;list.hidden=menu.hidden=map.features.locked=true
   const [x,z]=r.start
   try{
@@ -103,7 +104,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    activeMode=choice
    await opponents.prepare(s,activeMode,player.wet)
    $('placing').hidden=activeMode==='Time trial'
-   pinned=0;padHeld=false;elapsed=-3;track=[];next=0
+   pinned=0;padHeld=false;returnUntil=0;elapsed=-3;track=[];next=0
    const stored=storedBest(r)
    note.hidden=true
    splits=sectors(progress.gates.length,r.laps,stored.splits)
@@ -113,23 +114,31 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    $('hud').dataset.racing='true'
    $('notes').hidden=$('guidance').hidden=false
    $('nearRace').textContent='';$('timing').hidden=quit.hidden=false
-   $('towards').textContent=r.name
+   $('towards').textContent='Progress'
    $('count').textContent='3'
    show('drive');tip('')
   }catch(err){end();tip(String(err))}
  }
  map.features.start=name=>void start(courses.find(r=>title(r)===name)!)
  $('advance').onclick=()=>start(courses[(courses.indexOf(contest!)+1)%courses.length])
- function recover(){
+ function recover(penalty=false){
   if(!contest||elapsed<0||state.screen!=='drive')return
   pinned=0;next=0
-  let i=progress.reset()
+  const rear=penalty?Math.min(...opponents.group.map(a=>a.metres)):Infinity
+  if(penalty)returnUntil=elapsed+2.1
+  let i=progress.reset(rear)
   for(;i>0;i--){
    const [x,z]=s.at(i)
    if(!w.readyAt({x,z}))break
-   if(!c.blocked?.(x,w.heightAt(x,z)+.1,z,2.55,1.35))break
+   if(!c.blocked?.(x,w.heightAt(x,z)+.1,z,2.55,1.35)&&
+      !opponents.group.some(a=>Math.hypot(a.x-x,a.z-z)<6))break
   }
+  progress.rewind(i)
+  splits.rewind(progress.passed)
+  note.hidden=true
+  while($('sectors').childElementCount>splits.stamps.length)$('sectors').lastElementChild!.remove()
   const [x,z]=s.at(i)
+  w.update({x,z},{x:0,z:0})
   c.position.set(x,w.heightAt(x,z),z);c.angle=direction(s.at(i),s.at(i+6))
   player.restart();player.update(0)
   if(!w.readyAt({x,z})){
@@ -137,7 +146,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    void w.settled().then(()=>{c.position.y=w.heightAt(x,z);player.restart();show('drive')}).catch(()=>{end();tip('Could not load the course')})
   }
  }
- $('again').onclick=()=>start(contest!)
+ $('again').onclick=$('retryRace').onclick=()=>start(contest!)
  $('roam').onclick=end
  addEventListener('keydown',e=>{
   if(e.repeat)return
@@ -169,17 +178,17 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  const mini=radar(g,w.places)
  function guide(r:Course){
   const [x,z]=here(),d=progress.remaining,at=progress.index
-  const lap=r.laps>1?'Lap '+progress.lap+' / '+r.laps:'Sprint'
+  const lap=r.laps>1?'Lap '+progress.lap+' / '+r.laps:r.name
   $('percent').textContent=Math.floor(100*progress.metres/s.total)+'%'
   $('remain').textContent=lap+'   ·   '+(d>999?(d/1000).toFixed(2)+' km':Math.round(d)+' m')+' left'
   bar.style.width=(100*(1-d/s.total))+'%'
   const turn=turns.find(t=>t.at>at+1)
-  const note=progress.off?'Off route':progress.wrong?'Wrong way':pinned>=1.5?'Blocked':''
+  const note=progress.off?'Rejoin in '+(Math.ceil(progress.secondsLeft*10)/10).toFixed(1)+' s':progress.wrong?'Wrong way':pinned>=1.5?'Blocked':''
   const warn=!!note
   const hint=matchMedia('(pointer:coarse)').matches?'Recover':navigator.getGamepads?.()[0]?'Y to reset':'X to reset'
   const next=turn&&turn.metres-progress.metres<240?turn:undefined
   $('notes').classList.toggle('missed',warn)
-  $('notes').textContent=warn?note+'  ·  '+hint:next?
+  $('notes').textContent=progress.off?note:elapsed<returnUntil?(opponents.group.length?'Off track   ·   Back of grid':'Off track   ·   Reset'):warn?note+'  ·  '+hint:next?
    (next.bend>0?(next.bend>1?'→':'↗'):(next.bend< -1?'←':'↖'))+'   '+Math.round(next.metres-progress.metres)+' m':
    d<250?'Finish    '+Math.round(d)+' m':'↑    Straight'
   g.clearRect(0,0,416,416);g.save();g.translate(208,248);g.rotate(c.angle);g.scale(1.51,1.51);g.translate(-x,-z)
@@ -218,7 +227,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   g.fillStyle='#fff';g.beginPath();g.moveTo(208,222);g.lineTo(226,269);g.lineTo(208,261);g.lineTo(190,269);g.closePath()
   g.strokeStyle='#132332';g.lineWidth=5;g.stroke();g.fill()
  }
- return {project:tower.project,start,recover,choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
+ return {project:tower.project,start,recover:()=>recover(),choose,get mode(){return choice},get place(){return place},get pack(){return opponents.group},best:(r:Course)=>storedBest(r).time as number|undefined,get progress(){return progress},get current(){return contest},get elapsed(){return elapsed},tick(dt:number){
   if(!contest){
    if(state.screen==='drive'){
     near=courses.find(r=>distance(r.start,here())<35)
@@ -234,8 +243,12 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   if(state.screen!=='drive')return true
   pinned=elapsed<0?0:recoveryDelay(pinned,dt,c.speed,c.throttle,player.braking)
   const passed=progress.passed
-  const over=elapsed>=0&&progress.update(here(),c.angle,c.speed)
-  if(progress.passed!==passed){
+  const over=elapsed>=0&&progress.update(here(),c.angle,c.speed,Math.min(dt,5/60))
+  if(progress.penalty){
+   recover(true)
+   if(state.screen!=='drive')return true
+  }
+  if(progress.passed>passed){
    const part=splits.cross(progress.passed,elapsed)
    if(part){
     const {index,duration,delta}=part

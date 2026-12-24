@@ -16,9 +16,9 @@ const field=[
  {name:'Jude',model:4,slot:30.2,lane:-1,chase:.911,corner:.982,reaction:.374},
 ]
 const profiles={
- Club:{pace:.839,corner:23.2,launch:.671},
- Expert:{pace:.943,corner:31.8,launch:.867},
- Pro:{pace:1,corner:64.3,launch:1.01}
+ Club:{pace:.758,corner:24.7,launch:.74},
+ Expert:{pace:.836,corner:33,launch:.89},
+ Pro:{pace:.91,corner:43.7,launch:1.04}
 }
 export const lineup=field.map(o=>garage[o.model])
 
@@ -51,7 +51,7 @@ export function grid(s:Survey,mode:Mode,wet=0){
   const technical=s.bends.reduce((sum,b)=>sum+Math.abs(b),0)/s.total
   const pole=technical>.026?0:technical<.017?1:s.total>4200?3:2
   const specialist=k===pole
-  const pace=Math.min(1,profile.pace*(v.chase+(specialist?.103:-.038)))
+  const pace=Math.min(1,profile.pace*(v.chase+(specialist?.028:-.009)))
   const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),pace*tune.max)
   const gridSlot=specialist?5:k===5?pole:k
   const {lane,slot}=field[gridSlot]
@@ -114,7 +114,7 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
    // and tuck in behind slower cars on the way into a narrow turn.
    let lane=a.lane
    if(gap> -12&&gap<26&&Math.abs(sideDist)<3.85)lane=sideDist>=0?1:-1
-   let desired=lane*(gap<26&&gap> -12?2.43:1.17)
+   let desired=lane*(gap<26&&gap> -12?2.21:1.32)
    const lead=Math.min(a.index+Math.floor(6+a.speed*.73),s.last)
    const nearBend=wrap(a.angle-direction(s.at(lead),s.at(lead+10)))
    if(gap>26||gap< -12)desired=clamp(desired+clamp(nearBend,1)*.57,1.56)

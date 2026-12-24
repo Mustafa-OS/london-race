@@ -10,6 +10,11 @@ export function tip(msg:string){
 }
 export function show(screen:string){
  state.screen=screen
+ if(screen==='pause'&&$('resume')){
+  $('resume').textContent=state.started?'Resume':'Back to title'
+  $('tune').hidden=!!$('hud').dataset.racing
+  $('retryRace').hidden=!$('tune').hidden
+ }
  document.body.dataset.screen=screen
  for(const item of document.querySelectorAll<HTMLElement>('[data-view]'))item.hidden=item.dataset.view!==screen
 }
@@ -17,22 +22,31 @@ export function settings(air:ReturnType<typeof climate>){
  const ui=document.createElement('main')
  ui.innerHTML=`
  <section id="title" data-view="title">
- <div class="hero">
- <div class="kicker"><span class="bars"></span> Central London &nbsp; / &nbsp; 01</div>
- <h1>London<br><em>Race</em></h1>
- <button id="competition" class="primary">Race events <span>⟶</span></button>
- <div class="navline"><button id="play">Free drive</button><button id="collection">Garage</button>
- <button id="options">Settings</button></div>
- </div><div class="signature">51°30′ N &nbsp; / &nbsp; 00°07′ W</div>
+ <div class="ignition">
+ <h1 aria-label="London Race"><svg class="wordmark" viewBox="0 0 428 155"><use href="#london-race"/></svg></h1>
+ <nav aria-label="Start">
+ <button id="competition"><kbd>Enter</kbd> Race events</button>
+ <button id="play">Free drive</button>
+ <button id="collection"><kbd>G</kbd> Garage</button>
+ <button id="options" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="2" fill="none"><path d="M2 6h5m4 0h11M2 12h13m4 0h3M2 18h5m4 0h11"/><circle cx="9" cy="6" r="2"/><circle cx="17" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></svg></button>
+ </nav></div>
  <button id="featured"><small>Selected car</small><b></b><span>↗</span></button>
  </section>
  <section id="pause" class="sheet" data-view="pause">
- <div class="panel"><div class="kicker"><span class="bars"></span>London Race</div>
+ <div class="panel">
+ <div class="hub">
+ <button id="resume" class="primary">Back</button>
+ <button id="toGrid"><small>12 tracks</small> Race events</button>
+ <button id="tune"><small>Change car</small> Garage</button>
+ <button id="retryRace" hidden><small>Restart</small> Retry race</button>
+ </div>
+ <div class="switches">
  <h2>Settings</h2><label>Weather <select id="weather">${weatherKeys.map(k=>'<option value="'+k+'">'+conditions[k].label+'</option>').join('')}</select></label><label>Quality <select id="quality">${qualities.map(q=>'<option>'+q+'</option>').join('')}</select></label>
  ${(['sound','spray','camera'] as const).map((k,i)=>'<label>'+['Sound','Tyre spray','Speed camera effect'][i]+' <input type="checkbox" id="'+k+'"></label>').join('')}
- <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Q and C to look sideways · Hold V to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported</p>
+ <details><summary>Driving controls</summary>
+ <p>WASD or arrows to drive · Space to drift<br>Collect electric pads · Hold Shift or RB for boost<br>Q and C to look sideways · Hold V to look back<br>G for garage · M for map · T for tracks<br>F near a race start · R to retry · X or pad Y to recover<br>B cycles camera views · Esc to pause<br>Gamepad steering and triggers supported<br>Off track for over 5 seconds returns you to last place.</p></details>
  <details><summary>Credits</summary><p>Map © OpenStreetMap contributors, ODbL. Contains Environment Agency data © Environment Agency and/or database right, OGL v3.0. Poly Haven CC0 sky by Greg Zaal and Jarod Guest, surfaces by Rob Tuytel, Charlotte Baglioni and Dario Barresi, tree by Rico Cilliers. People by Quaternius. <a href="/credits.txt" style="color:inherit" target="_blank" rel="noopener">Full credits and licences</a>.</p></details>
- <button class="primary" id="resume">Back</button><button id="toGrid">Race events</button><button id="tune">Garage</button>
+ </div>
  </div></section>
  <section id="hud" data-view="drive">
  <div id="location"><small id="mode"></small><strong id="place"></strong></div>
@@ -42,10 +56,14 @@ export function settings(air:ReturnType<typeof climate>){
   <circle cx="100" cy="100" r="95" fill="url(#dialFace)"/>
   <g transform="rotate(145 100 100)">
    <circle cx="100" cy="100" r="88" pathLength="360" stroke="white" opacity=".32" stroke-dasharray="250 360" stroke-width="3"/>
-   <circle cx="100" cy="100" r="88" pathLength="360" stroke="#ff5438" stroke-dasharray="35 360" stroke-dashoffset="-215" stroke-width="3"/>
-   <circle id="rev" cx="100" cy="100" r="88" pathLength="360" stroke="var(--accent)" stroke-dasharray="36 360" stroke-width="5"/>
+   <circle cx="100" cy="100" r="88" pathLength="360" stroke="#ff275b" stroke-dasharray="35 360" stroke-dashoffset="-215" stroke-width="3"/>
+   <circle id="rev" cx="100" cy="100" r="88" pathLength="360" stroke="var(--accent)" stroke-dasharray="36 360" stroke-width="3.8"/>
    ${Array.from({length:41},(_,i)=>'<line x1="181" x2="'+(i%5?178:173)+'" y1="100" y2="100" transform="rotate('+i*6.25+' 100 100)" stroke="#fff" opacity="'+(i%5?.53:.92)+'"/>').join('')}
   </g>
+  ${Array.from({length:9},(_,i)=>{
+    const a=(145+i*31.25)*Math.PI/180
+    return '<text fill="white" opacity=".72" x="'+(100+Math.cos(a)*65)+'" y="'+(103+Math.sin(a)*65)+'" font-size="9" font-weight="600" text-anchor="middle">'+i+'</text>'
+   }).join('')}
  </svg><b id="gear">1</b><b id="mph">0</b><small>MPH</small></div>
  <div id="hint"></div><div id="keys"><kbd>T</kbd> Events &nbsp; <kbd>G</kbd> Garage &nbsp; <kbd>M</kbd> Map &nbsp; <kbd>Esc</kbd> Pause</div></section>`
  document.body.append(ui)

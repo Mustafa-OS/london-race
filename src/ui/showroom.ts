@@ -31,7 +31,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
   <footer><button id="previous" aria-label="Previous car">‹</button><nav id="catalogue"></nav><button id="next" aria-label="Next car">›</button></footer>
  </section>
  <section data-view="calendar" id="calendar" hidden>
-  <header><strong><i class="bars"></i> Race events</strong><span id="series"></span><button id="leaveGrid">Back &nbsp; <kbd>Esc</kbd></button></header>
+  <header><strong><svg class="wordmark" viewBox="0 0 428 155" aria-label="London Race"><use href="#london-race"/></svg> Race events</strong><span id="series"></span><button id="leaveGrid"><kbd>Esc</kbd> &nbsp; Back</button></header>
   <nav id="rounds" aria-label="Choose a track"></nav>
   <article><select id="forecast" aria-label="Race weather"></select><small id="chapter"></small><h2 id="trackName"></h2><p id="trackRoute"></p>
    <canvas id="outline" aria-label="Route through London"></canvas>
@@ -131,7 +131,7 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  const type=$('raceType')
  function describe(){
   for(const [i,b] of [...type.children].entries())b.setAttribute('aria-pressed',String(modes[i]===race.mode))
-  $('format').textContent=race.mode==='Time trial'?'Solo  /  Personal ghost':'8 cars  /  Non-contact'
+  $('format').textContent=race.mode==='Time trial'?'Solo  /  Personal ghost':'8 cars  /  Full contact'
  }
  for(const mode of modes){
   const b=document.createElement('button')
@@ -169,7 +169,9 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
  }
  for(const [i,r] of courses.entries()){
   const b=document.createElement('button')
-  b.innerHTML='<small>'+number(i)+'</small><span>'+names[i]+'<small>'+title(r)+'</small></span>'
+  b.style.setProperty('--photo','url(/art/circuit-'+(i+1)+'.jpg)')
+  b.title=title(r)
+  b.innerHTML='<small>'+number(i)+'</small><span>'+names[i]+'</span>'
   b.onclick=()=>circuit(i)
   $('rounds').append(b)
  }
@@ -214,8 +216,11 @@ export function showroom(p:Racer,camera:PerspectiveCamera,race:ReturnType<typeof
    if(e.code==='Enter'&&!(e.target instanceof HTMLButtonElement))void closeCars(true)
   }else if(state.screen==='calendar'){
    if(e.code==='Escape')show(previous)
-   if(e.code==='ArrowDown'||e.code==='ArrowUp'){
-    e.preventDefault();void circuit(round+(e.code==='ArrowDown'?1:-1))
+   if(e.code.startsWith('Arrow')){
+    const cols=getComputedStyle($('rounds')).gridTemplateColumns.split(' ').length
+    const dir=e.code==='ArrowRight'?1:e.code==='ArrowLeft'?-1:e.code==='ArrowDown'?cols:-cols
+    e.preventDefault();void circuit(round+dir)
+    if($('rounds').contains(e.target as HTMLElement))($('rounds').children[round] as HTMLButtonElement).focus({preventScroll:true})
    }
    if(e.code==='Enter'&&(!(e.target instanceof HTMLButtonElement)||$('rounds').contains(e.target))){e.preventDefault();launch.click()}
    if(e.code==='KeyG'&&!$('changeCar').hidden)openCars()

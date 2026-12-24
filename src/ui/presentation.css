@@ -1,0 +1,201 @@
+/* One continuous title composition, from the HTML preload to the first input. */
+:root{--hot:#ff5025;--petrol:#092035;--aqua:#50f4ff;--caps:"Arial Narrow",Impact,Arial,sans-serif}
+#title .ignition{position:absolute;right:6vw;bottom:7vh;display:grid;justify-items:end;gap:3.3vh}
+#title h1{margin:0;transform:none;line-height:1;font-size:inherit}
+.ignition nav{display:flex;align-items:stretch;gap:3px;text-shadow:0 2px 4px #0006;transform:skew(-9deg)}
+.ignition button{background:#09111fc9;color:white;display:flex;align-items:center;justify-content:center;gap:.55em;font:900 clamp(14px,min(1.35vw,2.4vh),27px)/1 var(--caps);text-transform:uppercase;letter-spacing:-.01em;padding:.6em .77em;white-space:nowrap;transition:background .15s,transform .15s}
+#title #competition{color:#121927;background:#fff}
+#title .ignition button:is(:hover,:focus-visible),#title .ignition nav:not(:has(button:is(:hover,:focus-visible))) #competition{color:#fff;background:linear-gradient(110deg,#ff7913,#ff3442);transform:scale(1.045);z-index:1}
+.ignition kbd{border:1px solid currentColor;background:transparent;font:700 .68em/1 var(--caps);padding:.19em .32em;border-radius:3px;color:inherit}
+#title #options{padding-inline:.6em}
+#title #featured{right:auto;bottom:4.2vh;left:4vw;padding:.55em .9em;gap:0 .9em;align-items:center;background:linear-gradient(85deg,#09132299,#0a192740);border:0;display:flex;transform:skew(-9deg);text-transform:uppercase}
+#title #featured small{color:#ffffffa8;letter-spacing:.08em;font-size:clamp(10px,.7vw,14px)}
+#title #featured b{font:900 clamp(13px,1.13vw,22px)/1 var(--caps);letter-spacing:0}
+#title #featured span{color:#fff;font-size:1.1em}
+#title #featured:hover{background:#0a182b}
+@media(max-height:530px){#title #featured{display:none}#title .ignition{bottom:6vh;gap:2vh}.ignition button{padding:.55em .7em}#title #options svg{width:17px;height:17px}}
+@media(orientation:portrait){
+ #title #featured{bottom:auto;top:4vh;left:6vw}
+ #title .ignition{right:0;width:100%;justify-items:center;gap:3vh}
+ .ignition nav{display:grid;grid-template-columns:1fr 1fr auto;width:min(81vw,39vh);gap:4px}
+ #title #competition{grid-column:1/-1;font-size:20px}
+ .ignition button{padding:.65em .4em;font-size:clamp(12px,3.7vw,18px)}
+ .ignition kbd{display:none}
+}
+
+/* The road is the focal point. Transparent instruments sit at its edges. */
+#hud{--accent:#fff;--numbers:"Bahnschrift","Segoe UI",Arial,sans-serif;background:linear-gradient(0deg,#080e192e,transparent 26%)}
+#hud #guidance{background:radial-gradient(circle,#0b172455 33%,#0b17242e 70%);border:1px solid #f2faff77;box-shadow:0 1px 6px #08112140}
+#hud #completed i{background:var(--aqua)}
+#hud #speed{font-family:var(--numbers);font-weight:400;text-shadow:1px 1px 6px #020817ac}
+#hud #revDial{opacity:.83}
+#hud #speed #mph{font:italic 350 32cqw/1 var(--numbers);font-stretch:condensed;letter-spacing:-.08em;position:absolute;bottom:-3%;transform:scaleX(.86);font-variant-numeric:tabular-nums}
+#hud #speed #gear{margin:0;position:absolute;top:29%;left:39%;font:italic 400 14cqw/1 var(--numbers);border:1px solid #ffffff7d;width:22%;background:#0e14214a}
+#hud #speed small{font:italic 600 6.1cqw/1 var(--numbers);position:absolute;left:64%;top:38.5%;letter-spacing:0}
+#hud #order{background:linear-gradient(97deg,#0c131b69,#0d101ba8);border-radius:0;text-shadow:0 1px 3px #03070da6;font-family:var(--numbers)}
+#hud #order li.local{color:white;background:linear-gradient(90deg,#ff4f29,#f3225c);--livery:white;text-shadow:none}
+#hud #order li b{font-weight:500}
+#hud #order li i{width:.18em}
+#hud #placing .leader{font:italic 450 1.14em/.95 var(--numbers);letter-spacing:-.03em;align-items:flex-start;margin-bottom:.4em}
+#placing .leader em{margin-right:.46em;line-height:1.5}
+#hud #placing .leader :is(b,span){font:italic 400 2.85em/.95 var(--numbers);letter-spacing:-.08em;margin:0}
+#hud #placing .leader span{padding-right:.08em}
+#hud #placing .leader,#hud #timing .done{transform:scaleX(.82);transform-origin:right}
+#hud #timing .done{align-items:flex-start;transform-origin:left}
+#hud #timing .done #percent{font-family:var(--numbers);font-weight:400;letter-spacing:-.085em;line-height:.95}
+#hud #timing .done #towards{font:italic 500 clamp(12px,1.2vw,24px)/1.45 var(--numbers);letter-spacing:0}
+#hud #timing #elapsed{font:italic 450 clamp(14px,1.22vw,24px)/1.32 var(--numbers);background:linear-gradient(90deg,#12233478,#111b285e);display:flex;justify-content:space-between;align-items:center;padding:0 .43em;letter-spacing:0;max-width:12em}
+#hud #elapsed::before{content:"TIME";font-size:.72em;font-weight:500}
+#hud #timing #remain{font-family:var(--numbers);font-weight:500;padding:.27em .3em;opacity:.95}
+#hud #notes{background:linear-gradient(90deg,#10223740,#101828aa,#10223740);font-family:var(--numbers);font-weight:500;clip-path:polygon(0 0,100% 0,95% 100%,5% 100%);border-radius:0;padding:.36em 1.4em}
+#hud #notes.missed{background:linear-gradient(105deg,#e8301b,#e62a52)}
+#hud #order li span{white-space:nowrap}
+#hud #count{font-family:var(--numbers);font-weight:700;letter-spacing:-.05em}
+#hud #boost{font-family:var(--numbers);letter-spacing:.025em;font-weight:600}
+#hud #boost>div{height:.54em;border-radius:1px}
+#hud #boost[data-mode=ready] span{color:#9affff;font-size:.95em}
+#hud #driverTags>div{font-family:var(--numbers)}
+#hud #driverTags>div span{background:#10192491;text-shadow:0 1px 3px #050a12}
+@media(max-height:530px),(max-width:630px){
+ #hud #placing .leader{font-size:.73em}
+ #hud #timing .done #towards{font-size:10px}
+ #hud #timing #remain{font-size:10px;max-width:15em}
+ #hud #notes.missed{font-size:11px}
+}
+
+
+/* The selection grid is a contact sheet photographed inside the game. */
+#calendar{
+ --margin:5.2vw;--head:14.2vh;--foot:8.3vh;--spacing:clamp(5px,.55vw,12px);
+ --face:"Bahnschrift","Arial Narrow",Arial,sans-serif;
+ background:linear-gradient(115deg,#0714258c,#0012244f);backdrop-filter:blur(16px) saturate(1.25);
+ font-family:var(--face)
+}
+#calendar header{height:7vh;top:4.2vh;left:var(--margin);right:var(--margin);gap:2vw}
+#calendar header strong{font:700 min(2.05vw,4vh)/1 var(--face);letter-spacing:-.045em;flex:1;gap:1.55vw;white-space:nowrap}
+#calendar .wordmark{width:min(9vw,17vh)}
+#calendar header #series{font-size:clamp(12px,1.1vw,23px);letter-spacing:.035em;font-weight:600;text-transform:uppercase}
+#calendar #leaveGrid{background:#09122388;letter-spacing:.04em;padding:.75em 1em}
+#calendar #leaveGrid:hover{background:var(--hot)}
+#calendar #rounds{width:50.5vw;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:var(--spacing);top:var(--head);bottom:var(--foot);left:var(--margin);overflow:visible}
+#calendar #rounds button{position:relative;display:block;background:#132536;overflow:hidden;color:white;font:700 min(1.43vw,3vh)/1 var(--face);letter-spacing:-.025em;padding:.7em;margin:0;isolation:isolate;box-shadow:0 2px 10px #04101c26;transition:transform .16s}
+#calendar #rounds button:before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(0deg,#02091bdf,transparent 58%),var(--photo) 50% 42%/cover;transition:transform .25s}
+#calendar #rounds button:hover::before{transform:scale(1.08)}
+#calendar #rounds button:hover{outline:2px solid white;outline-offset:0}
+#calendar #rounds button span{position:absolute;left:6%;bottom:9%;text-transform:uppercase;text-shadow:0 1px 5px #05101e88;white-space:nowrap;transform:skew(-7deg) scaleX(.89);transform-origin:left}
+#calendar #rounds button>small{position:absolute;left:5.5%;top:9%;background:#fffffff2;color:#0d1927;font:700 .72em/1 var(--face);padding:.22em .38em;letter-spacing:.01em;transform:skew(-8deg)}
+#calendar #rounds button[aria-pressed=true]{box-shadow:0 4px 15px #02081561;outline:min(.28vw,.55vh) solid #ff6725;outline-offset:-1px;z-index:1;transform:scale(1.032)}
+#calendar #rounds button[aria-pressed=true]>small{background:var(--hot);color:white}
+#calendar #rounds button[aria-pressed=true]::before{background:linear-gradient(0deg,#f24614f0,transparent 53%),var(--photo) 50% 42%/cover}
+#calendar #rounds [data-medal]::after{position:absolute;right:8%;top:14%;box-shadow:0 1px 8px #0a122a99;border:1px solid #fff9}
+#calendar article{width:37.35vw;right:var(--margin);top:var(--head);bottom:var(--foot);background:#fafbfff5;color:#121925;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto auto auto;overflow:hidden;padding:min(1.45vw,2.75vh);box-shadow:0 3px 20px #02091830}
+#calendar article #forecast{position:absolute;right:1.45vw;top:1.65vh;letter-spacing:0;border:0;font:600 min(1.1vw,2.23vh)/1 var(--face);padding:.48em .7em;background:#dae2ed;color:#152236}
+#forecast option{color:#fff}
+#calendar #chapter{font-size:min(1vw,2vh);text-transform:uppercase;color:#bf3712;font-weight:800;letter-spacing:.05em}
+#calendar #trackName,#calendar #trackName.long{font:800 min(3vw,5.82vh)/1 var(--face);white-space:nowrap;margin:.78em 0 .08em -.02em;transform:skew(-9deg) scaleX(.92);transform-origin:left;letter-spacing:-.058em}
+#calendar #trackName.long{font-size:min(2.76vw,5.51vh)}
+#calendar #trackRoute{font:500 min(1.16vw,2.12vh)/1.2 var(--face);color:#384556;margin:0 0 1.95vh}
+#calendar #outline{height:100%;min-height:0;border:0;border-radius:0}
+#calendar #awards{margin:2.1vh 0 2.3vh}
+#calendar #awards div{font:600 min(1.42vw,2.95vh)/1 var(--face);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#calendar #awards small{font-size:min(.75vw,1.55vh);color:#49576b;letter-spacing:.08em;margin-bottom:.55em}
+#calendar .raceChoice{margin:0}
+#calendar #raceType{width:100%;gap:2px}
+#calendar #raceType button{flex:1;font:600 min(1.02vw,2.18vh)/1 var(--face);color:#192238;background:#dfe5ed;letter-spacing:0;padding:.9em .25em}
+#calendar #raceType button:hover{background:#c2c9d5;filter:none}
+#calendar #raceType button[aria-pressed=true]{background:#132136;color:#fff}
+#calendar #format{display:none}
+#calendar #startOptions{margin-top:1.2vh;border:0;gap:.45vw;padding:0;display:grid;grid-template-columns:1fr 1.24fr}
+#calendar #startOptions button{transform:none;color:white;font:700 min(1.18vw,2.3vh)/1 var(--face);padding:1em .85em;min-width:0;letter-spacing:0;background:#153451;white-space:nowrap}
+#calendar #startOptions #launch{background:linear-gradient(112deg,#ff7211,#ff284d);gap:0;font-style:italic}
+#changeCar[hidden]+#launch{grid-column:1/-1}
+#calendar button:focus-visible{outline:3px solid #42c2eb;outline-offset:-3px}
+#calendar::after{content:"↑ ↓ ← →    Select track                     Enter    Start race                     G    Garage";white-space:pre;position:absolute;bottom:3.35vh;left:var(--margin);font:550 clamp(12px,1.04vw,20px)/1 var(--face);text-shadow:0 1px 4px #00132988}
+.transfer[data-view]{background:linear-gradient(0deg,#060a17ed,transparent 55%),var(--photo,url('/art/launch-london.jpg')) center/cover}
+.transfer[data-view] small{color:#fff}
+.transfer[data-view] .bars{--accent:#ff6022}
+.transfer[data-view]::after{content:'';position:absolute;inset:auto 0 0;height:.6vh;background:linear-gradient(90deg,transparent,#ff7017,#ff2954,transparent);animation:acquire 1.5s linear infinite}
+@keyframes acquire{from{transform:translateX(-90%)}to{transform:translateX(90%)}}
+@media(pointer:coarse),(max-height:500px){
+ #calendar{--head:13vh;--foot:4vh;--margin:4vw}
+ #calendar header{top:3vh}
+ #calendar article{width:40vw}
+ #calendar::after{display:none}
+ #calendar #rounds button{font-size:min(1.65vw,3.6vh)}
+ #calendar #rounds button span{transform:skew(-6deg) scaleX(.82)}
+ #calendar #trackName,#calendar #trackName.long{margin-top:.47em}
+ #calendar #startOptions button{font-size:min(1.42vw,2.6vh)}
+}
+@media(max-aspect-ratio:1/1){
+ #calendar{--head:9vh;--margin:4vw;--foot:2.5vh}
+ #calendar header{top:1vh}
+ #calendar header strong{font-size:4.6vw}
+ #calendar .wordmark{width:17vw}
+ #calendar #series{display:none}
+ #calendar #rounds{width:auto;height:29vh;right:var(--margin);overflow-y:auto;overflow-x:hidden;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(6,12vh);padding:4px}
+ #calendar #rounds button{font-size:3.8vw}
+ #calendar #rounds button[aria-pressed=true]{transform:none;outline-width:3px}
+ #calendar article{width:auto;left:var(--margin);top:39.5vh;padding:2.9vw}
+ #calendar article #forecast{font-size:3.1vw;top:.8vh;right:3vw}
+ #calendar #chapter,#calendar #awards small{font-size:min(2.4vw,1.5vh)}
+ #calendar #trackName,#calendar #trackName.long{font-size:min(6vw,3.25vh);margin-top:.47em}
+ #calendar #trackRoute{font-size:min(3.4vw,1.9vh);margin-bottom:1.2vh}
+ #calendar #awards{margin:1.38vh 0}
+ #calendar #awards div{font-size:3.7vw}
+ #calendar #raceType button{font-size:min(3.1vw,1.76vh)}
+ #calendar #startOptions button{font-size:min(3.6vw,1.95vh)}
+ #calendar::after{display:none}
+}
+
+
+/* Pause retains the live camera. Every tile is an action. */
+#pause{background:#0512256b;backdrop-filter:blur(12px)}
+#pause .panel{display:grid;grid-template-columns:1.25fr 1fr;align-items:stretch;max-width:1270px;width:80vw;padding:0;gap:.5vw;min-height:55vh;max-height:91vh;background:transparent;box-shadow:none;overflow:auto;scrollbar-width:thin;font-family:"Bahnschrift","Segoe UI",Arial,sans-serif}
+#pause .hub{display:grid;gap:.5vw;grid-template-columns:1.15fr 1fr;grid-template-rows:minmax(62px,1fr) 2fr 1.7fr}
+#pause .hub button{margin:0;display:flex;flex-direction:column;gap:.1em;justify-content:flex-end;align-items:flex-start;color:white;min-width:0;grid-column:1/-1;transform:none;padding:1.8vw;font:italic 800 min(3.25vw,5.7vh)/1 "Bahnschrift",Arial,sans-serif;letter-spacing:-.048em;text-transform:uppercase;background:#131e33;text-shadow:0 1px 7px #0815266b;transition:filter .18s}
+#pause .hub button:hover{filter:brightness(1.18);outline:3px solid #fff;outline-offset:-3px}
+#pause .hub button small{font:600 .38em/1.5 "Bahnschrift",Arial,sans-serif;letter-spacing:.04em;text-transform:uppercase}
+#pause .hub #resume{background:linear-gradient(105deg,#fe7a08,#fc224c);justify-content:center;font-size:min(2.5vw,4.1vh);text-shadow:none}
+#pause .hub:has(#leaveRace:not([hidden])) #resume{grid-column:1}
+#pause .hub #leaveRace{grid-column:2;justify-content:center;font-size:min(1.77vw,3.3vh);background:#eef3fa;color:#142039;text-shadow:none}
+#pause .hub #toGrid{background:linear-gradient(18deg,#06172bcc,transparent 87%),url('/art/circuit-12.jpg') 50% 46%/cover}
+#pause .hub :is(#tune,#retryRace){background:linear-gradient(18deg,#05111bd6,transparent 79%),url('/art/launch-london.jpg') 20% 61%/cover}
+#pause .switches{background:#f7f9fef5;color:#10192b;padding:min(2.4vw,4.1vh);display:flex;flex-direction:column;justify-content:center}
+#pause .switches h2{font-family:"Bahnschrift",Arial,sans-serif;font-size:min(3vw,5vh);margin:0 0 .47em;letter-spacing:-.04em}
+#pause .switches label,#pause summary{font-size:clamp(14px,min(1.3vw,2.3vh),24px);font-weight:550;padding:.72em 0;cursor:pointer}
+#pause .switches label,#pause .switches details{border-top:1px solid #16274424}
+#pause select{background:#dfe6f2;color:#152036;border-radius:0;font:inherit;padding:.35em .72em}
+#pause input{accent-color:#ec421c;width:1.18em;height:1.18em;cursor:pointer}
+#pause .switches p{color:#2e405d;line-height:1.52;margin:0 0 1em}
+#pause summary{list-style:none}
+#pause summary::after{content:"+";float:right}
+#pause details[open] summary::after{content:"−"}
+#garage{--accent:#ff6326}
+#garage #carName,#garage header strong,#garage #confirm,#garage #catalogue{font-family:"Bahnschrift",Arial,sans-serif;letter-spacing:-.044em}
+#garage #carNumber{color:#fff}
+#garage #confirm,#garage #catalogue [aria-pressed=true],section[data-view=finish] #advance{background:linear-gradient(110deg,#ff7013,#ff274f);color:white}
+#garage #specBars b{background:linear-gradient(90deg,#ffa11a,#ff4130)}
+#garage #catalogue button{border-radius:0}
+#garage #catalogue button[aria-pressed=false]{background:#f6f8ffeb;color:#112033}
+#garage #catalogue button:hover{filter:none;outline:3px solid #ff6422;outline-offset:-3px}
+#garage #catalogue button[aria-pressed=false] small{color:#58647a}
+#garage #catalogue button[aria-pressed=true] small{color:white}
+#garage #catalogue button i{border:1px solid #1a263633}
+#garage #spin span{background:#08132477;padding:.5em 1em;font:italic 600 clamp(12px,1vw,18px) "Bahnschrift",Arial,sans-serif}
+section[data-view=finish] .panel{border-radius:0;font-family:"Bahnschrift","Segoe UI",Arial,sans-serif}
+section[data-view=finish] #standings .you{background:linear-gradient(100deg,#ff6923,#f72859);color:#fff}
+section[data-view=finish] #medal{font-family:"Bahnschrift",Arial,sans-serif;letter-spacing:-.035em;color:#fff}
+section[data-view=finish] #cuts{color:#ffd1b0}
+@media(max-height:560px){
+ #pause .panel{width:90vw;min-height:75vh}
+ #pause .switches label,#pause summary{font-size:13px;padding:.46em 0}
+ #pause .hub{grid-template-rows:minmax(38px,1fr) 2fr 1.7fr}
+}
+@media(max-aspect-ratio:1/1){
+ #pause .panel{grid-template-columns:1fr;gap:6px;width:91vw}
+ #pause .hub{grid-template-rows:6vh 11vh 10vh;gap:5px}
+ #pause .hub button{font-size:6vw;padding:3vw}
+ #pause .hub #resume,#pause .hub #leaveRace{font-size:4vw}
+ #pause .switches{padding:5vw}
+ #pause .switches h2{font-size:6vw}
+}

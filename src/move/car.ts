@@ -21,6 +21,23 @@ export class Car implements Vehicle{
  lateral=0
  throttle=0
  boost=new Boost()
+ impact={id:0,strength:0,time:-Infinity,side:0,source:'wall'}
+ hit(speed:number,side:number,source:'rival'|'wall'){
+  const time=performance.now()
+  if(speed<1.4||time-this.impact.time<180&&speed<this.impact.strength*20)return
+  this.impact={id:this.impact.id+1,time,side,strength:Math.min(1,speed/14),source}
+ }
+ // Only resolve a contact into free space. When boxed in the opponent
+ // must yield instead of shoving the player through a building or rail.
+ displace(dx:number,dz:number){
+  const w=this.world,p=this.position,x=p.x+dx,z=p.z+dz
+  if(!w.readyAt({x,z})||w.solid(x,z,1)||this.obstacle(x,p.y,z,this.angle))return false
+  const {y,kind}=w.surface(x,z,p.y,true)
+  if(kind===3||Math.abs(y-p.y)>.35||kind!==1&&w.wet(x,z)||
+     bridge(x,z)&&Math.abs(z+11.8-.019*(x+35))>11.6)return false
+  p.set(x,y,z)
+  return true
+ }
  private reverseHold=0
  clearMotion(){
   this.reverseHold=this.slip=this.longitudinal=this.lateral=this.throttle=this.speed=this.steer=0
@@ -58,9 +75,10 @@ export class Car implements Vehicle{
   const slow=(amount:number)=>Math.sign(this.speed)*Math.max(0,Math.abs(this.speed)-dt*amount)
   const v0=this.speed,oldAngle=this.angle
   const car=this.kind==='car'
-  const torque=this.boost.step(car&&!!input.boost&&input.throttle>0&&!input.brake&&!input.handbrake,v0)
+  const torque=this.boost.step(car&&!!input.boost&&(input.throttle>0||this.boost.race)&&!input.brake&&!input.handbrake,v0)
+  const throttle=this.boost.active?1:input.throttle
   const lock=car&&input.handbrake&&v0>4
-  this.throttle=input.throttle
+  this.throttle=throttle
   if(!input.brake)this.reverseHold=0
   // At a stop allow time to release the service brake before backing up.
   if(input.handbrake){
@@ -72,8 +90,10 @@ export class Car implements Vehicle{
     if(this.speed===0)this.reverseHold=12
    }else if(this.reverseHold)this.reverseHold--
    else this.speed=Math.max(-t.reverse,this.speed-input.brake*t.accel*dt*.6)
-  }else if(input.throttle){
-   this.speed=v0<0?slow(t.brake*input.throttle):Math.min(t.max,this.speed+dt*torque*t.accel*(1-.55*Math.abs(this.speed)/t.max)*input.throttle)
+  }else if(throttle){
+   const limit=this.boost.ceiling(t.max)
+   this.speed=v0<0?slow(t.brake*throttle):v0>limit?Math.max(limit,slow(4.4)):
+    Math.min(limit,this.speed+dt*torque*t.accel*(1-.55*Math.abs(this.speed)/t.max)*throttle)
   }else this.speed=slow(t.coast)
   this.steer+=(input.steer-this.steer)*t.response
   const yaw=dt*t.turn*this.steer*Math.tanh(this.speed/5)/(1+Math.abs(this.speed)*.027)
@@ -101,6 +121,7 @@ export class Car implements Vehicle{
   const {kind,y}=w.surface(x,z,p.y)
   const span=bridge(x,z)
   if(span&&Math.abs(z+11.8-.019*(x+35))>11.6||!span&&w.solid(x,z,this.kind==='car'?1:.4)||this.kind==='car'&&kind===3||this.obstacle(x,y,z,oldAngle)){
+   if(car)this.hit(Math.abs(this.speed),this.steer,'wall')
    this.angle=oldAngle
    this.speed=Math.max(-t.reverse,-this.speed*t.bounce)
    this.slip=0

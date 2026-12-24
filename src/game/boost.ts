@@ -24,22 +24,28 @@ export function pads(s:Survey){
 }
 
 export class Boost{
+ // Events reserve the last part of the gear for overtaking. Free drive
+ // and vehicles outside the event keep their ordinary top speed.
+ race=false
+ active=false
  charge=0
  intensity=0
  collected=0
- reset(){this.charge=this.intensity=this.collected=0}
+ reset(race=false){this.race=race;this.active=false;this.charge=this.intensity=this.collected=0}
+ ceiling(max:number){return this.race&&!this.active?Math.min(max,25.8):max}
  add(){
   this.collected++
   const gain=Math.min(capacity-this.charge,2.5)
   this.charge+=gain
   return gain
  }
- // Store the charge on the limiter. The advantage is torque out of
- // corners, with the same terminal speed as the rest of the grid.
+ // On event straights the charge keeps the taller gear engaged. Without
+ // this rule it switches on and off 60 times per second at the limiter.
  step(request:boolean,speed:number){
-  const push=request&&speed>=0&&speed<29.96&&this.charge>0
+  const push=request&&speed>=0&&(this.race||speed<29.96)&&this.charge>1e-7
+  this.active=push
   this.intensity+=((push?1:0)-this.intensity)*(push?.35:.108)
-  if(push)this.charge=Math.max(0,this.charge-1/60)
+  if(push)this.charge=this.charge<1/60+1e-7?0:this.charge-1/60
   return push?1.96:1
  }
 }

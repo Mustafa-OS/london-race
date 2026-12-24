@@ -1,4 +1,5 @@
 import * as T from 'three/webgpu'
+import {overlap} from '../game/contact'
 import {advance,grid,stageGrid,lineup,type Mode,type Pack} from '../game/pack'
 import type {Survey} from '../game/rounds'
 import {Car} from '../move/car'
@@ -22,7 +23,6 @@ export function rivals(scene:T.Scene,player:Car){
  let group:Pack=[]
  const cars=lineup.map(()=>new Car(w))
  const offsets=lineup.map(()=>0)
- const split=lineup.map(()=>0)
  const labels=lineup.map(()=>new T.Vector3())
  let time=0
  function hide(){root.visible=false}
@@ -45,7 +45,7 @@ export function rivals(scene:T.Scene,player:Car){
    const car=cars[a.k]
    car.clearMotion();car.angle=a.angle
    car.position.set(a.x,w.heightAt(a.x,a.z),a.z)
-   offsets[a.k]=a.shift;split[a.k]=0
+   offsets[a.k]=a.shift
   }
   root.visible=true
  }
@@ -56,8 +56,49 @@ export function rivals(scene:T.Scene,player:Car){
   const patch=w.contact(dx,dz,h)
   return !patch||Math.abs(patch.y-h)>.56||![13,14,15,16].includes(patch.finish)
  }
- // Keep the full bodies on the road. In a narrow pass, use the space on
- // the other side of the centre line, or phase out the non-contact opponent.
+ // Keep actual race and rendering coordinates together, including any
+ // longitudinal or lateral displacement from a contact.
+ function shiftBody(s:Survey,a:Pack[number],dx:number,dz:number){
+  const u=Math.cos(a.angle),v=Math.sin(a.angle)
+  a.metres=T.MathUtils.clamp(a.metres-dx*v-dz*u,0,s.total-.001)
+  a.shift=T.MathUtils.clamp(offsets[a.k]+dx*u-dz*v,-3.25,3.25)
+  offsets[a.k]=a.shift
+  Object.assign(a,racingPoint(s,a.metres,a.index,a.shift))
+ }
+ function contact(s:Survey,a:Pack[number],y:number){
+  const p=player.position
+  const body=(b:Pack[number],y:number)=>({x:b.x,y,z:b.z,angle:b.angle,speed:b.speed,w:lineup[b.k].w,l:lineup[b.k].l})
+  // A slower car at a lane merge keeps its space. Queue behind it when
+  // there is no passing lane. Prevent swapping positions through a bumper.
+  for(const b of group){
+   if(b===a||b.time<Infinity||b.metres<a.metres||b.metres-a.metres>7)continue
+   const hit=overlap(body(a,y),body(b,y))
+   if(!hit)continue
+   const normal=hit.nx*Math.sin(a.angle)+hit.nz*Math.cos(a.angle)
+   if(normal>.55){
+    shiftBody(s,a,hit.nx*(hit.depth+.02),hit.nz*(hit.depth+.02))
+    a.speed=Math.min(a.speed,b.speed)
+   }else{
+    const dir=offsets[a.k]>=offsets[b.k]?1:-1
+    const offset=dir*(hit.depth+.03)
+    shiftBody(s,a,offset*Math.cos(a.angle),-offset*Math.sin(a.angle))
+   }
+  }
+  const hit=overlap({x:p.x,y:p.y,z:p.z,w:player.radius+.043,l:player.radius+player.reach-.015,
+   angle:player.angle,speed:player.speed,slip:player.slip},body(a,y))
+  if(!hit)return
+  const {nx,nz,depth,closing,side}=hit
+  const d=depth+.017,share=Math.min(.48,d*.44)
+  const give=player.displace(nx*share,nz*share)?share:0
+  shiftBody(s,a,-nx*(d-give),-nz*(d-give))
+  player.hit(closing,side,'rival')
+  player.speed=hit.playerSpeed
+  a.speed=hit.rivalSpeed
+  if(closing>1.2){
+   player.slip=T.MathUtils.clamp(player.slip-side*Math.min(.18,closing*.022),-.85,.85)
+   player.velocity.set(-Math.sin(player.angle+player.slip)*player.speed,0,-Math.cos(player.angle+player.slip)*player.speed)
+  }
+ }
  function update(s:Survey,elapsed:number,metres:number){
   if(!group.length)return
   const p=player.position
@@ -68,7 +109,7 @@ export function rivals(scene:T.Scene,player:Car){
    const {k}=a,car=cars[k],rig=rigs[k],o=rig.root
    const d=Math.hypot(a.x-p.x,a.z-p.z)
    o.visible=false
-   if(d>238||elapsed>a.time+.28||!w.readyAt(a))continue
+   if(d>238||!w.readyAt(a))continue
    const point=racingPoint(s,a.metres,a.index)
    const u=Math.cos(a.angle),v=Math.sin(a.angle)
    const width=(x:number,z:number,h:number)=>player.blocked?.(x,h+.13,z,1.12,1.26)
@@ -89,32 +130,34 @@ export function rivals(scene:T.Scene,player:Car){
    }
    const relX=point.x-p.x,relZ=point.z-p.z
    const longitudinal=relX*v+relZ*u,lateral=relX*u-relZ*v
-   if(elapsed>0&&Math.abs(longitudinal)<12&&Math.abs(lateral)<3.9){
+   if(elapsed>0&&longitudinal>4.8&&longitudinal<12&&Math.abs(lateral)<3.9){
+    // A pursuing rival can search for a pass. The car being overtaken
+    // holds its line, leaving braking and steering to the driver.
     const side=lateral+offsets[k]>=0?1:-1
-    const avoid=T.MathUtils.clamp(side*2.65-lateral,-3.11,3.11)
-    if(fits(avoid))
-     goal=T.MathUtils.lerp(goal,avoid,1-T.MathUtils.smoothstep(Math.abs(longitudinal),5.6,12))
+    const avoid=T.MathUtils.clamp(side*2.25-lateral,-2.8,2.8)
+    if(fits(avoid))goal=T.MathUtils.lerp(goal,avoid,1-T.MathUtils.smoothstep(longitudinal,6,12))
    }
    const prev=offsets[k]
-   const shift=dt?T.MathUtils.damp(prev,goal,5.4,dt):goal
+   const shift=dt?prev+T.MathUtils.clamp(goal-prev,-dt*3.6,dt*3.6):goal
    offsets[k]=shift
-   const xx=point.x+shift*u,zz=point.z-shift*v
+   // Cars through the flag run on and slow down beyond the line.
+   const runout=a.time===Infinity?0:Math.max(0,elapsed-a.time)
+   const roll=a.speed*(1-Math.exp(-runout*.53))/.53
+   const xx=point.x+shift*u-v*roll,zz=point.z-shift*v-u*roll
    const floor=w.surface(xx,zz,base,true).y
    const y=Math.abs(floor-base)>.46?base:floor
+   a.x=xx;a.z=zz
+   if(dt&&elapsed>0&&a.time===Infinity)contact(s,a,y)
    const old=car.speed
    car.angle=a.angle-T.MathUtils.clamp(Math.atan2(shift-prev,Math.max(.18,a.speed*dt)),-.184,.184)
-   car.position.set(xx,y,zz);car.speed=a.speed
+   car.position.set(a.x,y,a.z);car.speed=a.speed*Math.exp(-runout*.53)
    car.lateral=a.speed*a.speed*a.curve/3
    car.longitudinal=dt?(car.speed-old)/dt:0
    car.steer=T.MathUtils.clamp(a.curve*1.42,-1,1)
    o.position.copy(car.position);o.rotation.y=car.angle
-   const close=Math.abs(longitudinal)<4.94&&Math.abs(lateral+shift)<2.08&&Math.abs(y-p.y)<1.6
-   const merge=group.some(b=>b.k<k&&rigs[b.k].root.visible&&Math.abs(b.metres-a.metres)<4.92&&Math.abs(shift-offsets[b.k])<2.13)
-   if(elapsed>0&&(close||merge))split[k]=.25
-   else split[k]=Math.max(0,split[k]-dt)
    labels[k].copy(car.position);labels[k].y+=lineup[k].height+.51
-   o.visible=split[k]===0
-   if(o.visible)rig.update(car,dt,a.braking)
+   o.visible=true
+   rig.update(car,dt,a.braking)
   }
  }
  return {prepare,update,hide,anchor(k:number){return root.visible&&rigs[k]?.root.visible?labels[k]:null},get group(){return group}}

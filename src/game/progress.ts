@@ -14,13 +14,14 @@ export function recoveryDelay(previous:number,dt:number,speed:number,throttle:nu
 export function marshal(s:Survey,laps:number){
  const {at,metres,last,total}=s
  const stride=last/laps
- let index=0,passed=0,safe=0,offset=0,wrong=false
+ let index=0,passed=0,safe=0,offset=0,wrong=false,outside=0
+ const width=8.5
  const gates:number[]=[]
  for(let lap=1;lap<=laps;lap++){
   const count=Math.ceil(total/laps/136)
   for(let j=1;j<=count;j++)gates.push((lap-1)*stride+Math.round(j*stride/count))
  }
- function update(p:Point,angle:number,speed:number){
+ function update(p:Point,angle:number,speed:number,dt=0){
   if(passed===gates.length)return true
   const next=gates[passed]
   let closest=index,best=distance(p,at(index))
@@ -29,11 +30,12 @@ export function marshal(s:Survey,laps:number){
    const d=distance(p,at(j))
    if(d<best){closest=j;best=d}
   }
-  if(best<15)index=closest
+  if(best<=width)index=closest
+  outside=best>width?outside+dt:0
   offset=best
   wrong=Math.abs(wrap(direction(at(index-3),at(index+6))-angle))>2.15&&speed>2
   if(best<5&&!wrong)safe=Math.max(index,safe)
-  if(index>=next-1&&distance(p,at(next))<13){
+  if(index>=next-1&&best<=width&&distance(p,at(next))<=width){
    const q=at(next),a=at(next-5)
    if((p[0]-q[0])*(q[0]-a[0])+(p[1]-q[1])*(q[1]-a[1])>=0){
     passed++
@@ -42,14 +44,23 @@ export function marshal(s:Survey,laps:number){
   }
   return false
  }
- function reset(){
-  index=Math.max(0,Math.min(safe,gates[passed]??last)-7)
-  offset=0;wrong=false
+ // Recovery cannot earn any progress. Rewind the gates as well as the
+ // distance so a penalty across a lap boundary still requires a full lap.
+ function rewind(i:number){
+  index=safe=Math.max(0,i)
+  while(passed&&gates[passed-1]>index)passed--
+  offset=outside=0;wrong=false
   return index
  }
- return {update,reset,gates,get passed(){return passed},get lap(){return Math.min(laps,Math.floor(passed*laps/gates.length)+1)},
+ function reset(rear=Infinity){
+  let i=Math.max(0,Math.min(safe,index,gates[passed]??last)-7)
+  while(i>0&&metres[i]>rear-10)i--
+  return rewind(i)
+ }
+ return {update,reset,rewind,gates,get secondsLeft(){return Math.max(0,5-outside)},
+  get penalty(){return outside>5+1e-9},get passed(){return passed},get lap(){return Math.min(laps,Math.floor(passed*laps/gates.length)+1)},
   get index(){return index},get metres(){return metres[index]},get remaining(){return total-metres[index]},
-  get offset(){return offset},get wrong(){return wrong},get off(){return offset>14}}
+  get offset(){return offset},get wrong(){return wrong},get off(){return offset>width}}
 }
 
 // Use the total bearing change over a corner, keeping the strongest bend

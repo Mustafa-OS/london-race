@@ -15,7 +15,10 @@ export function sectors(count:number,laps:number,reference?:unknown){
   stamps.push(time)
   return {duration,index,delta:prior===undefined?undefined:(Math.round(duration*100)-Math.round(prior*100))/100}
  }
- return {cross,stamps,parts:()=>stamps.map((t,i)=>t-(stamps[i-1]??0))}
+ function rewind(passed:number){
+  while(stamps.length&&marks[stamps.length-1]>passed)stamps.pop()
+ }
+ return {cross,stamps,rewind,parts:()=>stamps.map((t,i)=>t-(stamps[i-1]??0))}
 }
 export function deltaLabel(delta:number){
  const value=Math.round(Math.abs(delta)*100)/100

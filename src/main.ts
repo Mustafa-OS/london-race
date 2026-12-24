@@ -14,7 +14,7 @@ import {showroom} from './ui/showroom'
 import {mapUI} from './ui/worldMap'
 import {settings,state,hud,show,tip} from './ui/settings'
 import {prefs,applyQuality} from './render/quality'
-import {mixSound,mixStreet} from './ui/audio'
+import {mixRace,mixSound,mixStreet} from './ui/audio'
 import {neighbourhood} from './world/life'
 import {traffic} from './world/traffic'
 import {surroundings} from './render/post'
@@ -36,6 +36,7 @@ import {touchControls} from './ui/touch'
 import './ui/timing.css'
 import './ui/compact.css'
 import './ui/podium.css'
+import './ui/presentation.css'
 performance.setResourceTimingBufferSize(20000)
 function stage(label:string,percent:number){
  const bar=document.querySelector<HTMLProgressElement>('#loading')
@@ -214,6 +215,7 @@ async function start(){
     hud(car.speed,player.design.name,place+(nearest>240?' · '+Math.round(nearest/10)*10+' m':''),player.mode,car.throttle,car.slip)
    }
    mixSound(car.speed,player.mode,prefs.sound&&active,car.throttle,Number(player.braking),car.slip)
+   mixRace(car,player.design.engine,player.wet,active&&prefs.sound,player.braking)
    if(active&&prefs.sound)mixStreet(car,life.cars,true,camera)
   }
   if(world.expanded&&!active)bays.update(camera.position)

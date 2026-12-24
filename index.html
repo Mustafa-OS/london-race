@@ -27,28 +27,47 @@
 <meta property="og:title" content="London Race">
 <meta property="og:description" content="Race seven rivals through central London. Choose a car, pick a route and charge your boost.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://london-race-apex.captivatingcrumb128.chatgpt.site/art/streetlight.jpg">
-<link rel="preload" href="/art/streetlight.jpg" as="image" fetchpriority="high">
+<meta property="og:image" content="https://london-race-apex.captivatingcrumb128.chatgpt.site/art/launch-london.jpg">
+<link rel="preload" href="/art/launch-london.jpg" as="image" fetchpriority="high">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0b1420;color:#fff;font:16px system-ui;overflow:hidden}
 canvas{display:block}#game{position:fixed;inset:0;width:100%;height:100%;filter:contrast(1.105) saturate(1.135)}
 button{cursor:pointer;padding:14px 25px;border:none;font:inherit;font-weight:700}
-#load{position:absolute;z-index:8;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:6vh 6vw 9vh;
-background:linear-gradient(0deg,#050a14f5,#08122159 44%,#16243705),linear-gradient(90deg,#0a15248c,#0c17261c 54%,transparent),url('/art/streetlight.jpg') center/cover,#141e32}
-#load b{font:italic 1000 min(10.8vh,10vw)/.92 'Arial Black',Arial,sans-serif;letter-spacing:-.07em;text-transform:uppercase;transform:scaleX(.85);transform-origin:left;margin-left:-.06em}
-#load em{color:#eaff44}
-#load small{letter-spacing:.2em;text-transform:uppercase;font-weight:650}
-#load p{display:flex;justify-content:space-between;gap:2em;max-width:min(580px,85vw);font-weight:600;margin:4vh 0 14px}
-#load p span{color:#eaff44;font-variant-numeric:tabular-nums}
-#load progress{width:min(580px,85vw);border:0;height:5px;accent-color:#eaff44;background:#ffffff30}
-#load progress::-webkit-progress-bar{background:#ffffff30}#load progress::-webkit-progress-value{background:#eaff44;transition:width .27s}
-#load button{color:#111;background:#eaff44;margin-top:22px;align-self:flex-start}
-#load small{margin-bottom:1.5rem}
-@media(orientation:portrait){#load{background-position:69% 50%}}
+#load,#title[data-view]{position:fixed;inset:0;background:#0e1a28;isolation:isolate;overflow:hidden;color:white}
+#load{z-index:8;display:flex;flex-direction:column;align-items:flex-end;justify-content:flex-end;padding:0 6vw 7.5vh}
+#load::before,#title[data-view]::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 40% 41% at 81% 85%,#04102395,transparent),linear-gradient(0deg,#03091470,transparent 36%),url('/art/launch-london.jpg') 46% center/cover no-repeat;z-index:-1;animation:coast 30s ease-in-out infinite alternate;transform-origin:44% 57%}
+@keyframes coast{to{transform:scale(1.06)}}
+:root{--brand-size:min(29vw,48vh);--display:Impact,"Arial Narrow","Arial Black",Arial,sans-serif}
+.wordmark{width:var(--brand-size);display:block;filter:drop-shadow(0 4px 10px #15162261)}
+#load .wordmark{position:absolute;right:6vw;bottom:18vh}
+#load p{margin:0 0 1.25vh;width:var(--brand-size);font:italic 800 clamp(13px,1.24vw,25px)/1 "Arial Narrow",Arial,sans-serif;display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:.02em;text-shadow:0 2px 6px #0b1320}
+#load progress{width:var(--brand-size);border:0;height:5px;accent-color:#ff6622;background:#ffffff48}
+#load progress::-webkit-progress-bar{background:#ffffff28}
+#load progress::-webkit-progress-value{background:linear-gradient(90deg,#ff8b00,#ff3454);transition:width .27s}
+#load button{color:white;background:#ff4924;margin-top:16px}
+@media(orientation:portrait){
+ :root{--brand-size:min(76vw,36vh)}
+ #load::before,#title[data-view]::before{background-position:32% center;background-image:linear-gradient(transparent 48%,#020b1bad 86%),url('/art/launch-london.jpg')}
+ #load{align-items:center}
+ #load .wordmark{right:calc(50vw - var(--brand-size)/2)}
+}
+@media(prefers-reduced-motion:reduce){#load::before,#title[data-view]::before{animation:none}}
 </style></head>
 <body><canvas id="game"></canvas>
-<div id="load" role="status"><small>Central London &nbsp; / &nbsp; Street series</small>
-<b>London <em>Race</em></b>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+ <linearGradient id="flare" x2="1" y2=".3"><stop stop-color="#ff9b00"/><stop offset=".45" stop-color="#ff5a12"/><stop offset="1" stop-color="#ff1a59"/></linearGradient>
+ <symbol id="london-race" viewBox="0 0 428 155">
+ <g fill="white" fill-rule="evenodd" transform="translate(37 4) skewX(-12)">
+ <path d="M0 0h13v30h36v10H0zM80 0h34l9 9v22l-9 9H80l-9-9V9zm7 10-3 3v14l3 3h20l3-3V13l-3-3zM145 0h15l26 25V0h12v40h-15l-26-25v25h-12zM220 0h42l11 10v20l-11 10h-42zm13 10v20h23l4-4V14l-4-4zM303 0h34l9 9v22l-9 9h-34l-9-9V9zm7 10-3 3v14l3 3h20l3-3V13l-3-3zM367 0h15l26 25V0h12v40h-15l-26-25v25h-12z" transform="scale(.924 1)"/>
+ </g>
+ <g transform="translate(25 54) skewX(-12)">
+ <path fill="url(#flare)" d="M0 0H390V96H0z"/>
+ <path fill="#fff" fill-rule="evenodd" d="M15 12h68l13 13v22L80 60l19 24H69L52 62H39v22H15zm24 18v14h29l4-4v-6l-4-4zM101 84l33-72h35l33 72h-27l-5-13h-39l-5 13zm38-31h23l-11-26zM222 12h53v20h-42l-5 5v22l5 5h42v20h-53l-18-17V29zm65 0h87v19h-62v8h53v18h-53v8h62v19h-87z"/>
+ </g>
+ </symbol></defs>
+</svg>
+<div id="load" role="status"><svg class="wordmark" viewBox="0 0 428 155" role="img" aria-label="London Race"><use href="#london-race"/></svg>
 <p><label for="loading">Starting engine</label><span>0%</span></p>
 <progress id="loading" max="100" value="0"></progress></div>
 <script type="module" src="/src/main.ts"></script></body></html>

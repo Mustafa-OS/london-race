@@ -19,7 +19,7 @@ for(const entry of await readdir('public',{recursive:true,withFileTypes:true})){
  const path=join(entry.parentPath,entry.name)
  const key=relative('public',path).replaceAll('\\','/')
  if(key==='map/rail.json')continue
- assert(/^(start\.json|credits\.txt|(map|art|materials|tiles)\/[\w./-]+\.(glb|jpg|png|hdr|bin|gz|json))$/.test(key),key)
+ assert(/^(start\.json|credits\.txt|art\/fx-(?:idle|v8|v12|motor|impact|skid|spray|boost)\.wav|(map|art|materials|tiles)\/[\w./-]+\.(glb|jpg|png|hdr|bin|gz|json))$/.test(key),key)
  const bytes=await readFile(path)
  const pack=/^tiles\/.+\.(glb|bin)$/.test(key)
  const dest=pack?key+'.pack':key==='tiles/facades.bin.gz'?'tiles/facades.pack':key

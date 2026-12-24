@@ -12,7 +12,7 @@ export function classification(pack:Pack,playerMetres:number,playerTime=Infinity
 export function timingTower(host:HTMLElement,opponents:ReturnType<typeof rivals>){
  const layer=document.createElement('div')
  layer.id='driverTags'
- host.innerHTML='<div class="leader"><b id="position">8</b><span>/ 8</span> Position</div><ol id="order"></ol>'
+ host.innerHTML='<div class="leader"><em>Position</em><b id="position">8</b><span>/8</span></div><ol id="order"></ol>'
  host.after(layer)
  const list=host.querySelector('ol')!,current=host.querySelector('b')!
  const rows=[...lineup,null].map((d,i)=>{
@@ -111,7 +111,7 @@ export function chargeGauge(hud:HTMLElement,b:Boost){
   }else if(elapsed>until&&until!==Infinity){
    until=Infinity;caption.textContent='Boost';meter.classList.remove('charged')
   }
-  const state=b.intensity>.15?'active':b.charge>0?'ready':'empty'
+  const state=b.active?'active':b.charge>0?'ready':'empty'
   if(state!==meter.dataset.mode){
    meter.dataset.mode=state
    label.textContent=state==='active'?'Engaged':state==='ready'?(matchMedia('(pointer:coarse)').matches?'Ready':navigator.getGamepads?.()[0]?'Hold RB':'Hold Shift'):'Collect ϟ'

@@ -115,3 +115,9 @@ Quaternius supplied the neutral idle, walk, run, interact and wave clips. The pr
 | [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html) | [Suit_Male.gltf](https://drive.usercontent.google.com/uc?id=1MVJZ8EtcdxpTq5FQ591rWrD1RG0uSQGl&export=download) | Unused | 1,987,422 |
 | [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html) | [Worker_Female.gltf](https://drive.usercontent.google.com/uc?id=1rnm-vJlpnt0QFKOzwbV1-wUQKaFxJ-1T&export=download) | Unused | 2,020,830 |
 | [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html) | [Worker_Male.gltf](https://drive.usercontent.google.com/uc?id=10TWw1W-6aa4KmwKbQYewSG4-m67_4nof&export=download) | Unused | 1,771,584 |
+
+## London Race opening artwork and race effects
+
+Original Westminster title illustration created with OpenAI ImageGen for London Race. The event photographs are captures from the game in Chrome, including the London data and artwork credited above. The launch illustration is separate from gameplay.
+
+Original non-musical sound effects created with OpenAI Sound for this project. The eight recordings under public/art/fx-*.wav cover idle, V8, V12, electric motor, impact, boost, skid and tyre spray. The clips are trimmed, looped where applicable and mixed by the game.

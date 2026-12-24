@@ -44,7 +44,7 @@ export function courseMap(canvas:HTMLCanvasElement,route:Point[],course:Round,ro
   else diagram.lineTo(x,y)
  }
  const line=Math.min(5,Math.max(2.75,height*.021))
- for(const [color,weight] of [['#09131d',line+3.8],['#edff59',line]] as const){
+ for(const [color,weight] of [['#09131d',line+3.8],['#4cf7ff',line]] as const){
   g.strokeStyle=color;g.lineWidth=weight;g.stroke(diagram)
  }
  const used:[number,number,number,number][]=[]

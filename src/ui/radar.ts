@@ -16,9 +16,9 @@ export function radar(g:CanvasRenderingContext2D,places:Places){
  const water=polygons([...places.river,...places.lakes]),parks=polygons(places.parks)
  const roads=new WeakMap<object,Path2D[]>()
  function paint(w:TileWorld,x:number,z:number){
-  g.fillStyle='#275449bb';g.fill(parks)
-  g.fillStyle='#245c83cf';g.fill(water)
-  g.strokeStyle='#6190af99';g.lineWidth=1.2;g.stroke(water)
+  g.fillStyle='#3881636b';g.fill(parks)
+  g.fillStyle='#549bb859';g.fill(water)
+  g.strokeStyle='#97d4ec88';g.lineWidth=1.2;g.stroke(water)
   const local:Path2D[][]=[]
   for(let i=Math.floor((x-177)/250);i<=Math.floor((x+177)/250);i++)
    for(let j=Math.floor((z-177)/250);j<=Math.floor((z+177)/250);j++){
@@ -36,7 +36,7 @@ export function radar(g:CanvasRenderingContext2D,places:Places){
     }
     local.push(lines)
    }
-  for(const [layer,size,colour] of [[0,4,'#687584'],[1,10,'#121f31'],[1,7.5,'#9eacbb']] as const){
+  for(const [layer,size,colour] of [[0,3.5,'#eff6ff6a'],[1,11,'#13202c66'],[1,8,'#fff9']] as const){
    g.strokeStyle=colour;g.lineWidth=size
    for(const path of local)g.stroke(path[layer])
   }
@@ -44,7 +44,7 @@ export function radar(g:CanvasRenderingContext2D,places:Places){
  function flag(x:number,z:number,yaw:number){
   g.save();g.translate(x,z);g.rotate(-yaw)
   g.fillStyle='#132133';g.fillRect(-17,-16,34,32)
-  g.fillStyle='#ebff48'
+  g.fillStyle='#fff'
   for(let i=0;i<4;i++)for(let j=0;j<4;j++)if((i+j)%2===0)g.fillRect(-14+i*7,-14+j*7,7,7)
   g.restore()
  }
