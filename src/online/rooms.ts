@@ -9,7 +9,7 @@ import {marshal} from '../game/progress'
 import cars from '../game/chassis.json'
 import {endpoint,skies,type Meeting,type Pose,type Entrant,type Snapshot} from './types'
 
-type Member={id:number,seen:number,token:string}
+type Member={id:number,seen:number,token:string,away:number}
 type Room={state:Meeting,members:Member[],next:number,scored:number,updated:number,created:number}
 type Payload=Record<string,unknown>
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
@@ -31,7 +31,7 @@ function layout(index:number,roadsPath:string){
  layouts.set(index,result)
  return result
 }
-function receive(room:Meeting,d:Entrant,value:unknown,now:number,roadsPath:string){
+function receive(room:Meeting,d:Entrant,member:Member,value:unknown,now:number,roadsPath:string){
  if(d.time!==undefined||d.out||!value||typeof value!=='object')return
  const {x,y,z,angle,speed,steer,brake,boost,index,metres,passed,finished}=value as Pose
  if(![x,y,z,angle,speed,steer,metres].every(Number.isFinite)||Math.abs(x)>7000||Math.abs(z)>7000||
@@ -40,9 +40,11 @@ function receive(room:Meeting,d:Entrant,value:unknown,now:number,roadsPath:strin
  const elapsed=(now-room.start)/1000
  if(!integer(index,line.points.length)||!integer(passed,gates.length+1)||Math.abs(line.metres[index]-metres)>1.1)return
  if(metres>Math.max(0,elapsed)*32+65||index>(gates[passed]??line.last)+1)return
- if(d.pose&&metres>d.pose.metres+15+Math.max(0,now-d.stamp)*.035)return
+ const step=Math.max(0,now-d.stamp)*.001
+ if(d.pose&&metres>d.pose.metres+15+35*step+member.away)return
  const [u,v]=line.at(index)
  if((!d.pose||index>d.pose.index)&&Math.hypot(x-u,z-v)>14)return
+ member.away=d.pose&&index===d.pose.index&&Math.hypot(x-u,z-v)>8.5?Math.min(150,member.away+Math.abs(speed)*step):0
  if(finished&&elapsed>0&&index===line.last&&passed===gates.length&&Math.hypot(x-u,z-v)<=10)
   d.time=elapsed
  d.pose={x,y,z,angle,speed,steer,brake:!!brake,boost:!!boost,metres,index,passed,finished:d.time!==undefined}
@@ -111,7 +113,7 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
    if(s.drivers.some(f=>f.name.toLowerCase()===d.name.toLowerCase()))d.name=d.name.slice(0,8)+' '+d.id
    const token=randomBytes(24).toString('hex')
    d.ready=action==='create'
-   r.members.push({token,id:d.id,seen:now});r.next++;r.updated=now;s.drivers.push(d)
+   r.members.push({token,id:d.id,seen:now,away:0});r.next++;r.updated=now;s.drivers.push(d)
    return {room:s,now,id:d.id,token}
   }
   const m=r.members.find(a=>a.token===q.token)
@@ -125,13 +127,14 @@ export function rooms(clock=Date.now,roadsPath='public/map/roads.json'){
    s.phase='loading';s.start=now
   }
   if(action==='loaded'&&s.phase==='loading'&&q.heat===s.heat)d.loaded=true
-  if(action==='frame'&&s.phase==='race'&&q.heat===s.heat&&now>=s.start)receive(s,d,q.pose,now,roadsPath)
+  if(action==='frame'&&s.phase==='race'&&q.heat===s.heat&&now>=s.start)receive(s,d,m,q.pose,now,roadsPath)
   if(action==='rematch'&&s.phase==='results'&&s.host===m.id){
    s.drivers=s.drivers.filter(a=>!a.out)
    if(s.drivers.length>1)s.drivers.push(s.drivers.shift()!)
    for(const a of s.drivers){
     a.ready=a.id===s.host;a.loaded=false;a.stamp=0;delete a.pose;delete a.time;delete a.score
    }
+   for(const a of r.members)a.away=0
    s.heat++;s.phase='lobby';s.start=0
   }
   settle(r,now)

@@ -63,3 +63,31 @@ test('event boost engages on its own and keeps pulling at the ordinary top speed
  c.step({...input,throttle:0,boost:true})
  expect(c.speed).toBeGreaterThan(0)
 })
+
+test('rejoins down the same straight without credit while off course or skipping an unseen gate',()=>{
+ const s=survey([[0,0],[0,-1000]]),m=marshal(s,1)
+ for(let t=0;t<=20;t++)m.update(s.at(t),0,15,1/60)
+ for(let t=1;t<=210;t++){
+  m.update([11,-20-t/3],0,20,1/60)
+  expect(m.metres).toBe(20)
+  expect(m.off).toBe(true)
+ }
+ expect(m.rejoin).toBeGreaterThan(90)
+ expect(m.passed).toBe(0)
+ m.update([8,-90],0,20,1/60)
+ expect(m.off).toBe(false)
+ expect(m.secondsLeft).toBe(5)
+ expect(m.metres).toBe(90)
+ for(let t=1;t<=200;t++)m.update([11,-90-t/3],0,20,1/60)
+ m.update([0,-157],0,20,1/60)
+ expect(m.passed).toBe(0)
+ expect(m.off).toBe(true)
+ expect(m.rejoin).toBe(m.gates[0])
+})
+test('a stationary player cannot build up rejoin distance by waiting',()=>{
+ const m=marshal(survey([[0,0],[0,-1000]]),1)
+ for(let t=1;t<=260;t++)m.update([12,0],0,0,1/60)
+ m.update([0,-90],0,15,1/60)
+ expect(m.metres).toBe(0)
+ expect(m.off).toBe(true)
+})

@@ -11,7 +11,7 @@ import {modes,type Mode} from './pack'
 import {rivals} from '../render/rivals'
 import {marshal,paceNotes,recoveryDelay} from './progress'
 import {raceLine} from '../render/raceLine'
-import {direction,launchHeading,timeString,medals,title} from './race'
+import {wrap,direction,launchHeading,timeString,medals,title} from './race'
 import type {Sample} from './ghost'
 import {recording} from './recording'
 import {type Roads,distance} from './places'
@@ -207,12 +207,16 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   $('remain').textContent=lap+'   ·   '+(d>999?(d/1000).toFixed(2)+' km':Math.round(d)+' m')+' left'
   bar.style.width=(100*(1-d/s.total))+'%'
   const turn=turns.find(t=>t.at>at+1)
-  const note=progress.off?'Rejoin in '+(Math.ceil(progress.secondsLeft*10)/10).toFixed(1)+' s':progress.wrong?'Wrong way':pinned>=1.5?'Blocked':''
+  const join=s.at(progress.rejoin)
+  const turnBack=wrap(c.angle-direction([x,z],join))
+  const arrow=Math.abs(turnBack)>2.54?'↶':Math.abs(turnBack)<.34?'↑':turnBack<0?'←':'→'
+  const note=progress.off?arrow+'   Rejoin in '+(Math.ceil(progress.secondsLeft*10)/10).toFixed(1)+' s':progress.wrong?'Wrong way':pinned>=1.5?'Blocked':''
   const warn=!!note
   const hint=matchMedia('(pointer:coarse)').matches?'Recover':navigator.getGamepads?.()[0]?'Y to reset':'X to reset'
   const next=turn&&turn.metres-progress.metres<240?turn:undefined
   $('notes').classList.toggle('missed',warn)
-  $('notes').textContent=progress.off?note:elapsed<returnUntil?(opponents.group.length?'Off track   ·   Back of grid':'Off track   ·   Reset'):warn?note+'  ·  '+hint:next?
+  if(pinned>=1.5&&progress.off)$('remain').textContent=note
+  $('notes').textContent=pinned>=1.5?'Blocked  ·  '+hint:progress.off?note:elapsed<returnUntil?(opponents.group.length?'Off track   ·   Back of grid':'Off track   ·   Reset'):warn?note+'  ·  '+hint:next?
    (next.bend>0?(next.bend>1?'→':'↗'):(next.bend< -1?'←':'↖'))+'   '+Math.round(next.metres-progress.metres)+' m':
    d<250?'Finish    '+Math.round(d)+' m':'↑    Straight'
   g.clearRect(0,0,416,416);g.save();g.translate(208,248);g.rotate(c.angle);g.scale(1.51,1.51);g.translate(-x,-z)
@@ -222,6 +226,11 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   for(let i=at;i<=Math.min(s.last,at+310);i++)g.lineTo(...s.at(i))
   g.lineWidth=12;g.strokeStyle='#182635';g.stroke()
   g.lineWidth=7;g.strokeStyle='#50eeff';g.stroke()
+  if(progress.off){
+   g.beginPath();g.moveTo(x,z);g.lineTo(...join)
+   g.setLineDash([5,4]);g.lineWidth=3.5;g.strokeStyle='#ffe67a';g.stroke();g.setLineDash([])
+   g.beginPath();g.arc(...join,6,0,Math.PI*2);g.fillStyle='#ffe67a';g.fill()
+  }
   for(const a of charges.cells){
    if(a.taken||a.index<at||a.index>at+220)continue
    g.beginPath();g.arc(...a.at,7,0,Math.PI*2);g.fillStyle='#66ffff';g.fill()

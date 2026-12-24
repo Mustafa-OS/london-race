@@ -54,7 +54,7 @@ export function grid(s:Survey,mode:Mode,wet=0){
   const specialist=k===pole
   const pace=Math.min(1,profile.pace*(v.chase+(specialist?.028:-.009)))
   const limit=speeds(s,tune.brake,profile.corner*v.corner*(1-.089*wet)*(specialist?1.176:.961),tune.max)
-  const cruise=pace*tune.max,boost=Math.min(tune.max,cruise+4.2)
+  const cruise=pace*tune.max,boost=Math.min(tune.max,cruise+(mode==='Club'?2.95:4.2))
   const plan={supply:pads(s),cruise,boost,charge:0,count:0,active:false,delay:profile.commit*v.reaction*3}
   const gridSlot=specialist?5:k===5?pole:k
   const {lane,slot}=field[gridSlot]
@@ -123,8 +123,9 @@ export function advance(s:Survey,pack:Pack,dt:number,elapsed:number,player:Playe
    // own clear acceleration window, saving charge through a braking zone.
    const safe=limit[Math.min(a.index+1,s.last)]
    const forwardLimit=limit[Math.min(s.last,a.index+Math.ceil(12*plan.delay))]
-   const burst=plan.charge>1e-7&&safe>a.speed+.3&&forwardLimit>Math.min(a.speed+1,plan.cruise)||
-    plan.charge>1e-7&&safe>=plan.boost-.1&&a.speed>=plan.cruise-.5
+   const burst=plan.charge>1e-7&&(
+    safe>a.speed+.3&&forwardLimit>Math.min(a.speed+1,plan.cruise)||
+    safe>=plan.boost-.1&&a.speed>=plan.cruise-.5)
    let target=Math.min(safe,burst?plan.boost:plan.cruise)
    const side=Math.cos(a.angle),forward=Math.sin(a.angle)
    const separation=(x:number,z:number)=>(a.x-x)*side-(a.z-z)*forward

@@ -108,3 +108,19 @@ it('gives both drivers identical rankings when their wheels are level',async()=>
  expect(order(1)).toEqual([2,1])
  expect(order(2)).toEqual(order(1))
 })
+
+it('resumes reporting progress after an honest lateral detour and clears the allowance on return',()=>{
+ const {begin,tick,run}=meeting(2)
+ const s=survey(coursePath(new Roads(JSON.parse(readFileSync('public/map/roads.json','utf8'))).surface(),rounds[0]))
+ begin();tick(3900)
+ const update=(index:number,pos=index,delta=0)=>{
+  const [x,z]=s.at(pos)
+  const pose={x,y:8,z:z+delta,angle:0,speed:20,steer:0,index,passed:0,metres:s.metres[index],finished:false}
+  tick(50)
+  return run(0,'frame',{pose}).room.drivers[0].pose?.index
+ }
+ expect(update(0)).toBe(0)
+ for(let i=1;i<=65;i++)expect(update(0,i,12)).toBe(0)
+ expect(update(65)).toBe(65)
+ expect(update(98)).toBe(65)
+})

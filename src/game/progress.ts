@@ -15,6 +15,7 @@ export function marshal(s:Survey,laps:number){
  const {at,metres,last,total}=s
  const stride=last/laps
  let index=0,passed=0,safe=0,offset=0,wrong=false,outside=0
+ let along=0,nearest=0
  const width=8.5
  const gates:number[]=[]
  for(let lap=1;lap<=laps;lap++){
@@ -25,12 +26,19 @@ export function marshal(s:Survey,laps:number){
   if(passed===gates.length)return true
   const next=gates[passed]
   let closest=index,best=distance(p,at(index))
-  const begin=Math.max(0,index-22),end=Math.min(next,index+27)
+  // Keep credit frozen off course. Search along the distance actually
+  // driven so a quick excursion can merge back into this same sector.
+  // Never search through the next required checkpoint.
+  const begin=Math.max(0,index-22)
+  let end=Math.min(next,index+27)
+  if(outside)while(end<next&&metres[end+1]<=metres[index]+along+6)end++
   for(let j=begin;j<=end;j++){
    const d=distance(p,at(j))
    if(d<best){closest=j;best=d}
   }
-  if(best<=width)index=closest
+  nearest=closest
+  if(best<=width){index=closest;along=0}
+  else along+=Math.min(30,Math.abs(speed))*Math.min(5/60,dt)
   outside=best>width?outside+dt:0
   offset=best
   wrong=Math.abs(wrap(direction(at(index-3),at(index+6))-angle))>2.15&&speed>2
@@ -49,7 +57,7 @@ export function marshal(s:Survey,laps:number){
  function rewind(i:number){
   index=safe=Math.max(0,i)
   while(passed&&gates[passed-1]>index)passed--
-  offset=outside=0;wrong=false
+  nearest=index;along=offset=outside=0;wrong=false
   return index
  }
  function reset(rear=Infinity){
@@ -57,7 +65,7 @@ export function marshal(s:Survey,laps:number){
   while(i>0&&metres[i]>rear-10)i--
   return rewind(i)
  }
- return {update,reset,rewind,gates,get secondsLeft(){return Math.max(0,5-outside)},
+ return {update,reset,rewind,gates,get rejoin(){return Math.min(gates[passed]??last,nearest+8)},get secondsLeft(){return Math.max(0,5-outside)},
   get penalty(){return outside>5+1e-9},get passed(){return passed},get lap(){return Math.min(laps,Math.floor(passed*laps/gates.length)+1)},
   get index(){return index},get metres(){return metres[index]},get remaining(){return total-metres[index]},
   get offset(){return offset},get wrong(){return wrong},get off(){return offset>width}}
