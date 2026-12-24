@@ -8,7 +8,7 @@ import * as T from 'three/webgpu'
 import {rounds as courses,coursePath,survey,racePath,type Round as Course,type Survey} from './rounds'
 import {modes,type Mode} from './pack'
 import {rivals} from '../render/rivals'
-import {marshal,paceNotes} from './progress'
+import {marshal,paceNotes,recoveryDelay} from './progress'
 import {raceLine} from '../render/raceLine'
 import {direction,launchHeading,timeString,medals,title} from './race'
 import type {Sample} from './ghost'
@@ -46,6 +46,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  quit.hidden=true;$('resume').after(quit)
  let contest:Course|undefined,near:Course|undefined,elapsed=0,track:Sample[]=[],record:Sample[]=[]
  let path:Point[]=[],roads:Roads,next=0,best=Infinity
+ let pinned=0,padHeld=false
  let s:Survey,progress:ReturnType<typeof marshal>,turns:ReturnType<typeof paceNotes>
  const ribbon=raceLine(scene,c)
  const opponents=rivals(scene,c)
@@ -102,7 +103,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
    activeMode=choice
    await opponents.prepare(s,activeMode,player.wet)
    $('placing').hidden=activeMode==='Time trial'
-   elapsed=-3;track=[];next=0
+   pinned=0;padHeld=false;elapsed=-3;track=[];next=0
    const stored=storedBest(r)
    note.hidden=true
    splits=sectors(progress.gates.length,r.laps,stored.splits)
@@ -121,6 +122,7 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
  $('advance').onclick=()=>start(courses[(courses.indexOf(contest!)+1)%courses.length])
  function recover(){
   if(!contest||elapsed<0||state.screen!=='drive')return
+  pinned=0;next=0
   let i=progress.reset()
   for(;i>0;i--){
    const [x,z]=s.at(i)
@@ -172,11 +174,12 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   $('remain').textContent=lap+'   ·   '+(d>999?(d/1000).toFixed(2)+' km':Math.round(d)+' m')+' left'
   bar.style.width=(100*(1-d/s.total))+'%'
   const turn=turns.find(t=>t.at>at+1)
-  const warn=progress.off||progress.wrong
-  const note=progress.off?'Off route':progress.wrong?'Wrong way':''
+  const note=progress.off?'Off route':progress.wrong?'Wrong way':pinned>=1.5?'Blocked':''
+  const warn=!!note
+  const hint=matchMedia('(pointer:coarse)').matches?'Recover':navigator.getGamepads?.()[0]?'Y to reset':'X to reset'
   const next=turn&&turn.metres-progress.metres<240?turn:undefined
   $('notes').classList.toggle('missed',warn)
-  $('notes').textContent=warn?note+(matchMedia('(pointer:coarse)').matches?' · Recover':'    X to reset'):next?
+  $('notes').textContent=warn?note+'  ·  '+hint:next?
    (next.bend>0?(next.bend>1?'→':'↗'):(next.bend< -1?'←':'↖'))+'   '+Math.round(next.metres-progress.metres)+' m':
    d<250?'Finish    '+Math.round(d)+' m':'↑    Straight'
   g.clearRect(0,0,416,416);g.save();g.translate(208,248);g.rotate(c.angle);g.scale(1.51,1.51);g.translate(-x,-z)
@@ -225,6 +228,11 @@ export function events(scene:T.Scene,player:Racer,map:ReturnType<typeof mapUI>,t
   }
   if(state.screen!=='drive')return false
   elapsed+=Math.min(dt,5/60)
+  const padReset=!!navigator.getGamepads?.()[0]?.buttons[3]?.pressed
+  if(padReset&&!padHeld)recover()
+  padHeld=padReset
+  if(state.screen!=='drive')return true
+  pinned=elapsed<0?0:recoveryDelay(pinned,dt,c.speed,c.throttle,player.braking)
   const passed=progress.passed
   const over=elapsed>=0&&progress.update(here(),c.angle,c.speed)
   if(progress.passed!==passed){

@@ -3,6 +3,12 @@ import {distance} from './places'
 import type {Point} from '../world/tiles'
 import type {Survey} from './rounds'
 
+// A driver can be lined up with the next checkpoint yet pinned against a
+// kerb. Ignore deliberate stops and give normal launches time to move.
+export function recoveryDelay(previous:number,dt:number,speed:number,throttle:number,braking:boolean){
+ return throttle>.25&&!braking&&Math.abs(speed)<1.2?previous+Math.min(dt,5/60):0
+}
+
 // Measure travel on the local branch. A crossing, parallel street or return
 // lap can occupy the same physical position hundreds of metres later.
 export function marshal(s:Survey,laps:number){

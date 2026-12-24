@@ -2,7 +2,7 @@ import {describe,it,expect} from 'vitest'
 import {readFileSync} from 'node:fs'
 import {Roads,distance} from '../src/game/places'
 import {coursePath,racePath,rounds,survey} from '../src/game/rounds'
-import {marshal,paceNotes,speeds} from '../src/game/progress'
+import {marshal,paceNotes,speeds,recoveryDelay} from '../src/game/progress'
 import {direction} from '../src/game/race'
 import type {Point} from '../src/world/tiles'
 const roads=new Roads(JSON.parse(readFileSync('public/map/roads.json','utf8'))).surface()
@@ -37,6 +37,17 @@ describe('closed London roads',()=>{
   expect(m.reset()).toBe(73)
   expect(m.passed).toBe(0)
   expect(m.off).toBe(false)
+ })
+ it('only suggests recovery after sustained throttle without progress',()=>{
+  let t=0
+  for(let frame=0;frame<80;frame++)t=recoveryDelay(t,1/60,-.05,1,false)
+  expect(t).toBeLessThan(1.5)
+  for(let frame=0;frame<20;frame++)t=recoveryDelay(t,1/60,.03,1,false)
+  expect(t).toBeGreaterThan(1.5)
+  expect(recoveryDelay(t,1/60,0,0,false)).toBe(0)
+  expect(recoveryDelay(t,1/60,0,1,true)).toBe(0)
+  expect(recoveryDelay(t,1/60,3,1,false)).toBe(0)
+  expect(recoveryDelay(0,5,0,1,false)).toBeLessThan(.1)
  })
  it('anticipates right and left bends and moves braking earlier in rain',()=>{
   const p:Point[]=[[0,0],[0,-90],[90,-90],[90,-200]],s=survey(p),notes=paceNotes(s)

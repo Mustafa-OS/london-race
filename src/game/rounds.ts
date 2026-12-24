@@ -59,7 +59,14 @@ export function coursePath(roads:Roads,r:Round){
   if(!i||i===path.length-1||distance(p,square)>55)return p
   // Smooth the changes in direction across the wide Charing Cross junction.
   const a=path[i-1],b=path[i+1]
-  return [(a[0]+2*p[0]+b[0])/4,(a[1]+2*p[1]+b[1])/4] as Point
+  const x=(a[0]+2*p[0]+b[0])/4,z=(a[1]+2*p[1]+b[1])/4
+  // The southbound exit curls back past a lamp on the outside kerb.
+  // Take the inside of the traffic lane and blend back to centre over 15 m.
+  if(r.id==='arches'){
+   const d=Math.hypot(x+463.7,z+703.08)
+   if(d<15)return [x+.96*(1+Math.cos(Math.PI*d/15)),z] as Point
+  }
+  return [x,z] as Point
  })
 }
 export function racePath(path:Point[],laps:number){

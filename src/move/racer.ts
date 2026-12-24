@@ -36,7 +36,7 @@ export async function racer(scene:T.Scene,camera:T.PerspectiveCamera,world:TileW
   const input=read()
   pan=input.look??0;rear=!!input.rear
   braking=input.brake>0||input.handbrake
-  if(car.speed||input.throttle||braking||car.steer||input.steer||car.longitudinal||car.lateral)car.step(input)
+  if(car.speed||input.throttle||car.throttle||braking||car.steer||input.steer||car.longitudinal||car.lateral)car.step(input)
  })
  function restart(){
   pan=0;rear=braking=false
